@@ -14,6 +14,7 @@ const (
 	StateOff     State = "off"
 	StatePaused  State = "paused"
 	StateWorking State = "working"
+	StateReading State = "reading"
 	StateWaiting State = "waiting"
 	StateIdle    State = "idle"
 )
@@ -21,6 +22,7 @@ const (
 // Status is shown to administrators.
 type Status struct {
 	database.CoverMatchStats
+	database.ContentsStats
 	State   State  `json:"state"`
 	Current string `json:"current"`
 	// Message explains why the worker is off or waiting.
@@ -99,12 +101,17 @@ func (w *Worker) Status() (Status, error) {
 		return Status{}, err
 	}
 
+	contents, err := database.GetContentsStats(w.db, w.contentsVersion())
+	if err != nil {
+		return Status{}, err
+	}
+
 	c := &w.control
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
 	result := Status{
-		CoverMatchStats: stats, State: c.state, Current: c.current,
+		CoverMatchStats: stats, ContentsStats: contents, State: c.state, Current: c.current,
 		Message: c.message, Login: w.client.username != "",
 	}
 
@@ -113,7 +120,7 @@ func (w *Worker) Status() (Status, error) {
 	}
 
 	// The comic in progress is still finished after a pause.
-	if c.paused && c.state != StateWorking {
+	if c.paused && c.state != StateWorking && c.state != StateReading {
 		result.State = StatePaused
 	}
 

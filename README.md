@@ -12,7 +12,7 @@ A fast, self-hosted comic and manga library built for your own hardware.
 *Fork of [Olivierleone/Hermes](https://github.com/Olivierleone/Hermes) with [cover recognition](docs/COVER-RECOGNITION.md)
 for German and English comics. Docker image: [supaeasy/hermes-docker](https://github.com/supaeasy/hermes-docker).*
 
-![Version](https://img.shields.io/badge/HERMES-v0.8.1-F5C344?style=for-the-badge&labelColor=17171B)
+![Version](https://img.shields.io/badge/HERMES-v0.9.0-F5C344?style=for-the-badge&labelColor=17171B)
 ![Go](https://img.shields.io/badge/Go-Backend-00ADD8?style=for-the-badge&logo=go&logoColor=white&labelColor=17171B)
 ![React](https://img.shields.io/badge/React-Frontend-61DAFB?style=for-the-badge&logo=react&labelColor=17171B)
 ![SQLite](https://img.shields.io/badge/SQLite-Database-003B57?style=for-the-badge&logo=sqlite&logoColor=white&labelColor=17171B)

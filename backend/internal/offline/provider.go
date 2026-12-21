@@ -15,6 +15,7 @@ import (
 // Provider exposes indexed read-only comic metadata.
 type Provider struct {
 	editionIndex editionTitleIndex
+	originals    originalTitles
 	db           *sql.DB
 	Snapshot     string
 }

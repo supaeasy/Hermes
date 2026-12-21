@@ -21,6 +21,7 @@ export function recognitionLabel(status: CoverRecognitionStatus): string {
     case "off": return "Not enabled";
     case "paused": return "Paused";
     case "working": return "Identifying";
+    case "reading": return "Linking originals";
     case "waiting": return "Waiting";
     default: return status.pending > 0 ? "Queued" : "Up to date";
   }
@@ -162,6 +163,7 @@ export default function CoverRecognitionSettings() {
                 ["Identified", status.matched, "completed"],
                 ["Not identified", status.unmatched, "failed"],
                 ["Remaining", status.pending, "pending"],
+                ["Originals linked", status.linked, "linked"],
               ] as const).map(([label, value, kind]) => (
                 <div className="generation-stat" key={label} data-kind={kind}>
                   <span>{label}</span>
@@ -171,6 +173,13 @@ export default function CoverRecognitionSettings() {
             </div>
 
             {status.current && <p>Checking {status.current}</p>}
+
+            {status.linkPending > 0 && (
+              <p>
+                {status.linkPending.toLocaleString()} translated comics and
+                collections still need to be linked to their original issues.
+              </p>
+            )}
 
             {status.state === "waiting" && (
               <p>
@@ -255,6 +264,7 @@ export default function CoverRecognitionSettings() {
                           ? `${issueLabel(result)}, ${result.publisher}`
                           : REASONS[result.reason] ?? "Not identified"}
                       </strong>
+                      {result.contents && <span>Contains {result.contents}</span>}
                     </li>
                   ))}
                 </ul>

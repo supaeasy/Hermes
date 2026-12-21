@@ -43,6 +43,7 @@ type Worker struct {
 	// Series found per title, so later issues need one request.
 	known   map[string]map[int64]bool
 	control control
+	read    textReader
 }
 
 // New prepares a worker. Without a login the Grand Comics
@@ -58,6 +59,7 @@ func New(db *sql.DB, provider *offline.Provider, username, password string) (*Wo
 		version: algorithm + ":" + provider.Snapshot,
 		known:   make(map[string]map[int64]bool),
 		control: control{state: StateIdle, wake: make(chan struct{}, 1)},
+		read:    newTextReader(),
 	}, nil
 }
 
@@ -82,6 +84,11 @@ func (w *Worker) Run(ctx context.Context) {
 			w.control.set(StateWaiting, "", "Waiting while a comic is being read", wait)
 		default:
 			next, err := w.step(ctx, after)
+
+			// Link original issues once all comics are identified.
+			if errors.Is(err, sql.ErrNoRows) {
+				next, err = "", w.linkNext(ctx)
+			}
 
 			var request requestError
 

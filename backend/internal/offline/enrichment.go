@@ -124,87 +124,12 @@ func (p *Provider) EnrichCollectedEdition(
 		return result, err
 	}
 
-	links, err := p.ListReprints(ctx, edition.ID)
-
+	issues, skipped, err := p.ReprintedIssues(ctx, edition.ID)
 	if err != nil {
 		return result, err
 	}
 
-	coverage, err := p.ListStoryCoverage(ctx, edition.ID)
-	if err != nil {
-		return result, err
-	}
-
-	completeStories := make(map[int64]bool)
-
-	for _, item := range coverage {
-		if item.Complete() {
-			completeStories[item.IssueID] = true
-		}
-	}
-
-	issues := make([]database.CollectedIssue, 0)
-	seen := make(map[int64]bool)
-
-	for _, link := range links {
-		if (!link.WholeIssue && !completeStories[link.OriginIssueID]) ||
-			link.StartYearUncertain ||
-			link.OriginalVariant ||
-			strings.EqualFold(
-				strings.TrimSpace(link.Format),
-				"collected edition",
-			) ||
-			link.StartYear == nil ||
-			*link.StartYear < 1 ||
-			*link.StartYear > 9999 ||
-			strings.TrimSpace(link.Number) == "" ||
-			normalizeEditionNumber(link.Number) == "" {
-			result.SkippedLinks++
-			continue
-		}
-
-		if seen[link.OriginIssueID] {
-			continue
-		}
-
-		// Do not classify another collected edition
-		// or a nonstandard publication as a regular issue
-		// until its catalog identity has been validated.
-		if strings.Contains(
-			normalizeText(link.Series), "omnibus",
-		) {
-			result.SkippedLinks++
-			continue
-		}
-
-		kind := "issue"
-
-		if strings.HasSuffix(
-			normalizeText(link.Series), " annual",
-		) {
-			kind = "annual"
-		}
-
-		var publicationYear *int
-
-		if year := editionYear(link.Date); year > 0 {
-			publicationYear = &year
-		}
-
-		issues = append(issues, database.CollectedIssue{
-			Comic: database.ComicReference{
-				Series:          link.Series,
-				Number:          link.Number,
-				NumberKind:      kind,
-				Publisher:       link.Publisher,
-				StartYear:       link.StartYear,
-				PublicationYear: publicationYear,
-			},
-		})
-
-		seen[link.OriginIssueID] = true
-	}
-
+	result.SkippedLinks = skipped
 	result.WholeIssues = len(issues)
 
 	if len(issues) == 0 {
@@ -320,4 +245,94 @@ func inferEditionPublisher(
 	}
 
 	return ""
+}
+
+// ReprintedIssues lists the original issues that an edition
+// reproduces completely, and counts the partial ones.
+func (p *Provider) ReprintedIssues(
+	ctx context.Context,
+	editionID int64,
+) (issues []database.CollectedIssue, skipped int, err error) {
+	links, err := p.ListReprints(ctx, editionID)
+
+	if err != nil {
+		return nil, 0, err
+	}
+
+	coverage, err := p.ListStoryCoverage(ctx, editionID)
+	if err != nil {
+		return nil, 0, err
+	}
+
+	completeStories := make(map[int64]bool)
+
+	for _, item := range coverage {
+		if item.Complete() {
+			completeStories[item.IssueID] = true
+		}
+	}
+
+	issues = make([]database.CollectedIssue, 0)
+	seen := make(map[int64]bool)
+
+	for _, link := range links {
+		if (!link.WholeIssue && !completeStories[link.OriginIssueID]) ||
+			link.StartYearUncertain ||
+			link.OriginalVariant ||
+			strings.EqualFold(
+				strings.TrimSpace(link.Format),
+				"collected edition",
+			) ||
+			link.StartYear == nil ||
+			*link.StartYear < 1 ||
+			*link.StartYear > 9999 ||
+			strings.TrimSpace(link.Number) == "" ||
+			normalizeEditionNumber(link.Number) == "" {
+			skipped++
+			continue
+		}
+
+		if seen[link.OriginIssueID] {
+			continue
+		}
+
+		// Do not classify another collected edition
+		// or a nonstandard publication as a regular issue
+		// until its catalog identity has been validated.
+		if strings.Contains(
+			normalizeText(link.Series), "omnibus",
+		) {
+			skipped++
+			continue
+		}
+
+		kind := "issue"
+
+		if strings.HasSuffix(
+			normalizeText(link.Series), " annual",
+		) {
+			kind = "annual"
+		}
+
+		var publicationYear *int
+
+		if year := editionYear(link.Date); year > 0 {
+			publicationYear = &year
+		}
+
+		issues = append(issues, database.CollectedIssue{
+			Comic: database.ComicReference{
+				Series:          link.Series,
+				Number:          link.Number,
+				NumberKind:      kind,
+				Publisher:       link.Publisher,
+				StartYear:       link.StartYear,
+				PublicationYear: publicationYear,
+			},
+		})
+
+		seen[link.OriginIssueID] = true
+	}
+
+	return issues, skipped, nil
 }

@@ -27,6 +27,7 @@ var (
 	yearPattern       = regexp.MustCompile(`(?:^|\D)((?:19|20)\d\d)(?:\D|$)`)
 	wordPattern       = regexp.MustCompile(`\p{L}+`)
 	orderPattern      = regexp.MustCompile(`^\d{3}\s+`)
+	volumePattern     = regexp.MustCompile(`(?i)\bvol\.?\s*\d+`)
 	rangePattern      = regexp.MustCompile(`\d\s*-\s*#?\d`)
 	releasePattern    = regexp.MustCompile(`(?i)\s+comic\s+ebook\b.*$`)
 	hashNumberPattern = regexp.MustCompile(`#\s*(\d{1,4}(?:\.\d)?)`)
@@ -54,9 +55,8 @@ const (
 	reasonCover = "cover"
 )
 
-// parseName returns a reason when the name cannot be looked up.
-// A query without a number stands for a one-shot.
-func parseName(relativePath string) (query, string) {
+// cleanName returns the file name with ordinary spaces.
+func cleanName(relativePath string) string {
 	stem := path.Base(strings.ReplaceAll(relativePath, "\\", "/"))
 	stem = strings.TrimSuffix(stem, path.Ext(stem))
 
@@ -64,7 +64,13 @@ func parseName(relativePath string) (query, string) {
 		stem = strings.ReplaceAll(stem, ".", " ")
 	}
 
-	stem = strings.ReplaceAll(stem, "_", " ")
+	return strings.ReplaceAll(stem, "_", " ")
+}
+
+// parseName returns a reason when the name cannot be looked up.
+// A query without a number stands for a one-shot.
+func parseName(relativePath string) (query, string) {
+	stem := cleanName(relativePath)
 
 	var q query
 	annotations := ""

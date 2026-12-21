@@ -127,12 +127,16 @@ INSERT INTO issues VALUES (100, 10, '1', '', '1993-12-00', '', NULL, 1),
     (101, 10, '1', '', '1993-12-00', '', 100, 2), (200, 20, '1', '', '1997-09-00', '', NULL, 1),
     (300, 30, '1', '', '', '', NULL, 1), (400, 40, '[nn]', '', '', '', NULL, 1),
     (201, 20, '2', '', '', '', NULL, 2);
+CREATE TABLE stories (id INTEGER PRIMARY KEY, issue_id INTEGER, type_id INTEGER, page_count NUMERIC, page_count_uncertain INTEGER);
 INSERT INTO publishers VALUES (3, 'Image');
 INSERT INTO series VALUES (50, 'Spawn', 3, 1992, 0, 25, ''), (60, 'Spawn', 2, 1997, 0, 22, ''),
     (70, 'Lobo Sonderband', 2, 1998, 0, 22, '');
 INSERT INTO issues VALUES (500, 50, '1', '', '', '', NULL, 1), (600, 60, '1', '', '', '', NULL, 1),
     (700, 70, '1', '', '', '', NULL, 1), (202, 20, '3', '', '', '', NULL, 3),
     (203, 20, '4', '', '', '', NULL, 4);
+INSERT INTO series VALUES (80, 'Batman Beyond', 1, 1999, 0, 25, '');
+INSERT INTO issues VALUES (801, 80, '1', '', '1999-11-00', '', NULL, 1),
+    (802, 80, '2', '', '1999-12-00', '', NULL, 2), (803, 80, '3', '', '2000-01-00', '', NULL, 3);
 CREATE TABLE reprints (id INTEGER PRIMARY KEY, origin_id INTEGER, target_id INTEGER,
     origin_issue_id INTEGER, target_issue_id INTEGER, notes TEXT);
 INSERT INTO reprints VALUES (1, NULL, NULL, 100, 200, ''), (2, NULL, NULL, 500, 600, ''),
@@ -190,6 +194,41 @@ func TestFindCoverCandidatesOneShot(t *testing.T) {
 
 	if number := issueNumber(found[0].Number); number != "" {
 		t.Fatalf("placeholder number kept: %q", number)
+	}
+}
+
+func TestFindOriginals(t *testing.T) {
+	provider := testCatalog(t)
+
+	for text, want := range map[string]string{
+		"Lobo 1\nDezember 1993":                       "Lobo #1",
+		"Enthält: Lobo Nr. 1: Titel. Dezember 1993":   "Lobo #1",
+		"X 5 Lobo 1\nJanuar 1994":                     "Lobo #1",
+		"Lobo 1\nMai 2001":                            "", // Wrong date.
+		"Lobo 7\nDezember 1993":                       "", // No such issue.
+		"originally published as Batman Beyond #1-3.": "Batman Beyond #1, Batman Beyond #2, Batman Beyond #3",
+		"Batman Beyond #1-9 originally published":     "", // Incomplete range.
+	} {
+		issues, err := provider.FindOriginals(context.Background(), text)
+		if got := describeIssues(issues); err != nil || got != want {
+			t.Errorf("%q: got %q, want %q, %v", text, got, want, err)
+		}
+	}
+}
+
+func TestNamedIssues(t *testing.T) {
+	worker := Worker{provider: testCatalog(t)}
+
+	for name, want := range map[string]string{
+		"Batman Beyond 2-3 (1999) (Digital) (TPB).cbz":               "Batman Beyond #2, Batman Beyond #3",
+		"050.Batman.Beyond.Vol.2.#1-2.(1999).(TPB).cbz":              "Batman Beyond #1, Batman Beyond #2",
+		"New Years Evil - X (1998), Batman Beyond 1-2 (1999).cbz":    "Batman Beyond #1, Batman Beyond #2",
+		"Batman Beyond 1-2 (2010) (TPB).cbz":                         "", // Other series.
+	} {
+		issues, err := worker.namedIssues(context.Background(), name)
+		if got := describeIssues(issues); err != nil || got != want {
+			t.Errorf("%s: got %q, want %q, %v", name, got, want, err)
+		}
 	}
 }
 
@@ -327,6 +366,15 @@ VALUES ('lobo', 7, 5, 2, 'completed');
 		t.Fatalf("universe %q, %v", universe, err)
 	}
 
+	// The German issue contains the original one.
+	if err := worker.linkNext(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := worker.linkNext(ctx); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("contents looked up again: %v", err)
+	}
+
 	worker.Pause()
 
 	current, err := worker.Status()
@@ -334,12 +382,16 @@ VALUES ('lobo', 7, 5, 2, 'completed');
 		t.Fatal(err)
 	}
 
+	if current.Linked != 1 || current.LinkPending != 0 {
+		t.Fatalf("original not linked: %+v", current)
+	}
+
 	if current.Total != 1 || current.Matched != 1 || current.Pending != 0 || !current.Login {
 		t.Fatalf("unexpected status: %+v", current)
 	}
 
 	results, err := worker.Results(true)
-	if err != nil || len(results) != 1 || results[0].Series != "Lobo" {
+	if err != nil || len(results) != 1 || results[0].Series != "Lobo" || results[0].Contents != "Lobo #1" {
 		t.Fatalf("results: %+v, %v", results, err)
 	}
 

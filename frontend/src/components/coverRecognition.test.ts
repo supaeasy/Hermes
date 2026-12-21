@@ -7,12 +7,13 @@ import {
 
 const status = {
   total: 3, matched: 1, unmatched: 1, pending: 1, state: "idle" as const,
+  linkable: 0, linked: 0, linkPending: 0,
   current: "", message: "", waitSeconds: 0, login: true,
 };
 
 const result = {
   bookId: "a", file: "a.cbr", series: "Lobo", number: "1",
-  publisher: "Dino Verlag", startYear: 1997, distance: 16, reason: "",
+  publisher: "Dino Verlag", startYear: 1997, distance: 16, reason: "", contents: "",
 };
 
 describe("cover recognition labels", () => {

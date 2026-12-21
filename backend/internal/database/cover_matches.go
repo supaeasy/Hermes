@@ -56,6 +56,7 @@ CREATE TABLE IF NOT EXISTS cover_matches (
 	for _, column := range []struct{ name, definition string }{
 		{"reason", "TEXT NOT NULL DEFAULT ''"},
 		{"franchise", "TEXT"},
+		{"contents", "TEXT"},
 	} {
 		var exists bool
 
@@ -79,6 +80,73 @@ WHERE name = ?
 	}
 
 	return nil
+}
+
+// contentsBooks selects translated comics and collections whose
+// original issues can be linked.
+const contentsBooks = `
+FROM cover_matches c
+JOIN books b ON b.id = c.book_id
+    AND b.modified = c.modified AND b.size = c.size
+JOIN libraries l ON l.id = b.library_id
+WHERE b.available = 1 AND l.type = 'comics'
+  AND ((c.issue_id > 0 AND c.language NOT IN ('en', ''))
+      OR (c.issue_id = 0 AND c.reason = 'range'))
+`
+
+// NextBookForContents returns the next comic whose contents were
+// not looked up with this version, and its catalog issue.
+func NextBookForContents(
+	ctx context.Context,
+	db *sql.DB,
+	version string,
+) (BookRecord, int64, error) {
+	var book BookRecord
+	var issueID int64
+
+	err := db.QueryRowContext(ctx, `
+SELECT b.id, b.relative_path, b.modified, b.size, c.issue_id`+contentsBooks+`
+  AND c.contents IS NOT ?
+ORDER BY b.relative_path
+LIMIT 1
+`, version).Scan(
+		&book.ID, &book.RelativePath, &book.Modified, &book.Size, &issueID,
+	)
+
+	return book, issueID, err
+}
+
+// SetContentsVersion marks the contents of a comic as looked up.
+func SetContentsVersion(ctx context.Context, db *sql.DB, bookID, version string) error {
+	_, err := db.ExecContext(ctx,
+		`UPDATE cover_matches SET contents = ? WHERE book_id = ?`,
+		version, bookID,
+	)
+
+	return err
+}
+
+// ContentsStats counts comics with linked original issues.
+type ContentsStats struct {
+	Linkable    int `json:"linkable"`
+	Linked      int `json:"linked"`
+	LinkPending int `json:"linkPending"`
+}
+
+// GetContentsStats counts links and the comics still to be read.
+func GetContentsStats(db *sql.DB, version string) (ContentsStats, error) {
+	var s ContentsStats
+
+	err := db.QueryRow(`
+SELECT COUNT(*),
+    COALESCE(SUM(EXISTS (
+        SELECT 1 FROM collected_editions ce WHERE ce.book_id = b.id
+    )), 0),
+    COALESCE(SUM(c.contents IS NOT ?), 0)`+contentsBooks,
+		version,
+	).Scan(&s.Linkable, &s.Linked, &s.LinkPending)
+
+	return s, err
 }
 
 // MatchesWithoutFranchise returns the catalog issue of each
@@ -220,6 +288,8 @@ type CoverMatchEntry struct {
 	StartYear *int   `json:"startYear"`
 	Distance  int    `json:"distance"`
 	Reason    string `json:"reason"`
+	// Contents names the original issues inside.
+	Contents string `json:"contents"`
 }
 
 // ListCoverMatches returns matches, least certain first, or the
@@ -227,7 +297,12 @@ type CoverMatchEntry struct {
 func ListCoverMatches(db *sql.DB, version string, matched bool) ([]CoverMatchEntry, error) {
 	rows, err := db.Query(`
 SELECT b.id, b.relative_path, c.series, c.number,
-    c.publisher, c.start_year, c.distance, c.reason`+coverMatchBooks+`
+    c.publisher, c.start_year, c.distance, c.reason,
+    COALESCE((
+        SELECT group_concat(json_extract(ci.reference_json, '$.series')
+            || ' #' || json_extract(ci.reference_json, '$.number'), ', ')
+        FROM collected_edition_issues ci WHERE ci.book_id = b.id
+    ), '')`+coverMatchBooks+`
   AND (c.issue_id > 0) = ?
 ORDER BY CASE WHEN c.issue_id > 0 THEN -c.distance END, b.relative_path
 LIMIT 1000
@@ -246,7 +321,7 @@ LIMIT 1000
 
 		if err := rows.Scan(
 			&e.BookID, &e.File, &e.Series, &e.Number,
-			&e.Publisher, &e.StartYear, &e.Distance, &e.Reason,
+			&e.Publisher, &e.StartYear, &e.Distance, &e.Reason, &e.Contents,
 		); err != nil {
 			return nil, err
 		}

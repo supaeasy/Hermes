@@ -577,7 +577,10 @@ export type CoverRecognitionStatus = {
   matched: number;
   unmatched: number;
   pending: number;
-  state: "off" | "paused" | "working" | "waiting" | "idle";
+  linkable: number;
+  linked: number;
+  linkPending: number;
+  state: "off" | "paused" | "working" | "reading" | "waiting" | "idle";
   current: string;
   message: string;
   waitSeconds: number;
@@ -594,6 +597,7 @@ export type CoverRecognitionResult = {
   startYear: number | null;
   distance: number;
   reason: string;
+  contents: string;
 };
 
 export function getCoverRecognition(signal?: AbortSignal) {

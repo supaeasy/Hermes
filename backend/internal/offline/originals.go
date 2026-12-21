@@ -1,0 +1,374 @@
+package offline
+
+import (
+	"context"
+	"regexp"
+	"strconv"
+	"strings"
+	"sync"
+
+	"hermes/internal/database"
+)
+
+// maxIssueRange bounds collections described as "#51-62".
+const maxIssueRange = 100
+
+// originalSeries is an English series found by its title.
+type originalSeries struct {
+	id        int64
+	startYear int
+	issues    int
+}
+
+// originalTitles maps the words of a title to its series.
+type originalTitles struct {
+	mu     sync.Mutex
+	series map[string][]originalSeries
+}
+
+var (
+	contentsNumber = regexp.MustCompile(`(?:^|[\s#(])(\d{1,4}(?:\.\d)?)(?:$|[\s:,.;()\-–])`)
+	contentsDate   = regexp.MustCompile(`(\p{L}+)\.?\s+((?:19|20)\d\d)\b`)
+	contentsRange  = regexp.MustCompile(`#\s*(\d{1,4})\s*[-–]\s*#?\s*(\d{1,4})`)
+	contentsPhrase = regexp.MustCompile(`(?i)originally published|magazine form|originalausgabe|us-ausgabe|us-heft`)
+
+	contentsMonths = map[string]int{
+		"januar": 1, "january": 1, "februar": 2, "february": 2,
+		"märz": 3, "marz": 3, "march": 3, "april": 4, "mai": 5, "may": 5,
+		"juni": 6, "june": 6, "juli": 7, "july": 7, "august": 8,
+		"september": 9, "oktober": 10, "october": 10,
+		"november": 11, "dezember": 12, "december": 12,
+	}
+)
+
+// titleKeys returns the words directly before a number, longest
+// first, as keys of the title index.
+func titleKeys(text string) []string {
+	tokens := TitleTokens(text)
+
+	for len(tokens) > 0 && (tokens[len(tokens)-1] == "nr" || tokens[len(tokens)-1] == "no") {
+		tokens = tokens[:len(tokens)-1]
+	}
+
+	tokens = tokens[max(0, len(tokens)-8):]
+	result := make([]string, 0, len(tokens))
+
+	for i := range tokens {
+		result = append(result, strings.Join(tokens[i:], " "))
+	}
+
+	return result
+}
+
+func (p *Provider) titles(ctx context.Context) (map[string][]originalSeries, error) {
+	index := &p.originals
+
+	index.mu.Lock()
+	defer index.mu.Unlock()
+
+	if index.series != nil {
+		return index.series, nil
+	}
+
+	rows, err := p.db.QueryContext(ctx, `
+SELECT s.id, s.name, COALESCE(s.year_began, 0), COUNT(i.id)
+FROM series s JOIN issues i ON i.series_id = s.id AND i.variant_of_id IS NULL
+WHERE s.language_id = 25
+GROUP BY s.id`)
+
+	if err != nil {
+		return nil, err
+	}
+
+	defer rows.Close()
+
+	series := make(map[string][]originalSeries)
+
+	for rows.Next() {
+		var s originalSeries
+		var name string
+
+		if err := rows.Scan(&s.id, &name, &s.startYear, &s.issues); err != nil {
+			return nil, err
+		}
+
+		if key := strings.Join(TitleTokens(name), " "); key != "" {
+			series[key] = append(series[key], s)
+		}
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	index.series = series
+
+	return series, nil
+}
+
+// original loads one issue as a reference to a comic. Month is
+// zero when the catalog has no complete date.
+func (p *Provider) original(
+	ctx context.Context,
+	seriesID int64,
+	number string,
+) (comic database.ComicReference, month int, found bool, err error) {
+	rows, err := p.db.QueryContext(ctx, `
+SELECT s.name, i.number, COALESCE(pub.name, ''), s.year_began, COALESCE(i.key_date, '')
+FROM issues i
+JOIN series s ON s.id = i.series_id
+LEFT JOIN publishers pub ON pub.id = s.publisher_id
+WHERE i.series_id = ? AND i.number = ? AND i.variant_of_id IS NULL
+ORDER BY i.id LIMIT 1`, seriesID, number)
+
+	if err != nil {
+		return comic, 0, false, err
+	}
+
+	defer rows.Close()
+
+	if !rows.Next() {
+		return comic, 0, false, rows.Err()
+	}
+
+	var date string
+
+	if err := rows.Scan(
+		&comic.Series, &comic.Number, &comic.Publisher,
+		&comic.StartYear, &date,
+	); err != nil {
+		return comic, 0, false, err
+	}
+
+	comic.NumberKind = "issue"
+	if strings.HasSuffix(normalizeText(comic.Series), " annual") {
+		comic.NumberKind = "annual"
+	}
+
+	if year := editionYear(date); year > 0 {
+		comic.PublicationYear = &year
+
+		if len(date) >= 7 {
+			month, _ = strconv.Atoi(date[5:7])
+		}
+	}
+
+	return comic, month, comic.StartYear != nil, nil
+}
+
+// FindOriginals reads which original issues a translated comic
+// contains according to its printed contents page.
+//
+// Title, number and month of publication must all agree with the
+// catalog, so misread text does not produce wrong issues.
+func (p *Provider) FindOriginals(
+	ctx context.Context,
+	text string,
+) ([]database.CollectedIssue, error) {
+	titles, err := p.titles(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	// Months since year zero.
+	dates := make(map[int]bool)
+
+	for _, match := range contentsDate.FindAllStringSubmatch(text, -1) {
+		if month := contentsMonths[strings.ToLower(match[1])]; month > 0 {
+			year, _ := strconv.Atoi(match[2])
+			dates[year*12+month] = true
+		}
+	}
+
+	var result []database.CollectedIssue
+	seen := make(map[string]bool)
+
+	add := func(comic database.ComicReference) {
+		key := comic.Series + "\x00" + comic.Number + "\x00" + strconv.Itoa(*comic.StartYear)
+		if !seen[key] {
+			seen[key] = true
+			result = append(result, database.CollectedIssue{Comic: comic})
+		}
+	}
+
+	for _, line := range strings.Split(text, "\n") {
+		if contentsPhrase.MatchString(text) {
+			for _, match := range contentsRange.FindAllStringSubmatchIndex(line, -1) {
+				first, _ := strconv.Atoi(line[match[2]:match[3]])
+				last, _ := strconv.Atoi(line[match[4]:match[5]])
+
+				issues, err := p.IssueRange(ctx, line[:match[0]], 0, first, last)
+				if err != nil {
+					return nil, err
+				}
+
+				for _, issue := range issues {
+					add(issue.Comic)
+				}
+			}
+		}
+
+		for _, match := range contentsNumber.FindAllStringSubmatchIndex(line, -1) {
+			number := strings.TrimLeft(line[match[2]:match[3]], "0")
+			if number == "" || number[0] == '.' {
+				number = "0" + number
+			}
+
+			comics, err := p.datedOriginals(
+				ctx, titles, titleKeys(line[:match[2]]), number, dates,
+			)
+
+			if err != nil {
+				return nil, err
+			}
+
+			for _, comic := range comics {
+				add(comic)
+			}
+		}
+	}
+
+	return result, nil
+}
+
+// datedOriginals returns the issues with the longest matching
+// title that appeared in one of the given months.
+func (p *Provider) datedOriginals(
+	ctx context.Context,
+	titles map[string][]originalSeries,
+	keys []string,
+	number string,
+	dates map[int]bool,
+) ([]database.ComicReference, error) {
+	for _, key := range keys {
+		var result []database.ComicReference
+
+		for _, series := range titles[key] {
+			comic, month, found, err := p.original(ctx, series.id, number)
+			if err != nil {
+				return nil, err
+			}
+
+			if !found {
+				continue
+			}
+
+			if comic.PublicationYear == nil {
+				found, err = p.appearedAround(ctx, series.id, number, dates)
+				if err != nil {
+					return nil, err
+				}
+			} else {
+				// Cover dates and on-sale dates differ by a month.
+				date := *comic.PublicationYear*12 + month
+				found = month > 0 && (dates[date] || dates[date-1] || dates[date+1])
+			}
+
+			if found {
+				result = append(result, comic)
+			}
+		}
+
+		if len(result) > 0 {
+			return result, nil
+		}
+	}
+
+	return nil, nil
+}
+
+// appearedAround checks an issue without a date in the catalog by
+// the years of its neighbours in the series.
+func (p *Provider) appearedAround(
+	ctx context.Context,
+	seriesID int64,
+	number string,
+	dates map[int]bool,
+) (bool, error) {
+	n, err := strconv.Atoi(number)
+	if err != nil {
+		return false, nil
+	}
+
+	rows, err := p.db.QueryContext(ctx, `
+SELECT DISTINCT CAST(substr(key_date, 1, 4) AS INTEGER)
+FROM issues
+WHERE series_id = ? AND key_date != ''
+  AND CAST(number AS INTEGER) BETWEEN ? AND ?`, seriesID, n-12, n+12)
+
+	if err != nil {
+		return false, err
+	}
+
+	defer rows.Close()
+
+	for rows.Next() {
+		var year int
+
+		if err := rows.Scan(&year); err != nil {
+			return false, err
+		}
+
+		for date := range dates {
+			if printed := (date - 1) / 12; printed >= year-1 && printed <= year+1 {
+				return true, nil
+			}
+		}
+	}
+
+	return false, rows.Err()
+}
+
+// IssueRange returns consecutive issues of the series named at
+// the end of the text. Without a start year the longest series
+// that contains the whole range is used.
+func (p *Provider) IssueRange(
+	ctx context.Context,
+	text string,
+	startYear, first, last int,
+) ([]database.CollectedIssue, error) {
+	if first > last || last-first >= maxIssueRange {
+		return nil, nil
+	}
+
+	titles, err := p.titles(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	for _, key := range titleKeys(text) {
+		var best []database.CollectedIssue
+		size := 0
+
+		for _, series := range titles[key] {
+			if series.issues <= size || (startYear != 0 && series.startYear != startYear) {
+				continue
+			}
+
+			var issues []database.CollectedIssue
+
+			for n := first; n <= last; n++ {
+				comic, _, found, err := p.original(ctx, series.id, strconv.Itoa(n))
+				if err != nil {
+					return nil, err
+				}
+
+				if !found {
+					break
+				}
+
+				issues = append(issues, database.CollectedIssue{Comic: comic})
+			}
+
+			if len(issues) == last-first+1 {
+				best, size = issues, series.issues
+			}
+		}
+
+		if best != nil {
+			return best, nil
+		}
+	}
+
+	return nil, nil
+}
