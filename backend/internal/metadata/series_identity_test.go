@@ -295,8 +295,8 @@ func TestSeriesIdentityEmbeddedMangaVolumes(t *testing.T) {
 	}
 }
 
-// TestSeriesIdentityMissingPublisher verifies incomplete
-// publisher metadata does not split a shared folder and run.
+// TestSeriesIdentityMissingPublisher verifies that, without
+// folders as anchor, publishers keep editions of a name apart.
 func TestSeriesIdentityMissingPublisher(t *testing.T) {
 	m := database.BookMetadata{
 		BookID:    "book-1",
@@ -322,8 +322,8 @@ func TestSeriesIdentityMissingPublisher(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if first.ID != second.ID {
-		t.Fatal("missing publisher split the series")
+	if first.ID == second.ID {
+		t.Fatal("editions of different publishers were merged")
 	}
 }
 
