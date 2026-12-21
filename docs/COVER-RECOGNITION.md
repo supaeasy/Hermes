@@ -11,6 +11,8 @@ How it works:
    [Grand Comics Database](https://www.comics.org/) (GCD). Only an equal cover counts as a match.
 3. Metadata extraction then uses the matched issue. Embedded `ComicInfo.xml` data and manual
    corrections always win. Archives are never modified.
+4. Translated comics join the DC or Marvel universe through the originals they reprint according
+   to the catalog, or through an original series with the same title.
 
 ## Setup
 

@@ -67,6 +67,10 @@ func (w *Worker) Run(ctx context.Context) {
 	after := ""
 	failures := 0
 
+	if err := w.addFranchises(ctx); err != nil && ctx.Err() == nil {
+		log.Printf("Cover recognition franchises: %v", err)
+	}
+
 	for ctx.Err() == nil {
 		wait := idleInterval
 
@@ -237,7 +241,30 @@ func (w *Worker) identify(ctx context.Context, name string, local []hash) (datab
 		match.Year = &year
 	}
 
-	return match, nil
+	match.Franchise, err = w.provider.ForeignFranchise(ctx, best.IssueID)
+
+	return match, err
+}
+
+// addFranchises completes matches made by older versions.
+func (w *Worker) addFranchises(ctx context.Context) error {
+	matches, err := database.MatchesWithoutFranchise(ctx, w.db)
+	if err != nil {
+		return err
+	}
+
+	for book, issue := range matches {
+		franchise, err := w.provider.ForeignFranchise(ctx, issue)
+		if err != nil {
+			return err
+		}
+
+		if err := database.SetCoverFranchise(ctx, w.db, book, franchise); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // issueNumber removes the brackets GCD puts around numbers that

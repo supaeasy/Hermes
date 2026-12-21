@@ -99,6 +99,16 @@ WHERE book_id = ?
 		}
 
 		if len(suggestions) == 0 {
+			suggestions, err = coverUniverseSuggestions(
+				executor, bookID,
+			)
+
+			if err != nil {
+				return err
+			}
+		}
+
+		if len(suggestions) == 0 {
 			folderSuggestions, err := folderUniverseSuggestions(
 				executor, bookID,
 			)

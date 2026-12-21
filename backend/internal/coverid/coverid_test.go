@@ -127,6 +127,14 @@ INSERT INTO issues VALUES (100, 10, '1', '', '1993-12-00', '', NULL, 1),
     (101, 10, '1', '', '1993-12-00', '', 100, 2), (200, 20, '1', '', '1997-09-00', '', NULL, 1),
     (300, 30, '1', '', '', '', NULL, 1), (400, 40, '[nn]', '', '', '', NULL, 1),
     (201, 20, '2', '', '', '', NULL, 2);
+INSERT INTO publishers VALUES (3, 'Image');
+INSERT INTO series VALUES (50, 'Spawn', 3, 1992, 0, 25, ''), (60, 'Spawn', 2, 1997, 0, 22, ''),
+    (70, 'Lobo Sonderband', 2, 1998, 0, 22, '');
+INSERT INTO issues VALUES (500, 50, '1', '', '', '', NULL, 1), (600, 60, '1', '', '', '', NULL, 1),
+    (700, 70, '1', '', '', '', NULL, 1);
+CREATE TABLE reprints (id INTEGER PRIMARY KEY, origin_id INTEGER, target_id INTEGER,
+    origin_issue_id INTEGER, target_issue_id INTEGER, notes TEXT);
+INSERT INTO reprints VALUES (1, NULL, NULL, 100, 200, ''), (2, NULL, NULL, 500, 600, '');
 `); err != nil {
 		t.Fatal(err)
 	}
@@ -150,6 +158,23 @@ func TestFindCoverCandidatesUmlauts(t *testing.T) {
 		found, err := provider.FindCoverCandidates(context.Background(), offline.TitleTokens(title), "1")
 		if err != nil || len(found) != 1 || found[0].IssueID != 300 {
 			t.Errorf("%s: %+v, %v", title, found, err)
+		}
+	}
+}
+
+func TestForeignFranchise(t *testing.T) {
+	provider := testCatalog(t)
+
+	for issue, want := range map[int64]string{
+		100: "",   // English issues are classified by publisher.
+		200: "dc", // Reprints an original.
+		201: "dc", // Another issue of the series does.
+		300: "",   // Nothing is known.
+		600: "",   // The original is neither DC nor Marvel.
+		700: "dc", // Same title as an original series.
+	} {
+		if got, err := provider.ForeignFranchise(context.Background(), issue); err != nil || got != want {
+			t.Errorf("issue %d: got %q, want %q, %v", issue, got, want, err)
 		}
 	}
 }
@@ -283,6 +308,20 @@ VALUES ('lobo', 7, 5, 2, 'completed');
 
 	if _, err := worker.step(ctx, ""); !errors.Is(err, sql.ErrNoRows) {
 		t.Fatalf("matched comic checked again: %v", err)
+	}
+
+	// Matches of older versions get their universe afterwards.
+	if _, err := db.Exec(`UPDATE cover_matches SET franchise = NULL`); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := worker.addFranchises(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	var universe string
+	if err := db.QueryRow(`SELECT universe_id FROM comic_universe_memberships WHERE book_id = 'lobo'`).Scan(&universe); err != nil || universe != "dc" {
+		t.Fatalf("universe %q, %v", universe, err)
 	}
 
 	worker.Pause()

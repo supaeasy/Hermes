@@ -3,6 +3,7 @@ package database
 import (
 	"context"
 	"database/sql"
+	"errors"
 )
 
 // CoverMatch records the catalog issue whose published cover
@@ -22,6 +23,8 @@ type CoverMatch struct {
 	Year      *int
 	Distance  int
 	Reason    string
+	// Franchise is the universe of a translated issue, if known.
+	Franchise string
 }
 
 func migrateCoverMatches(db *sql.DB) error {
@@ -49,19 +52,121 @@ CREATE TABLE IF NOT EXISTS cover_matches (
 		return err
 	}
 
-	var hasReason bool
+	// A missing franchise marks matches of older versions.
+	for _, column := range []struct{ name, definition string }{
+		{"reason", "TEXT NOT NULL DEFAULT ''"},
+		{"franchise", "TEXT"},
+	} {
+		var exists bool
 
-	if err := db.QueryRow(`
+		if err := db.QueryRow(`
 SELECT COUNT(*) FROM pragma_table_info('cover_matches')
-WHERE name = 'reason'
-`).Scan(&hasReason); err != nil || hasReason {
+WHERE name = ?
+`, column.name).Scan(&exists); err != nil {
+			return err
+		}
+
+		if exists {
+			continue
+		}
+
+		if _, err := db.Exec(
+			"ALTER TABLE cover_matches ADD COLUMN " +
+				column.name + " " + column.definition,
+		); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// MatchesWithoutFranchise returns the catalog issue of each
+// matched book that was identified before franchises were stored.
+func MatchesWithoutFranchise(ctx context.Context, db *sql.DB) (map[string]int64, error) {
+	rows, err := db.QueryContext(ctx, `
+SELECT book_id, issue_id FROM cover_matches
+WHERE issue_id > 0 AND franchise IS NULL`)
+
+	if err != nil {
+		return nil, err
+	}
+
+	defer rows.Close()
+
+	result := make(map[string]int64)
+
+	for rows.Next() {
+		var book string
+		var issue int64
+
+		if err := rows.Scan(&book, &issue); err != nil {
+			return nil, err
+		}
+
+		result[book] = issue
+	}
+
+	return result, rows.Err()
+}
+
+// SetCoverFranchise stores a franchise and applies it.
+func SetCoverFranchise(ctx context.Context, db *sql.DB, bookID, franchise string) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
 		return err
 	}
 
-	_, err = db.Exec(`
-ALTER TABLE cover_matches ADD COLUMN reason TEXT NOT NULL DEFAULT ''`)
+	defer tx.Rollback()
 
-	return err
+	if _, err := tx.Exec(
+		`UPDATE cover_matches SET franchise = ? WHERE book_id = ?`,
+		franchise, bookID,
+	); err != nil {
+		return err
+	}
+
+	if err := refreshBookUniverse(tx, bookID); err != nil {
+		return err
+	}
+
+	return tx.Commit()
+}
+
+// coverUniverseSuggestions uses the franchise of a translated
+// issue unless its identity was corrected by hand.
+func coverUniverseSuggestions(
+	executor metadataExecutor,
+	bookID string,
+) ([]UniverseSuggestion, error) {
+	var franchise string
+
+	err := executor.QueryRow(`
+SELECT c.franchise
+FROM cover_matches c
+JOIN books b ON b.id = c.book_id
+    AND b.modified = c.modified AND b.size = c.size
+WHERE c.book_id = ? AND c.issue_id > 0
+  AND c.franchise IN ('dc', 'marvel')
+  AND NOT EXISTS (
+      SELECT 1 FROM book_metadata_overrides o
+      WHERE o.book_id = c.book_id
+        AND (o.series IS NOT NULL OR o.publisher IS NOT NULL)
+  )
+`, bookID).Scan(&franchise)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+
+	if err != nil {
+		return nil, err
+	}
+
+	return []UniverseSuggestion{{
+		UniverseID: franchise,
+		Evidence:   "translated_original",
+	}}, nil
 }
 
 // coverMatchBooks selects the comics recognition is responsible
@@ -216,10 +321,11 @@ func SaveCoverMatch(ctx context.Context, db *sql.DB, m CoverMatch) error {
 	if _, err := tx.Exec(`
 INSERT OR REPLACE INTO cover_matches (
     book_id, modified, size, version, issue_id, series, number,
-    publisher, language, start_year, year, distance, reason
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    publisher, language, start_year, year, distance, reason, franchise
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `, m.BookID, m.Modified, m.Size, m.Version, m.IssueID, m.Series, m.Number,
 		m.Publisher, m.Language, m.StartYear, m.Year, m.Distance, m.Reason,
+		m.Franchise,
 	); err != nil {
 		return err
 	}
