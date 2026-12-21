@@ -101,7 +101,10 @@ INSERT INTO user_reading_progress (user_id, book_id, current_page, completed) VA
 INSERT INTO cover_matches (book_id, modified, size, version, issue_id, series, number, publisher, language, distance)
 VALUES (?, ?, ?, 'x', 5, 'Flash', '5', 'Panini', 'de', 3);
 INSERT INTO metadata_jobs (book_id, modified, size, parser_version, status) VALUES (?, ?, ?, 4, 'completed');
-`, first.ID, first.ID, first.Modified, first.Size, first.ID, first.Modified, first.Size); err != nil {
+INSERT INTO series (id, library_id, name) VALUES ('flash', 'default', 'Flash');
+INSERT INTO series_books (book_id, series_id, source_modified, source_size) VALUES (?, 'flash', ?, ?);
+`, first.ID, first.ID, first.Modified, first.Size, first.ID, first.Modified, first.Size,
+		first.ID, first.Modified, first.Size); err != nil {
 		t.Fatal(err)
 	}
 
@@ -120,6 +123,7 @@ FROM user_reading_progress p
 JOIN books b ON b.id = p.book_id
 JOIN cover_matches c ON c.book_id = b.id
 JOIN metadata_jobs j ON j.book_id = b.id
+JOIN series_books s ON s.book_id = b.id
 WHERE b.id = ?`, newID).Scan(&page, &path, &status); err != nil || page != 7 || path != target || status != "pending" {
 		t.Fatalf("book not moved: %d %q %q %v", page, path, status, err)
 	}

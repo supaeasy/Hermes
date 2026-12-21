@@ -156,6 +156,11 @@ func organize(ctx context.Context, db *sql.DB, libraryID, root string, c databas
 		absolute := filepath.Join(root, filepath.FromSlash(relative))
 
 		if err := database.MoveBook(ctx, db, c.ID, newID, absolute, relative, title); err != nil {
+			// The next attempt must not take the link for a copy.
+			if !duplicate {
+				os.Remove(absolute)
+			}
+
 			return err
 		}
 

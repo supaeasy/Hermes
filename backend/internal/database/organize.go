@@ -150,7 +150,8 @@ func MoveBook(
 
 	defer tx.Rollback()
 
-	// References point to the old ID until the books row follows.
+	// The books row moves first, as checks on other tables look it
+	// up; their references follow before the commit.
 	if _, err := tx.ExecContext(ctx, `PRAGMA defer_foreign_keys = ON`); err != nil {
 		return err
 	}
@@ -182,14 +183,6 @@ WHERE t.type = 'table' AND EXISTS (
 		return err
 	}
 
-	for _, table := range tables {
-		if _, err := tx.ExecContext(ctx, fmt.Sprintf(
-			`UPDATE %q SET book_id = ? WHERE book_id = ?`, table,
-		), newID, oldID); err != nil {
-			return fmt.Errorf("move %s: %w", table, err)
-		}
-	}
-
 	result, err := tx.ExecContext(ctx, `
 UPDATE books
 SET id = ?, path = ?, relative_path = ?, title = ?, updated_at = unixepoch()
@@ -201,6 +194,14 @@ WHERE id = ?
 
 	if count, err := result.RowsAffected(); err != nil || count != 1 {
 		return fmt.Errorf("book %s not found: %v", oldID, err)
+	}
+
+	for _, table := range tables {
+		if _, err := tx.ExecContext(ctx, fmt.Sprintf(
+			`UPDATE %q SET book_id = ? WHERE book_id = ?`, table,
+		), newID, oldID); err != nil {
+			return fmt.Errorf("move %s: %w", table, err)
+		}
 	}
 
 	// The folder of a comic is part of what extraction looks at.
