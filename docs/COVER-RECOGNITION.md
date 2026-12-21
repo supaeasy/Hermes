@@ -36,4 +36,6 @@ Progress, results, pause and start are under Settings → Cover Recognition.
 
 - Collections such as `JLA 11-15 (TPB)` are not identified, only linked to the issues inside.
 - Names without a number are only compared with one-shots.
-- Issues without a cover at GCD stay unmatched. They are checked again with a newer catalog.
+- Issues without a fitting cover at GCD, such as other editions, are identified by their name if the
+  issues next to them in the folder all belong to one series, or if title and year fit only one
+  catalog entry without a cover. All others stay unmatched and are checked again with a newer catalog.
