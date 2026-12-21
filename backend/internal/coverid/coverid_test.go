@@ -160,6 +160,10 @@ func TestWorkerStep(t *testing.T) {
 			return
 		}
 
+		if !strings.HasPrefix(r.Header.Get("Accept"), "application/json") {
+			t.Error("JSON not requested")
+		}
+
 		if user, password, _ := r.BasicAuth(); user != "reader" || password != "secret" {
 			t.Error("login missing")
 		}

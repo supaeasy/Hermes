@@ -66,6 +66,9 @@ func (c *client) get(ctx context.Context, target string, login bool) ([]byte, er
 
 	request.Header.Set("User-Agent", "Hermes (self-hosted comic server; https://github.com/supaeasy/Hermes)")
 
+	// The API answers with a web page otherwise.
+	request.Header.Set("Accept", "application/json, image/*")
+
 	if login && c.username != "" {
 		request.SetBasicAuth(c.username, c.password)
 	}
