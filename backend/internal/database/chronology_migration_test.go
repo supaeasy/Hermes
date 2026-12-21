@@ -125,7 +125,7 @@ INSERT INTO chronology_placements (
 )
 VALUES (
     'unknown-date',
-    'marvel-earth-618',
+    'marvel-earth-616',
     'test-source',
     'Unknown date comic',
     'unknown',
@@ -148,7 +148,7 @@ INSERT INTO chronology_placements (
 )
 VALUES (
     'invalid-exact',
-    'marvel-earth-618',
+    'marvel-earth-616',
     'test-source',
     'Invalid exact date',
     'exact',
