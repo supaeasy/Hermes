@@ -27,7 +27,7 @@ type originalTitles struct {
 }
 
 var (
-	contentsNumber     = regexp.MustCompile(`(?:^|[\s#(])(\d{1,4}(?:\.\d)?)(?:$|[\s:,.;()\-–])`)
+	contentsNumber     = regexp.MustCompile(`(?:^|[\s#(]|\p{Lu})(\d{1,4}(?:\.\d)?)(?:$|[\s:,.;()\-–])`)
 	contentsDate       = regexp.MustCompile(`(\p{L}+)\.?\s+((?:19|20)\d\d)\b`)
 	contentsRange      = regexp.MustCompile(`#\s*(\d{1,4})\s*[-–]\s*#?\s*(\d{1,4})`)
 	contentsLastNumber = regexp.MustCompile(`\d\s*$`)
@@ -213,22 +213,6 @@ func (p *Provider) FindOriginals(
 	}
 
 	for _, line := range strings.Split(text, "\n") {
-		if contentsPhrase.MatchString(text) {
-			for _, match := range contentsRange.FindAllStringSubmatchIndex(line, -1) {
-				first, _ := strconv.Atoi(line[match[2]:match[3]])
-				last, _ := strconv.Atoi(line[match[4]:match[5]])
-
-				issues, err := p.IssueRange(ctx, line[:match[0]], 0, first, last)
-				if err != nil {
-					return nil, err
-				}
-
-				for _, issue := range issues {
-					add(issue.Comic)
-				}
-			}
-		}
-
 		for _, match := range contentsNumber.FindAllStringSubmatchIndex(line, -1) {
 			number := strings.TrimLeft(line[match[2]:match[3]], "0")
 			if number == "" || number[0] == '.' {
@@ -250,6 +234,26 @@ func (p *Provider) FindOriginals(
 			for _, comic := range comics {
 				add(comic)
 			}
+		}
+	}
+
+	if len(result) > 0 || !contentsPhrase.MatchString(text) {
+		return result, nil
+	}
+
+	// Without dates only an imprint such as "originally published
+	// in magazine form as Spawn #51-62" remains.
+	for _, match := range contentsRange.FindAllStringSubmatchIndex(text, -1) {
+		first, _ := strconv.Atoi(text[match[2]:match[3]])
+		last, _ := strconv.Atoi(text[match[4]:match[5]])
+
+		issues, err := p.IssueRange(ctx, text[max(0, match[0]-200):match[0]], 0, first, last)
+		if err != nil {
+			return nil, err
+		}
+
+		for _, issue := range issues {
+			add(issue.Comic)
 		}
 	}
 
@@ -345,8 +349,8 @@ WHERE series_id = ? AND key_date != ''
 }
 
 // IssueRange returns consecutive issues of the series named at
-// the end of the text. Without a start year the longest series
-// that contains the whole range is used.
+// the end of the text. Without a start year the series must be
+// several times longer than others with the same title.
 func (p *Provider) IssueRange(
 	ctx context.Context,
 	text string,
@@ -363,10 +367,10 @@ func (p *Provider) IssueRange(
 
 	for _, key := range titleKeys(text) {
 		var best []database.CollectedIssue
-		size := 0
+		size, second := 0, 0
 
 		for _, series := range titles[key] {
-			if series.issues <= size || (startYear != 0 && series.startYear != startYear) {
+			if startYear != 0 && series.startYear != startYear {
 				continue
 			}
 
@@ -385,12 +389,22 @@ func (p *Provider) IssueRange(
 				issues = append(issues, database.CollectedIssue{Comic: comic})
 			}
 
-			if len(issues) == last-first+1 {
-				best, size = issues, series.issues
+			if len(issues) != last-first+1 {
+				continue
+			}
+
+			if series.issues > size {
+				best, size, second = issues, series.issues, size
+			} else {
+				second = max(second, series.issues)
 			}
 		}
 
 		if best != nil {
+			if startYear == 0 && second*3 > size {
+				return nil, nil
+			}
+
 			return best, nil
 		}
 	}

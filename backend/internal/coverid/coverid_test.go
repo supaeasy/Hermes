@@ -134,7 +134,10 @@ INSERT INTO series VALUES (50, 'Spawn', 3, 1992, 0, 25, ''), (60, 'Spawn', 2, 19
 INSERT INTO issues VALUES (500, 50, '1', '', '', '', NULL, 1), (600, 60, '1', '', '', '', NULL, 1),
     (700, 70, '1', '', '', '', NULL, 1), (202, 20, '3', '', '', '', NULL, 3),
     (203, 20, '4', '', '', '', NULL, 4);
-INSERT INTO series VALUES (80, 'Batman Beyond', 1, 1999, 0, 25, '');
+INSERT INTO series VALUES (80, 'Batman Beyond', 1, 1999, 0, 25, ''),
+    (90, 'Hitman', 1, 1960, 0, 25, ''), (91, 'Hitman', 1, 1996, 0, 25, '');
+INSERT INTO issues VALUES (901, 90, '1', '', '1960-01-00', '', NULL, 1), (902, 90, '2', '', '1960-02-00', '', NULL, 2),
+    (911, 91, '1', '', '1996-04-00', '', NULL, 1), (912, 91, '2', '', '1996-05-00', '', NULL, 2);
 INSERT INTO issues VALUES (801, 80, '1', '', '1999-11-00', '', NULL, 1),
     (802, 80, '2', '', '1999-12-00', '', NULL, 2), (803, 80, '3', '', '2000-01-00', '', NULL, 3);
 CREATE TABLE reprints (id INTEGER PRIMARY KEY, origin_id INTEGER, target_id INTEGER,
@@ -201,15 +204,17 @@ func TestFindOriginals(t *testing.T) {
 	provider := testCatalog(t)
 
 	for text, want := range map[string]string{
-		"Lobo 1\nDezember 1993":                               "Lobo #1",
-		"Enthält: Lobo Nr. 1: Titel. Dezember 1993":           "Lobo #1",
-		"X 5 Lobo 1\nJanuar 1994":                             "Lobo #1",
-		"Lobo 1\nMai 2001":                                    "", // Wrong date.
-		"das erst nach LOBO 1 ein Jahr weiter\nDezember 1993": "", // A sentence.
-		"Lobo 1 Batman Beyond 2\nDezember 1993 Dezember 1999": "Lobo #1, Batman Beyond #2",
-		"Lobo 7\nDezember 1993":                               "", // No such issue.
-		"originally published as Batman Beyond #1-3.":         "Batman Beyond #1, Batman Beyond #2, Batman Beyond #3",
-		"Batman Beyond #1-9 originally published":             "", // Incomplete range.
+		"Lobo 1\nDezember 1993":                                                      "Lobo #1",
+		"Enthält: Lobo Nr. 1: Titel. Dezember 1993":                                  "Lobo #1",
+		"X 5 Lobo 1\nJanuar 1994":                                                    "Lobo #1",
+		"Lobo 1\nMai 2001":                                                           "", // Wrong date.
+		"das erst nach LOBO 1 ein Jahr weiter\nDezember 1993":                        "", // A sentence.
+		"Lobo 1 Batman Beyond 2\nDezember 1993 Dezember 1999":                        "Lobo #1, Batman Beyond #2",
+		"originally published in magazine form in Hitman #1-2":                       "", // Two series fit.
+		"Hitman 1\nHITMAN2\nApril 1996 Mai 1996 originally published in Hitman #1-2": "Hitman #1, Hitman #2",
+		"Lobo 7\nDezember 1993":                                                      "", // No such issue.
+		"originally published as Batman Beyond #1-3.":                                "Batman Beyond #1, Batman Beyond #2, Batman Beyond #3",
+		"Batman Beyond #1-9 originally published":                                    "", // Incomplete range.
 	} {
 		issues, err := provider.FindOriginals(context.Background(), text)
 		if got := describeIssues(issues); err != nil || got != want {

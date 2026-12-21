@@ -190,9 +190,10 @@ func (w *Worker) printedIssues(ctx context.Context, book database.BookRecord) ([
 	defer comic.Close()
 
 	for i := 1; i <= contentsPages && i < comic.PageCount(); i++ {
+		// A damaged page does not rule out the next one.
 		page, err := grayPage(comic, i)
 		if err != nil {
-			return nil, err
+			continue
 		}
 
 		text, err := w.read(ctx, page)
