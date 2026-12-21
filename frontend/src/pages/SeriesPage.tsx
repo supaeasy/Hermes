@@ -22,6 +22,9 @@ const PAGE_SIZE = 48;
 /** Maximum number of cached series queries. */
 const MAX_CACHED_QUERIES = 24;
 
+/** Remembers the language filter while a series is open. */
+const LANGUAGE_KEY = "hermes.series.language";
+
 /** Session cache retained across navigation. */
 const seriesCache = new Map<string, SeriesListResult>();
 
@@ -30,10 +33,11 @@ const seriesCache = new Map<string, SeriesListResult>();
 /** Creates a stable key for a paginated series query. */
 function seriesCacheKey(
   libraryId: string,
+  language: string,
   search: string,
   page: number
 ): string {
-  return JSON.stringify([libraryId, search, page]);
+  return JSON.stringify([libraryId, language, search, page]);
 }
 
 /**
@@ -46,12 +50,18 @@ export default function SeriesPage({
   onOpen,
 }: Props) {
   const [libraryId, setLibraryId] = useState("");
+  const [language, setLanguage] = useState(
+    () => sessionStorage.getItem(LANGUAGE_KEY) || ""
+  );
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
-  const initialCache = seriesCache.get(seriesCacheKey("", "", 0));
+  const initialCache = seriesCache.get(seriesCacheKey("", language, "", 0));
 
   const [series, setSeries] = useState<SeriesSummary[]>(
     () => initialCache?.series ?? []
+  );
+  const [availableLanguages, setAvailableLanguages] = useState<string[]>(
+    () => initialCache?.languages ?? []
   );
   const [total, setTotal] = useState(
     () => initialCache?.total ?? 0
@@ -80,10 +90,14 @@ export default function SeriesPage({
     }
   }, [libraries, libraryId]);
 
+  useEffect(() => {
+    sessionStorage.setItem(LANGUAGE_KEY, language);
+  }, [language]);
+
   // Load cached results immediately and refresh from SQLite.
   useEffect(() => {
     const controller = new AbortController();
-    const key = seriesCacheKey(libraryId, search, page);
+    const key = seriesCacheKey(libraryId, language, search, page);
     const cached = seriesCache.get(key);
 
     const searchChanged = previousSearch.current !== search;
@@ -93,6 +107,7 @@ export default function SeriesPage({
 
     if (cached) {
       setSeries(cached.series);
+      setAvailableLanguages(cached.languages ?? []);
       setTotal(cached.total);
       setLoading(false);
     }
@@ -104,10 +119,18 @@ export default function SeriesPage({
           search,
           PAGE_SIZE,
           page * PAGE_SIZE,
-          controller.signal
+          controller.signal,
+          language
         );
 
         if (controller.signal.aborted) return;
+
+        // The chosen language may be missing in another library.
+        if (language && !result.languages?.includes(language)) {
+          setLanguage("");
+          setPage(0);
+          return;
+        }
 
         const lastPage = Math.max(
           0,
@@ -131,6 +154,7 @@ export default function SeriesPage({
         }
 
         setSeries(result.series);
+        setAvailableLanguages(result.languages ?? []);
         setTotal(result.total);
         setLoading(false);
       } catch (err) {
@@ -145,7 +169,7 @@ export default function SeriesPage({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [libraryId, search, page, refreshKey, retryKey]);
+  }, [libraryId, language, search, page, refreshKey, retryKey]);
 
   const totalPages = Math.max(
     1,
@@ -225,6 +249,25 @@ export default function SeriesPage({
             </button>
           ))}
         </div>
+
+        {availableLanguages.length > 0 && (
+          <div className="format-filters">
+            {["", ...availableLanguages].map(item => (
+              <button
+                key={item}
+                className={language === item ? "filter-active" : ""}
+                onClick={() => {
+                  if (language === item) return;
+                  setLoading(true);
+                  setLanguage(item);
+                  setPage(0);
+                }}
+              >
+                {item === "de" ? "German" : item === "en" ? "English" : "All languages"}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {error ? (
@@ -243,7 +286,7 @@ export default function SeriesPage({
         </div>
       ) : series.length === 0 ? (
         <div className="library-message">
-          {search
+          {search || language
             ? "No matching series found."
             : "No series found. Metadata extraction may still be running."}
         </div>

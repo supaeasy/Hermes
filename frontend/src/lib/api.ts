@@ -748,6 +748,7 @@ export type SeriesSummary = {
  */
 export type SeriesListResult = {
   series: SeriesSummary[];
+  languages?: string[];
   total: number;
   limit: number;
   offset: number;
@@ -773,14 +774,15 @@ export type SeriesDetail = SeriesSummary & {
 
 /**
  * Retrieves a paginated series collection.
- * Supports library filtering, search and cancellation.
+ * Supports library and language filtering, search and cancellation.
  */
 export function getSeries(
   libraryId = "",
   search = "",
   limit = 48,
   offset = 0,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  language = ""
 ): Promise<SeriesListResult> {
   const params = new URLSearchParams({
     search,
@@ -790,6 +792,10 @@ export function getSeries(
 
   if (libraryId) {
     params.set("libraryId", libraryId);
+  }
+
+  if (language) {
+    params.set("language", language);
   }
 
   return request<SeriesListResult>(

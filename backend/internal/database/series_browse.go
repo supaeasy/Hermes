@@ -20,9 +20,11 @@ type SeriesSummary struct {
 // SeriesListResult represents a paginated series collection.
 type SeriesListResult struct {
 	Series []SeriesSummary `json:"series"`
-	Total  int             `json:"total"`
-	Limit  int             `json:"limit"`
-	Offset int             `json:"offset"`
+	// Languages lists the languages to choose from.
+	Languages []string `json:"languages"`
+	Total     int      `json:"total"`
+	Limit     int      `json:"limit"`
+	Offset    int      `json:"offset"`
 }
 
 // currentSeriesMembership excludes unavailable archives
@@ -45,7 +47,8 @@ WHERE b.available = 1
 `
 
 // ListSeries returns available series with aggregate reading
-// progress, optional library filtering and title search.
+// progress, optional library filtering and title search. The optional
+// language (de or en) keeps series with at least one such book.
 //
 // No source archives are opened during this operation.
 func ListSeriesForUser(userID string,
@@ -54,6 +57,7 @@ func ListSeriesForUser(userID string,
 	search string,
 	limit int,
 	offset int,
+	language ...string,
 ) (SeriesListResult, error) {
 	if limit <= 0 {
 		limit = 100
@@ -73,6 +77,13 @@ func ListSeriesForUser(userID string,
 		Offset: offset,
 	}
 
+	languages, err := ListAvailableLanguages(db, libraryID)
+	if err != nil {
+		return result, err
+	}
+
+	result.Languages = languages
+
 	filter := ""
 	args := make([]any, 0, 4)
 
@@ -86,6 +97,15 @@ func ListSeriesForUser(userID string,
 	if search != "" {
 		filter += " AND instr(lower(s.name), lower(?)) > 0"
 		args = append(args, search)
+	}
+
+	if len(language) > 0 && language[0] != "" {
+		filter += ` AND s.id IN (
+    SELECT member.series_id
+    FROM series_books member
+    JOIN books translated ON translated.id = member.book_id
+    WHERE translated.available = 1 AND ` + bookLanguage("translated") + ` = ?)`
+		args = append(args, language[0])
 	}
 
 	query := `

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"hermes/internal/database"
@@ -62,6 +63,9 @@ VALUES (?, ?, ?, ?, 'cbz', 100, 200, 'default')
 			NumberKind: "issue",
 		}
 
+		// A single German book puts the series in both languages.
+		metadata.Language = map[string]string{"10": "de", "1": "English"}[number]
+
 		if err := database.SavePreparedMetadata(
 			db, metadata, context, &series,
 		); err != nil {
@@ -88,6 +92,9 @@ func TestSeriesListAPI(t *testing.T) {
 		{"/api/series?search=Superman", 0},
 		{"/api/series?libraryId=default", 1},
 		{"/api/series?libraryId=missing", 0},
+		{"/api/series?language=de&search=Batman", 1},
+		{"/api/series?language=en", 1},
+		{"/api/series?language=fr", 0},
 	} {
 		request := httptest.NewRequest("GET", test.url, nil)
 		response := httptest.NewRecorder()
@@ -106,8 +113,14 @@ func TestSeriesListAPI(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if result.Total != test.total {
+		if result.Total != test.total || len(result.Series) != test.total {
 			t.Fatalf("incorrect result for %s", test.url)
+		}
+
+		// Filtered series keep all their books.
+		if test.total == 1 && (result.Series[0].BookCount != 3 ||
+			strings.Join(result.Languages, " ") != "de en") {
+			t.Fatalf("incorrect series for %s: %+v", test.url, result)
 		}
 	}
 }
