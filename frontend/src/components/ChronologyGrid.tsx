@@ -240,7 +240,7 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen, layou
   return (
     <div className="chronology-grid-view">
       <header className="chronology-viewer-header">
-        <div className="map-view-modes" role="group" aria-label="Chronology browsing mode" hidden={lines}>
+        {!lines && <div className="map-view-modes" role="group" aria-label="Chronology browsing mode">
           {([
             ["chronology", "Chronology"],
             ["sequence", "Issues"],
@@ -255,7 +255,7 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen, layou
               {label}
             </button>
           ))}
-        </div>
+        </div>}
 
         <div className="chronology-viewer-actions">
           <CatalogCoverToggle />

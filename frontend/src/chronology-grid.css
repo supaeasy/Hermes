@@ -230,3 +230,8 @@
 .chronology-lines-arcs button[aria-pressed="true"] {
   background: var(--theme-selected, #342951);
 }
+
+/* Excursions into series without owned issues stay in the background. */
+.chronology-lines-aside {
+  stroke: rgba(255, 255, 255, 0.07);
+}

@@ -39,26 +39,27 @@ export default function ChronologyLines({
   const [activeArc, setActiveArc] = useState("");
 
   const layout = useMemo(() => {
+    // Other series share the top line, so branches to them stay short.
     const owned = new Map<string, number>();
     for (const node of nodes) {
       if (node.bookId && node.seriesName && !owned.has(node.seriesName)) {
-        owned.set(node.seriesName, owned.size);
+        owned.set(node.seriesName, owned.size + 1);
       }
     }
 
-    const lanes = [...owned.keys(), OTHER];
+    const lanes = [OTHER, ...owned.keys()];
     const stations: Station[] = [];
     const years: { x: number; label: string }[] = [];
     const stationOf = new Map<string, Station>();
     let lastYear = "";
 
     for (const node of nodes) {
-      const lane = owned.get(node.seriesName) ?? lanes.length - 1;
+      const lane = owned.get(node.seriesName) ?? 0;
       const last = stations[stations.length - 1];
       let station: Station;
 
       // Runs of other series become one station.
-      if (last && lane === lanes.length - 1 && last.lane === lane) {
+      if (last && lane === 0 && last.lane === 0) {
         station = last;
         station.nodes.push(node);
       } else {
@@ -149,7 +150,11 @@ export default function ChronologyLines({
             {stations.slice(1).map((station, index) => {
               const previous = stations[index];
               return previous.lane === station.lane ? null : (
-                <path key={station.x} d={curve(previous, station)} className="chronology-lines-branch" />
+                <path
+                  key={station.x}
+                  d={curve(previous, station)}
+                  className={`chronology-lines-branch${previous.lane && station.lane ? "" : " chronology-lines-aside"}`}
+                />
               );
             })}
 
@@ -176,7 +181,7 @@ export default function ChronologyLines({
             {stations.map(station => {
               const node = station.nodes[0];
               const owned = station.nodes.some(item => item.bookId);
-              const other = station.lane === lanes.length - 1;
+              const other = station.lane === 0;
               const selected = station.nodes.some(item => item.id === selectedId);
               const color = other ? "#8d8aa3" : COLORS[station.lane % COLORS.length];
               return (
