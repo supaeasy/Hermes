@@ -201,13 +201,15 @@ func TestFindOriginals(t *testing.T) {
 	provider := testCatalog(t)
 
 	for text, want := range map[string]string{
-		"Lobo 1\nDezember 1993":                       "Lobo #1",
-		"Enthält: Lobo Nr. 1: Titel. Dezember 1993":   "Lobo #1",
-		"X 5 Lobo 1\nJanuar 1994":                     "Lobo #1",
-		"Lobo 1\nMai 2001":                            "", // Wrong date.
-		"Lobo 7\nDezember 1993":                       "", // No such issue.
-		"originally published as Batman Beyond #1-3.": "Batman Beyond #1, Batman Beyond #2, Batman Beyond #3",
-		"Batman Beyond #1-9 originally published":     "", // Incomplete range.
+		"Lobo 1\nDezember 1993":                               "Lobo #1",
+		"Enthält: Lobo Nr. 1: Titel. Dezember 1993":           "Lobo #1",
+		"X 5 Lobo 1\nJanuar 1994":                             "Lobo #1",
+		"Lobo 1\nMai 2001":                                    "", // Wrong date.
+		"das erst nach LOBO 1 ein Jahr weiter\nDezember 1993": "", // A sentence.
+		"Lobo 1 Batman Beyond 2\nDezember 1993":               "Lobo #1, Batman Beyond #2",
+		"Lobo 7\nDezember 1993":                               "", // No such issue.
+		"originally published as Batman Beyond #1-3.":         "Batman Beyond #1, Batman Beyond #2, Batman Beyond #3",
+		"Batman Beyond #1-9 originally published":             "", // Incomplete range.
 	} {
 		issues, err := provider.FindOriginals(context.Background(), text)
 		if got := describeIssues(issues); err != nil || got != want {

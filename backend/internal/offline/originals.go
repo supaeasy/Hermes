@@ -27,10 +27,12 @@ type originalTitles struct {
 }
 
 var (
-	contentsNumber = regexp.MustCompile(`(?:^|[\s#(])(\d{1,4}(?:\.\d)?)(?:$|[\s:,.;()\-–])`)
-	contentsDate   = regexp.MustCompile(`(\p{L}+)\.?\s+((?:19|20)\d\d)\b`)
-	contentsRange  = regexp.MustCompile(`#\s*(\d{1,4})\s*[-–]\s*#?\s*(\d{1,4})`)
-	contentsPhrase = regexp.MustCompile(`(?i)originally published|magazine form|originalausgabe|us-ausgabe|us-heft`)
+	contentsNumber     = regexp.MustCompile(`(?:^|[\s#(])(\d{1,4}(?:\.\d)?)(?:$|[\s:,.;()\-–])`)
+	contentsDate       = regexp.MustCompile(`(\p{L}+)\.?\s+((?:19|20)\d\d)\b`)
+	contentsRange      = regexp.MustCompile(`#\s*(\d{1,4})\s*[-–]\s*#?\s*(\d{1,4})`)
+	contentsLastNumber = regexp.MustCompile(`\d\s*$`)
+	contentsProse      = regexp.MustCompile(`(?:^|\s)\p{Ll}{4,}\b`)
+	contentsPhrase     = regexp.MustCompile(`(?i)originally published|magazine form|originalausgabe|us-ausgabe|us-heft`)
 
 	contentsMonths = map[string]int{
 		"januar": 1, "january": 1, "februar": 2, "february": 2,
@@ -58,6 +60,25 @@ func titleKeys(text string) []string {
 	}
 
 	return result
+}
+
+// listsIssue tells a table of contents from a sentence that
+// mentions an issue: "Green Lantern 8" may only be followed by a
+// story title after a colon or by another issue.
+func listsIssue(rest string) bool {
+	return strings.HasPrefix(strings.TrimSpace(rest), ":") ||
+		len(TitleTokens(rest)) <= 1 ||
+		contentsLastNumber.MatchString(rest)
+}
+
+// afterSentence drops everything up to the last ordinary word,
+// since titles are capitalised.
+func afterSentence(text string) string {
+	if words := contentsProse.FindAllStringIndex(text, -1); words != nil {
+		return text[words[len(words)-1][1]:]
+	}
+
+	return text
 }
 
 func (p *Provider) titles(ctx context.Context) (map[string][]originalSeries, error) {
@@ -214,8 +235,12 @@ func (p *Provider) FindOriginals(
 				number = "0" + number
 			}
 
+			if !listsIssue(line[match[3]:]) {
+				continue
+			}
+
 			comics, err := p.datedOriginals(
-				ctx, titles, titleKeys(line[:match[2]]), number, dates,
+				ctx, titles, titleKeys(afterSentence(line[:match[2]])), number, dates,
 			)
 
 			if err != nil {
