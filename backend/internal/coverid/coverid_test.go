@@ -40,6 +40,8 @@ func TestParseName(t *testing.T) {
 		"Lobo - Lobo vs. Superman.cbz":                                                           "lobo vs superman||0||",
 		"JLA Earth-2 (2000) (Digital).cbz":                                                       "jla earth 2||2000||en",
 		"The.Flash.-.Road.To.Rebirth.Omnibus.(2026).Comic.eBook-BettyBoop.cbr":                   "flash road to rebirth omnibus||2026||en",
+		"DC Comics - JLA No 59 2001 HYBRID COMIC eBook-21A1.pdf":                                 "jla|59|0||",
+		"Spawn Nr. 12.pdf":                                                                       "spawn|12|0||",
 		"(Panini) 2012.cbr":                                                                      "2012||0|panini|de",
 	} {
 		q, got := parseName(name)

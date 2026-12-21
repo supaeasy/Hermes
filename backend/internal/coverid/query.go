@@ -31,7 +31,8 @@ var (
 	rangePattern      = regexp.MustCompile(`\d\s*-\s*#?\d`)
 	releasePattern    = regexp.MustCompile(`(?i)\s+comic\s+ebook\b.*$`)
 	hashNumberPattern = regexp.MustCompile(`#\s*(\d{1,4}(?:\.\d)?)`)
-	numberPattern     = regexp.MustCompile(`\s(\d{1,3}(?:\.\d)?)(?:[\s,:-]|$)`)
+	houseNamePattern  = regexp.MustCompile(`(?i)^(?:dc|marvel|image) comics\s+-\s+`)
+	numberPattern     = regexp.MustCompile(`(?i)(?:\sn[or]\.?)?\s(\d{1,3}(?:\.\d)?)(?:[\s,:-]|$)`)
 	englishPattern    = regexp.MustCompile(`(?i)digital|empire|dcp|novus|webrip|bettyboop|minutemen`)
 
 	// Name in the archive -> part of the publisher name at GCD.
@@ -98,6 +99,7 @@ func parseName(relativePath string) (query, string) {
 	body := annotationPattern.ReplaceAllString(stem, " ")
 	body = releasePattern.ReplaceAllString(body, "")
 	body = orderPattern.ReplaceAllString(strings.TrimSpace(body), "")
+	body = houseNamePattern.ReplaceAllString(body, "")
 
 	if rangePattern.MatchString(body) {
 		return query{}, reasonRange
