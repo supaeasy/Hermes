@@ -2,6 +2,7 @@ package metadata
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 
 	"hermes/internal/archive"
@@ -53,6 +54,13 @@ func PrepareAuthorizedMetadata(
 		},
 	)
 	if err != nil {
+		return PreparedMetadata{}, err
+	}
+
+	match, err := database.GetCoverMatch(db, book)
+	if err == nil {
+		applyCoverMatch(&extracted, match)
+	} else if !errors.Is(err, sql.ErrNoRows) {
 		return PreparedMetadata{}, err
 	}
 

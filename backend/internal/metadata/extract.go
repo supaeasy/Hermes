@@ -19,6 +19,10 @@ type ExtractionResult struct {
 	Filename ParsedFilename
 	Folder   FolderContext
 	Warnings []string
+
+	// SeriesStartYear comes from a cover match and replaces
+	// folder hints about the series run.
+	SeriesStartYear *int
 }
 
 // ExtractBookMetadata reads embedded metadata and combines
@@ -101,6 +105,29 @@ func extractBookMetadataWithReader(
 	)
 
 	return result, nil
+}
+
+// applyCoverMatch replaces filename guesses with the catalog
+// issue whose cover equals the first page.
+func applyCoverMatch(
+	result *ExtractionResult,
+	match database.CoverMatch,
+) {
+	if result.Metadata.Source != database.MetadataSourceFilename {
+		return
+	}
+
+	result.Metadata.Series = match.Series
+	result.Metadata.Number = match.Number
+	result.Metadata.Publisher = match.Publisher
+	result.Metadata.Language = match.Language
+
+	if match.Year != nil {
+		result.Metadata.Year = match.Year
+	}
+
+	result.Filename.Kind = NumberKindIssue
+	result.SeriesStartYear = match.StartYear
 }
 
 // mergeEmbeddedMetadata gives embedded descriptive fields

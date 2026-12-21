@@ -1,0 +1,188 @@
+// Package coverid identifies local comics by comparing their
+// first page with covers published by the Grand Comics Database.
+package coverid
+
+import (
+	"path"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+
+	"hermes/internal/offline"
+)
+
+// query holds what an archive name says about its contents.
+// It only orders candidates; the cover decides.
+type query struct {
+	tokens    []string
+	number    string
+	year      int
+	publisher string
+	language  string
+}
+
+var (
+	annotationPattern = regexp.MustCompile(`\(([^()]*)\)?`)
+	yearPattern       = regexp.MustCompile(`(?:^|\D)((?:19|20)\d\d)(?:\D|$)`)
+	wordPattern       = regexp.MustCompile(`\p{L}+`)
+	orderPattern      = regexp.MustCompile(`^\d{3}\s+`)
+	rangePattern      = regexp.MustCompile(`\d\s*-\s*#?\d`)
+	collectionPattern = regexp.MustCompile(`(?i)\b(?:tpb|omnibus)\b`)
+	hashNumberPattern = regexp.MustCompile(`#\s*(\d{1,4}(?:\.\d)?)`)
+	numberPattern     = regexp.MustCompile(`\s(\d{1,3}(?:\.\d)?)(?:[\s,:-]|$)`)
+	englishPattern    = regexp.MustCompile(`(?i)digital|empire|dcp|novus|webrip|bettyboop|minutemen`)
+
+	// Name in the archive -> part of the publisher name at GCD.
+	germanPublishers = map[string]string{
+		"panini": "panini", "dino": "dino", "infinity": "infinity",
+		"carlsen": "carlsen", "ehapa": "ehapa", "egmont": "ehapa",
+		"splitter": "splitter", "condor": "condor", "hethke": "hethke",
+	}
+
+	germanWords = map[string]bool{
+		"mai": true, "okt": true, "dez": true, "januar": true, "februar": true,
+		"märz": true, "juni": true, "juli": true, "oktober": true,
+		"dezember": true, "sonderband": true, "teil": true,
+	}
+)
+
+// parseName returns false for names without a single issue number.
+func parseName(relativePath string) (query, bool) {
+	stem := path.Base(strings.ReplaceAll(relativePath, "\\", "/"))
+	stem = strings.TrimSuffix(stem, path.Ext(stem))
+
+	if strings.Count(stem, ".") > 3 && !strings.Contains(stem, " ") {
+		stem = strings.ReplaceAll(stem, ".", " ")
+	}
+
+	stem = strings.ReplaceAll(stem, "_", " ")
+
+	if collectionPattern.MatchString(stem) {
+		return query{}, false
+	}
+
+	var q query
+	annotations := ""
+
+	for _, match := range annotationPattern.FindAllStringSubmatch(stem, -1) {
+		annotations += match[1] + " "
+	}
+
+	if match := yearPattern.FindStringSubmatch(annotations); match != nil {
+		q.year, _ = strconv.Atoi(match[1])
+	}
+
+	for _, word := range wordPattern.FindAllString(strings.ToLower(stem), -1) {
+		if name := germanPublishers[word]; name != "" && q.publisher == "" {
+			q.publisher, q.language = name, "de"
+		} else if germanWords[word] {
+			q.language = "de"
+		}
+	}
+
+	if q.language == "" && englishPattern.MatchString(stem) {
+		q.language = "en"
+	}
+
+	body := annotationPattern.ReplaceAllString(stem, " ")
+	body = orderPattern.ReplaceAllString(strings.TrimSpace(body), "")
+
+	if rangePattern.MatchString(body) {
+		return query{}, false
+	}
+
+	match := hashNumberPattern.FindStringSubmatchIndex(body)
+	if match == nil {
+		match = numberPattern.FindStringSubmatchIndex(body)
+	}
+
+	if match == nil {
+		return query{}, false
+	}
+
+	q.number = strings.TrimLeft(body[match[2]:match[3]], "0")
+	if q.number == "" || q.number[0] == '.' {
+		q.number = "0" + q.number
+	}
+
+	for _, token := range offline.TitleTokens(body[:match[0]]) {
+		if germanPublishers[token] == "" {
+			q.tokens = append(q.tokens, token)
+		}
+	}
+
+	return q, len(q.tokens) > 0
+}
+
+type scored struct {
+	offline.CoverCandidate
+	score int
+}
+
+func issueYear(date string) int {
+	if len(date) < 4 {
+		return 0
+	}
+
+	year, _ := strconv.Atoi(date[:4])
+
+	return year
+}
+
+// rank orders candidates by how well they fit the name. Series
+// already found for the same title come first.
+func (q query) rank(
+	candidates []offline.CoverCandidate,
+	known map[int64]bool,
+) []scored {
+	result := make([]scored, 0, len(candidates))
+
+	for _, c := range candidates {
+		score := -3 * min(c.ExtraTokens, 3)
+
+		if known[c.SeriesID] {
+			score += 8
+		}
+
+		if q.publisher != "" {
+			if strings.Contains(strings.ToLower(c.Publisher), q.publisher) {
+				score += 6
+			} else {
+				score -= 6
+			}
+		}
+
+		year := issueYear(c.Date)
+		if year == 0 && c.StartYear != nil {
+			year = *c.StartYear
+		}
+
+		if q.year != 0 && year != 0 {
+			switch difference := q.year - year; {
+			case difference == 0:
+				score += 4
+			case difference == 1 || difference == -1:
+				score++
+			default:
+				score -= 4
+			}
+		}
+
+		if q.language != "" {
+			if c.Language == q.language {
+				score += 3
+			} else {
+				score -= 3
+			}
+		}
+
+		result = append(result, scored{c, score})
+	}
+
+	sort.SliceStable(result, func(i, j int) bool {
+		return result[i].score > result[j].score
+	})
+
+	return result
+}

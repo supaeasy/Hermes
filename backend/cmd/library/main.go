@@ -18,6 +18,7 @@ import (
 	"hermes/internal/api"
 	"hermes/internal/auth"
 	"hermes/internal/catalog"
+	"hermes/internal/coverid"
 	"hermes/internal/coverqueue"
 	"hermes/internal/database"
 	"hermes/internal/lore"
@@ -188,6 +189,10 @@ func run(ctx context.Context, filename string) error {
 	// Start the sequential background metadata worker.
 	metadataWorker := metadataqueue.New(db)
 
+	// Optional recognition of comics by their cover.
+	var coverWorker *coverid.Worker
+	recognizeCovers := os.Getenv("HERMES_COVER_RECOGNITION") == "1"
+
 	// Offline metadata is optional and independent of
 	// the main library database and reader.
 	if metadataPath := strings.TrimSpace(
@@ -207,7 +212,23 @@ func run(ctx context.Context, filename string) error {
 				"Offline metadata enabled: snapshot %s",
 				provider.Snapshot,
 			)
+
+			if recognizeCovers {
+				coverWorker, err = coverid.New(
+					db, provider,
+					os.Getenv("HERMES_GCD_USERNAME"),
+					os.Getenv("HERMES_GCD_PASSWORD"),
+				)
+
+				if err != nil {
+					return fmt.Errorf("cover recognition: %w", err)
+				}
+			}
 		}
+	}
+
+	if recognizeCovers && coverWorker == nil {
+		log.Println("Cover recognition needs the comic catalog in HERMES_METADATA_DB")
 	}
 
 	// Optional offline issue descriptions.
@@ -317,6 +338,18 @@ func run(ctx context.Context, filename string) error {
 		}
 	}()
 
+	coverMatchDone := make(chan struct{})
+
+	go func() {
+		defer close(coverMatchDone)
+		if coverWorker != nil && waitForBackgroundStartup(
+			workerContext, 25*time.Second,
+		) {
+			log.Println("Cover recognition started")
+			coverWorker.Run(workerContext)
+		}
+	}()
+
 	mux := http.NewServeMux()
 
 	handler.Register(mux)
@@ -378,6 +411,7 @@ func run(ctx context.Context, filename string) error {
 	<-workersDone
 	<-metadataDone
 	<-analysisDone
+	<-coverMatchDone
 
 	log.Println("Background metadata worker stopped")
 

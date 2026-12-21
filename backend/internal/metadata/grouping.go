@@ -74,6 +74,12 @@ func PrepareSeriesAssignment(
 		context.RunVolume = extracted.Folder.RunVolume
 	}
 
+	if extracted.SeriesStartYear != nil {
+		context.SeriesStartYear = extracted.SeriesStartYear
+		context.SeriesEndYear = nil
+		context.RunVolume = nil
+	}
+
 	// Filename numbering should not override conflicting
 	// embedded issue or series identifiers.
 	if extracted.Metadata.Source == database.MetadataSourceComicInfo {

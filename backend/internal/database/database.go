@@ -197,6 +197,11 @@ func Open(filename string) (*sql.DB, error) {
 		return nil, fmt.Errorf("omnibus analysis migration: %w", err)
 	}
 
+	if err := migrateCoverMatches(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("cover match migration: %w", err)
+	}
+
 	if err := migrateRealityLore(db); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("reality lore migration: %w", err)

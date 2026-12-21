@@ -1,0 +1,262 @@
+package coverid
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"image"
+	"image/color"
+	"image/jpeg"
+	"math/rand"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/disintegration/imaging"
+
+	"hermes/internal/database"
+	"hermes/internal/offline"
+	"hermes/internal/thumbnail"
+)
+
+func TestParseName(t *testing.T) {
+	for name, want := range map[string]string{
+		`DC Comics\Green Lantern\Green_Lantern_Sonderband_02_-_Monster_(Panini))(2006)(c2c).cbr`: "green lantern sonderband|2|2006|panini|de",
+		"JLA - Die neue Gerechtigkeitsliga  Dino  01.cbr":                                         "jla neue gerechtigkeitsliga|1|0|dino|de",
+		"JLA_Sonderband_(Dino_1997)_21.cbr":                                                       "jla sonderband|21|1997|dino|de",
+		"JLA_Sonderband_11_-_Syndikat_(Panini2006).cbr":                                           "jla sonderband|11|2006|panini|de",
+		"Lobo.040.(1997).(digital-Empire).Comic.eBook-BettyBoop.cbr":                              "lobo|40|1997||en",
+		"Superman 23.1 - Bizarro (2013) (Digital).cbr":                                            "superman|23.1|2013||en",
+		"Superman 00 (2012) (Two Covers).cbr":                                                     "superman|0|2012||",
+		"LOBO#001.cbr":                                                                            "lobo|1|0||",
+		"Die Rächer 5.cbz":                                                                        "raecher|5|0||",
+		"JLA 11-15 (1997) (Digital) (TPB).cbz":                                                    "",
+		"Lobo - Lobo vs. Superman.cbz":                                                            "",
+	} {
+		got := ""
+		if q, ok := parseName(name); ok {
+			got = fmt.Sprintf("%s|%s|%d|%s|%s", strings.Join(q.tokens, " "), q.number, q.year, q.publisher, q.language)
+		}
+
+		if got != want {
+			t.Errorf("%s: got %q, want %q", name, got, want)
+		}
+	}
+}
+
+// artwork draws a reproducible cover of large random blocks.
+func artwork(seed int64) image.Image {
+	random := rand.New(rand.NewSource(seed))
+	small := image.NewGray(image.Rect(0, 0, 12, 18))
+
+	for i := range small.Pix {
+		small.Pix[i] = uint8(random.Intn(256))
+	}
+
+	return imaging.Resize(small, 400, 600, imaging.CatmullRom)
+}
+
+func TestCoverHashes(t *testing.T) {
+	published := differenceHash(artwork(1))
+
+	border := imaging.PasteCenter(imaging.New(424, 636, color.White), artwork(1))
+	unfolded := imaging.Paste(imaging.New(800, 600, color.Black), artwork(2), image.Pt(0, 0))
+	unfolded = imaging.Paste(unfolded, artwork(1), image.Pt(400, 0))
+
+	nearest := func(img image.Image) int {
+		best := 256
+		for _, h := range coverHashes(img) {
+			best = min(best, h.distance(published))
+		}
+		return best
+	}
+
+	for name, img := range map[string]image.Image{
+		"smaller":  imaging.Resize(artwork(1), 150, 0, imaging.Box),
+		"border":   border,
+		"unfolded": unfolded,
+	} {
+		if d := nearest(img); d > maxDistance {
+			t.Errorf("%s cover rejected with distance %d", name, d)
+		}
+	}
+
+	if d := nearest(artwork(3)); d <= maxDistance {
+		t.Errorf("different cover accepted with distance %d", d)
+	}
+}
+
+func testCatalog(t *testing.T) *offline.Provider {
+	t.Helper()
+
+	path := filepath.Join(t.TempDir(), "catalog.db")
+
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := db.Exec(`
+CREATE TABLE metadata_info (key TEXT PRIMARY KEY, value TEXT);
+INSERT INTO metadata_info VALUES ('schema_version', '1'),
+    ('snapshot_date', '2026-12-15'), ('source', 'Grand Comics Database');
+CREATE TABLE publishers (id INTEGER PRIMARY KEY, name TEXT);
+INSERT INTO publishers VALUES (1, 'DC'), (2, 'Dino Verlag');
+CREATE TABLE series (id INTEGER PRIMARY KEY, name TEXT, publisher_id INTEGER,
+    year_began INTEGER, year_began_uncertain INTEGER, language_id INTEGER, publishing_format TEXT);
+INSERT INTO series VALUES (10, 'Lobo', 1, 1993, 0, 25, ''), (20, 'Lobo', 2, 1997, 0, 22, ''),
+    (30, 'Die Rächer', 2, 1999, 0, 22, '');
+CREATE TABLE issues (id INTEGER PRIMARY KEY, series_id INTEGER, number TEXT, title TEXT,
+    key_date TEXT, valid_isbn TEXT, variant_of_id INTEGER, sort_code INTEGER);
+INSERT INTO issues VALUES (100, 10, '1', '', '1993-12-00', '', NULL, 1),
+    (101, 10, '1', '', '1993-12-00', '', 100, 2), (200, 20, '1', '', '1997-09-00', '', NULL, 1),
+    (300, 30, '1', '', '', '', NULL, 1);
+`); err != nil {
+		t.Fatal(err)
+	}
+
+	db.Close()
+
+	provider, err := offline.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { provider.Close() })
+
+	return provider
+}
+
+func TestFindCoverCandidatesUmlauts(t *testing.T) {
+	provider := testCatalog(t)
+
+	for _, title := range []string{"Die Rächer", "Raecher"} {
+		found, err := provider.FindCoverCandidates(context.Background(), offline.TitleTokens(title), "1")
+		if err != nil || len(found) != 1 || found[0].IssueID != 300 {
+			t.Errorf("%s: %+v, %v", title, found, err)
+		}
+	}
+}
+
+// TestWorkerStep identifies the German edition although the
+// English one has the same title and number.
+func TestWorkerStep(t *testing.T) {
+	limited := true
+
+	mux := http.NewServeMux()
+	server := httptest.NewServer(mux)
+	defer server.Close()
+
+	mux.HandleFunc("/api/v2/issues/", func(w http.ResponseWriter, r *http.Request) {
+		if limited {
+			w.Header().Set("Retry-After", "30")
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+
+		if user, password, _ := r.BasicAuth(); user != "reader" || password != "secret" {
+			t.Error("login missing")
+		}
+
+		json.NewEncoder(w).Encode(map[string]any{"results": []map[string]string{
+			{"cover_url": "http://192.0.2.1/must-not-be-fetched.jpg"},
+			{"cover_url": server.URL + "/cover/" + r.URL.Query().Get("series")},
+		}})
+	})
+
+	mux.HandleFunc("/cover/{series}", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "" {
+			t.Error("login sent to the image server")
+		}
+
+		seed := int64(1)
+		if r.PathValue("series") == "20" {
+			seed = 2
+		}
+
+		jpeg.Encode(w, artwork(seed), nil)
+	})
+
+	t.Setenv("HERMES_CACHE_DIR", t.TempDir())
+
+	db, err := database.Open(filepath.Join(t.TempDir(), "hermes.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+
+	if _, err := db.Exec(`
+INSERT INTO books (id, title, path, relative_path, format, size, modified, library_id)
+VALUES ('lobo', 'LOBO#001', '/c/LOBO#001.cbr', 'LOBO#001.cbr', 'cbr', 5, 7, 'default');
+INSERT INTO book_metadata (book_id, title, source, source_modified, source_size)
+VALUES ('lobo', 'LOBO#001', 'filename', 7, 5);
+INSERT INTO metadata_jobs (book_id, modified, size, parser_version, status)
+VALUES ('lobo', 7, 5, 2, 'completed');
+`); err != nil {
+		t.Fatal(err)
+	}
+
+	worker, err := New(db, testCatalog(t), "reader", "secret")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if worker.client, err = newClient(server.URL, "reader", "secret"); err != nil {
+		t.Fatal(err)
+	}
+
+	book := database.BookRecord{ID: "lobo", Modified: 7, Size: 5}
+	ctx := context.Background()
+
+	// Without a generated cover the comic waits for the next pass.
+	if next, err := worker.step(ctx, ""); err != nil || next != "LOBO#001.cbr" {
+		t.Fatalf("missing cover: %q, %v", next, err)
+	}
+
+	var cover bytes.Buffer
+	jpeg.Encode(&cover, imaging.Resize(artwork(2), 300, 0, imaging.Lanczos), nil)
+
+	path := thumbnail.CoverPath("lobo", 7, 5)
+	os.MkdirAll(filepath.Dir(path), 0755)
+
+	if err := os.WriteFile(path, cover.Bytes(), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Reaching the request limit must not count as "no match".
+	var pause waitError
+	if _, err := worker.step(ctx, ""); !errors.As(err, &pause) || pause.wait.Seconds() != 31 {
+		t.Fatalf("request limit: %v", err)
+	}
+
+	limited = false
+
+	if _, err := worker.step(ctx, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	match, err := database.GetCoverMatch(db, book)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if match.IssueID != 200 || match.Publisher != "Dino Verlag" || match.Language != "de" ||
+		*match.StartYear != 1997 || *match.Year != 1997 {
+		t.Fatalf("unexpected match: %+v", match)
+	}
+
+	var status string
+	if err := db.QueryRow(`SELECT status FROM metadata_jobs`).Scan(&status); err != nil || status != "pending" {
+		t.Fatalf("metadata job not reopened: %q, %v", status, err)
+	}
+
+	if _, err := worker.step(ctx, ""); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("matched comic checked again: %v", err)
+	}
+}
