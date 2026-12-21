@@ -24,9 +24,8 @@ only counts if title, number and month agree with the catalog.
 
 ## Setup
 
-1. Build the catalog from the GCD dump (free account): `python tools/gcd-to-hermes.py current.zip
-   hermes-metadata.db`. It includes English and German series; use `--languages` for others.
-2. Set `HERMES_METADATA_DB` to that file and `HERMES_COVER_RECOGNITION=1`.
+1. Download the comic catalog under Settings → Databases.
+2. Set `HERMES_COVER_RECOGNITION=1`.
 3. Set `HERMES_GCD_USERNAME` and `HERMES_GCD_PASSWORD` to your GCD login. This raises the limit
    from 30 requests per hour to 2000 per day.
 
@@ -35,6 +34,6 @@ Progress, results, pause and start are under Settings → Cover Recognition.
 
 ## Limits
 
-- Names with a range of issues (collections such as `JLA 11-15 (TPB)`) are skipped.
+- Collections such as `JLA 11-15 (TPB)` are not identified, only linked to the issues inside.
 - Names without a number are only compared with one-shots.
 - Issues without a cover at GCD stay unmatched. They are checked again with a newer catalog.

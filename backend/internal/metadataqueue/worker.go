@@ -43,6 +43,7 @@ type Worker struct {
 	db                     *sql.DB
 	loreSync               *lore.Synchronizer
 	catalogSync            *catalog.Synchronizer
+	chronologyNext         time.Time
 }
 
 // SetLoreSynchronizer configures optional local lore
@@ -237,7 +238,7 @@ func wait(
 // reconcileChronology refreshes outdated local chronology
 // matches while respecting interactive reader activity.
 func (w *Worker) reconcileChronology() {
-	if activity.Reader.Busy() {
+	if activity.Reader.Busy() || time.Now().Before(w.chronologyNext) {
 		return
 	}
 
@@ -253,6 +254,10 @@ func (w *Worker) reconcileChronology() {
 
 	started := time.Now()
 	count, err := database.ReconcileChronologyMatches(w.db)
+
+	// The database answers nobody else meanwhile, so slow servers
+	// must not repeat this for every single linked comic.
+	w.chronologyNext = time.Now().Add(30 * time.Since(started))
 
 	if err != nil {
 		log.Printf("Chronology reconciliation: %v", err)
