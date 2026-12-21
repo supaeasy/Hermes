@@ -14,6 +14,14 @@ How it works:
 4. Translated comics join the DC or Marvel universe through the originals they reprint according
    to the catalog, or through an original series with the same title.
 
+## Original issues
+
+Translated comics and collections are then linked to the original issues inside, so that reading
+orders and realities count them as owned. Sources, in this order: reprint links in the catalog, the
+printed contents page (needs [Tesseract](https://github.com/tesseract-ocr/tesseract) with German
+data, included in the Docker image) and ranges in names such as `JLA 11-15 (1997)`. A printed issue
+only counts if title, number and month agree with the catalog.
+
 ## Setup
 
 1. Build the catalog from the GCD dump (free account): `python tools/gcd-to-hermes.py current.zip

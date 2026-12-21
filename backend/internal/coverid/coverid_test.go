@@ -220,10 +220,10 @@ func TestNamedIssues(t *testing.T) {
 	worker := Worker{provider: testCatalog(t)}
 
 	for name, want := range map[string]string{
-		"Batman Beyond 2-3 (1999) (Digital) (TPB).cbz":               "Batman Beyond #2, Batman Beyond #3",
-		"050.Batman.Beyond.Vol.2.#1-2.(1999).(TPB).cbz":              "Batman Beyond #1, Batman Beyond #2",
-		"New Years Evil - X (1998), Batman Beyond 1-2 (1999).cbz":    "Batman Beyond #1, Batman Beyond #2",
-		"Batman Beyond 1-2 (2010) (TPB).cbz":                         "", // Other series.
+		"Batman Beyond 2-3 (1999) (Digital) (TPB).cbz":            "Batman Beyond #2, Batman Beyond #3",
+		"050.Batman.Beyond.Vol.2.#1-2.(1999).(TPB).cbz":           "Batman Beyond #1, Batman Beyond #2",
+		"New Years Evil - X (1998), Batman Beyond 1-2 (1999).cbz": "Batman Beyond #1, Batman Beyond #2",
+		"Batman Beyond 1-2 (2010) (TPB).cbz":                      "", // Other series.
 	} {
 		issues, err := worker.namedIssues(context.Background(), name)
 		if got := describeIssues(issues); err != nil || got != want {
