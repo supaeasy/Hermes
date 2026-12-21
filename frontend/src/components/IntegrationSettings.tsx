@@ -9,8 +9,11 @@ type MetronStatus = {
   configured: boolean;
   artworkEnabled: boolean;
   credentialSource: string;
-  cachedCollections: number;
-  cachedReferences: number;
+  available: boolean;
+  issues: number;
+  issuesChecked: number;
+  issuesFound: number;
+  error: string;
   website: string;
 };
 
@@ -114,8 +117,12 @@ export default function IntegrationSettings() {
     }
 
     void load();
+    const timer = setInterval(() => void load(), 10000);
 
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+    };
   }, [revision]);
 
   async function testConnection() {
@@ -194,15 +201,15 @@ export default function IntegrationSettings() {
         </div>
 
         <p className="integration-description">
-          Enhance your comic library with community-powered metadata,
-          reference artwork and intelligent issue recognition inside
-          collected editions.
+          Fills what the comic catalog lacks, such as teams, story arcs
+          and summaries. Hermes asks Metron once for every original issue
+          in your library and never replaces existing details.
         </p>
 
         <div className="integration-features">
-          <span>Cover recognition</span>
-          <span>Issue metadata</span>
-          <span>Omnibus analysis</span>
+          <span>Teams</span>
+          <span>Story arcs</span>
+          <span>Summaries</span>
         </div>
 
         <div className="integration-divider" />
@@ -433,36 +440,38 @@ export default function IntegrationSettings() {
 
         <div className="integration-divider" />
 
-        <div className="integration-setting-row">
-          <div>
-            <strong>Omnibus artwork recognition</strong>
-            <p>Identify individual issues using reference artwork.</p>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-label="Enable omnibus artwork recognition"
-            aria-checked={Boolean(status?.artworkEnabled)}
-            className="integration-switch"
-            disabled={!status || busy || saving || editing}
-            onClick={() => status && void saveConfiguration(
-              status.enabled, !status.artworkEnabled
-            )}
-          >
-            <span />
-          </button>
-        </div>
+        {status && !status.available ? (
+          <p>Metron needs cover recognition and the comic catalog to know which issues to ask for.</p>
+        ) : (
+          <>
+            <div className="integration-stat-grid">
+              <div>
+                <span>Requested issues</span>
+                <strong>
+                  {status
+                    ? `${status.issuesChecked.toLocaleString()} / ${status.issues.toLocaleString()}`
+                    : "-"}
+                </strong>
+              </div>
+              <div>
+                <span>Known to Metron</span>
+                <strong>{status?.issuesFound.toLocaleString() ?? "-"}</strong>
+              </div>
+            </div>
 
-        <div className="integration-stat-grid">
-          <div>
-            <span>Cached references</span>
-            <strong>{status?.cachedReferences.toLocaleString() ?? "-"}</strong>
-          </div>
-          <div>
-            <span>Resolved collections</span>
-            <strong>{status?.cachedCollections.toLocaleString() ?? "-"}</strong>
-          </div>
-        </div>
+            {status?.enabled && status.issuesChecked < status.issues && !status.error && (
+              <p>
+                About six issues per minute, because Metron limits requests.
+              </p>
+            )}
+
+            {status?.error && (
+              <p className="integration-error" role="alert">
+                The last request failed. Hermes tries again in a few minutes. Test the connection to check your credentials.
+              </p>
+            )}
+          </>
+        )}
 
         <div className="integration-footer">
           <span>Metadata provided by Metron</span>
@@ -475,8 +484,8 @@ export default function IntegrationSettings() {
       </article>
 
       <p className="integration-privacy-note">
-        Integrations are optional. Your comic archives remain local,
-        and recognition proposals require administrator review.
+        Integrations are optional. Hermes sends only series, issue
+        numbers and catalog numbers, never your files or their names.
       </p>
     </section>
   );

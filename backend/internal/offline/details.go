@@ -25,13 +25,15 @@ func (p *Provider) HasDetails() bool {
 
 // Details describes a catalog issue. What it does not say itself is
 // taken from the original issues it contains, because translations
-// are often listed without credits. IssueID may be zero.
+// are often listed without credits. IssueID may be zero. Extra holds
+// details from another source, which fill what the catalog lacks.
 func (p *Provider) Details(
 	ctx context.Context,
 	issueID int64,
 	originals []database.ComicReference,
+	extra map[int64]database.BookMetadata,
 ) (database.BookMetadata, error) {
-	result, err := p.issueDetails(ctx, issueID)
+	result, err := p.issueDetails(ctx, issueID, extra)
 	if err != nil {
 		return result, err
 	}
@@ -49,7 +51,7 @@ func (p *Provider) Details(
 			return result, err
 		}
 
-		source, err := p.issueDetails(ctx, id)
+		source, err := p.issueDetails(ctx, id, extra)
 		if err != nil {
 			return result, err
 		}
@@ -79,20 +81,7 @@ func (p *Provider) Details(
 
 	result.Summary = shorten(result.Summary, " ", maxDetailSummary)
 
-	for _, field := range []func(*database.BookMetadata) *string{
-		func(m *database.BookMetadata) *string { return &m.Writer },
-		func(m *database.BookMetadata) *string { return &m.Penciller },
-		func(m *database.BookMetadata) *string { return &m.Inker },
-		func(m *database.BookMetadata) *string { return &m.Colorist },
-		func(m *database.BookMetadata) *string { return &m.Letterer },
-		func(m *database.BookMetadata) *string { return &m.CoverArtist },
-		func(m *database.BookMetadata) *string { return &m.Editor },
-		func(m *database.BookMetadata) *string { return &m.Genre },
-		func(m *database.BookMetadata) *string { return &m.Characters },
-		func(m *database.BookMetadata) *string { return &m.Teams },
-		func(m *database.BookMetadata) *string { return &m.StoryArc },
-		func(m *database.BookMetadata) *string { return &m.AgeRating },
-	} {
+	for _, field := range detailFields {
 		value := field(&result)
 
 		if *value == "" {
@@ -103,6 +92,73 @@ func (p *Provider) Details(
 	}
 
 	return result, nil
+}
+
+// detailFields are the lists of names that sources can complete.
+var detailFields = []func(*database.BookMetadata) *string{
+	func(m *database.BookMetadata) *string { return &m.Writer },
+	func(m *database.BookMetadata) *string { return &m.Penciller },
+	func(m *database.BookMetadata) *string { return &m.Inker },
+	func(m *database.BookMetadata) *string { return &m.Colorist },
+	func(m *database.BookMetadata) *string { return &m.Letterer },
+	func(m *database.BookMetadata) *string { return &m.CoverArtist },
+	func(m *database.BookMetadata) *string { return &m.Editor },
+	func(m *database.BookMetadata) *string { return &m.Genre },
+	func(m *database.BookMetadata) *string { return &m.Characters },
+	func(m *database.BookMetadata) *string { return &m.Teams },
+	func(m *database.BookMetadata) *string { return &m.StoryArc },
+	func(m *database.BookMetadata) *string { return &m.AgeRating },
+}
+
+// EnglishIssues returns the catalog ids of the original issues in a
+// comic: itself, if it is English, and the issues it contains.
+func (p *Provider) EnglishIssues(
+	ctx context.Context,
+	issueID int64,
+	originals []database.ComicReference,
+) ([]int64, error) {
+	var ids []int64
+
+	if issueID > 0 {
+		var english bool
+
+		err := p.db.QueryRowContext(ctx, `
+SELECT s.language_id = 25 FROM issues i JOIN series s ON s.id = i.series_id WHERE i.id = ?
+`, issueID).Scan(&english)
+
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return nil, err
+		}
+
+		if english {
+			ids = append(ids, issueID)
+		}
+	}
+
+	for _, original := range originals {
+		id, err := p.findIssue(ctx, original)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+
+		if err != nil {
+			return nil, err
+		}
+
+		ids = append(ids, id)
+	}
+
+	return ids, nil
+}
+
+// IssueIdentity names the series, its first year and the number.
+func (p *Provider) IssueIdentity(ctx context.Context, issueID int64) (series string, startYear int, number string, err error) {
+	err = p.db.QueryRowContext(ctx, `
+SELECT s.name, COALESCE(s.year_began, 0), i.number
+FROM issues i JOIN series s ON s.id = i.series_id WHERE i.id = ?
+`, issueID).Scan(&series, &startYear, &number)
+
+	return series, startYear, number, err
 }
 
 func mergeNames(
@@ -140,7 +196,11 @@ func shorten(text, separator string, limit int) string {
 }
 
 // issueDetails returns empty fields for unknown issues.
-func (p *Provider) issueDetails(ctx context.Context, issueID int64) (database.BookMetadata, error) {
+func (p *Provider) issueDetails(
+	ctx context.Context,
+	issueID int64,
+	extra map[int64]database.BookMetadata,
+) (database.BookMetadata, error) {
 	var m database.BookMetadata
 
 	if issueID == 0 || !p.details {
@@ -179,6 +239,18 @@ WHERE i.id = ?
 	for i, part := range strings.SplitN(date, "-", 3) {
 		if value, err := strconv.Atoi(part); err == nil && value > 0 {
 			*[]**int{&m.Year, &m.Month, &m.Day}[i] = &value
+		}
+	}
+
+	if more, known := extra[issueID]; known {
+		for _, field := range detailFields {
+			if value := field(&m); *value == "" {
+				*value = *field(&more)
+			}
+		}
+
+		if m.Summary == "" {
+			m.Summary = more.Summary
 		}
 	}
 

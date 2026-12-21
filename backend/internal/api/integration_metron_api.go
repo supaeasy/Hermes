@@ -4,6 +4,9 @@ import (
 	"context"
 	"net/http"
 	"time"
+
+	"hermes/internal/database"
+	"hermes/internal/omnibus"
 )
 
 type metronIntegrationStatus struct {
@@ -15,6 +18,17 @@ type metronIntegrationStatus struct {
 	CachedCollections      int    `json:"cachedCollections"`
 	CachedReferences       int    `json:"cachedReferences"`
 	Website                string `json:"website"`
+
+	// Available is false without cover recognition, which knows the
+	// original issues to ask for.
+	Available bool   `json:"available"`
+	Error     string `json:"error"`
+	database.MetronStats
+}
+
+// MetronProvider returns the configured access for background requests.
+func (a *API) MetronProvider(ctx context.Context) (*omnibus.MetronHashProvider, error) {
+	return a.metronRuntime.provider(ctx, a.db)
 }
 
 func (a *API) metronIntegration(
@@ -59,6 +73,16 @@ func (a *API) metronIntegration(
 	if err != nil {
 		writeError(w, 503, "Integration statistics unavailable")
 		return
+	}
+
+	if result.MetronStats, err = database.GetMetronStats(r.Context(), a.db); err != nil {
+		writeError(w, 503, "Integration statistics unavailable")
+		return
+	}
+
+	if a.coverRecognition != nil {
+		result.Available = true
+		result.Error = a.coverRecognition.MetronError()
 	}
 
 	writeJSON(w, 200, result)

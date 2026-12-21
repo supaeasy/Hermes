@@ -10,7 +10,7 @@ import (
 )
 
 // Raise detailsAlgorithm to describe all comics again.
-const detailsAlgorithm = "2"
+const detailsAlgorithm = "3"
 
 // describe adds credits, characters and summaries from the catalog
 // to all identified comics. It needs no requests and takes seconds.
@@ -32,7 +32,21 @@ func (w *Worker) describe(ctx context.Context) error {
 			return err
 		}
 
-		details, err := w.provider.Details(ctx, issueID, originals)
+		ids, err := w.provider.EnglishIssues(ctx, issueID, originals)
+		if err != nil {
+			return err
+		}
+
+		if err := database.QueueMetronIssues(ctx, w.db, book.ID, ids); err != nil {
+			return err
+		}
+
+		extra, err := database.MetronIssues(ctx, w.db, ids)
+		if err != nil {
+			return err
+		}
+
+		details, err := w.provider.Details(ctx, issueID, originals, extra)
 		if err != nil {
 			return err
 		}

@@ -386,6 +386,17 @@ func run(ctx context.Context, filename string) error {
 		}
 	}()
 
+	metronDone := make(chan struct{})
+
+	go func() {
+		defer close(metronDone)
+		if coverWorker != nil && waitForBackgroundStartup(
+			workerContext, 30*time.Second,
+		) {
+			coverWorker.RunMetron(workerContext, handler.MetronProvider)
+		}
+	}()
+
 	coverMatchDone := make(chan struct{})
 
 	go func() {
@@ -465,6 +476,7 @@ func run(ctx context.Context, filename string) error {
 	<-metadataDone
 	<-analysisDone
 	<-coverMatchDone
+	<-metronDone
 
 	log.Println("Background metadata worker stopped")
 

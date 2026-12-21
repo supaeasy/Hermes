@@ -9,6 +9,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"hermes/internal/activity"
@@ -44,6 +45,9 @@ type Worker struct {
 	known   map[string]map[int64]bool
 	control control
 	read    textReader
+
+	metronMu    sync.Mutex
+	metronError string
 }
 
 // New prepares a worker. Without a login the Grand Comics

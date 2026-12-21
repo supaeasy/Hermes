@@ -22,6 +22,7 @@ import (
 
 	"hermes/internal/database"
 	"hermes/internal/offline"
+	"hermes/internal/omnibus"
 	"hermes/internal/thumbnail"
 )
 
@@ -481,6 +482,46 @@ VALUES ('other', 7, 5, 'x', 0, '', '', '', '', 0);
 	other, err := database.GetBookDetails(db, database.BookRecord{ID: "other", Modified: 7, Size: 5})
 	if err != nil || other.Language != "de" {
 		t.Fatalf("language %q, %v", other.Language, err)
+	}
+
+	// Metron fills gaps of the original issue but replaces nothing.
+	metronServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/issue/7/" {
+			w.Write([]byte(`{"gcd_id":100,"desc":"Other text","teams":[{"name":"L.E.G.I.O.N."}],"arcs":[{"name":"Unfinished"}]}`))
+		} else if r.URL.Query().Get("gcd_id") == "100" {
+			w.Write([]byte(`{"results":[{"id":7}]}`))
+		} else {
+			w.Write([]byte(`{"results":[]}`))
+		}
+	}))
+	defer metronServer.Close()
+
+	metron, err := omnibus.NewMetronHashProvider(omnibus.MetronConfig{
+		Enabled: true, BaseURL: metronServer.URL, APIToken: "token", AllowInsecureHTTP: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := worker.metronNext(context.Background(), metron); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := worker.metronNext(context.Background(), metron); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("issue requested twice: %v", err)
+	}
+
+	if stats, err := database.GetMetronStats(context.Background(), db); err != nil || stats != (database.MetronStats{Issues: 1, Checked: 1, Found: 1}) {
+		t.Fatalf("stats %+v, %v", stats, err)
+	}
+
+	if err := worker.describe(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err = database.GetBookDetails(db, database.BookRecord{ID: "lobo", Modified: 7, Size: 5})
+	if err != nil || got.Teams != "L.E.G.I.O.N." || got.StoryArc != "Unfinished" || got.Summary != "Lobo returns." {
+		t.Fatalf("details with Metron %+v, %v", got, err)
 	}
 
 	var status string
