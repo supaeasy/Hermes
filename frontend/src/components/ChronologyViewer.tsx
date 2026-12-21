@@ -394,7 +394,7 @@ function ChronologyViewerSession({
               ? "Local ownership may still be unresolved or matching may be pending."
               : viewMode === "sequence"
                 ? "No catalog issue sequences are available for this reality."
-                : "A sourced fictional chronology pack is needed."}
+                : "Administrators can download the reading lists under Settings, Databases. Not every continuity has a list."}
           </p>
 
           <small>

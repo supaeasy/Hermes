@@ -341,6 +341,18 @@ VALUES
         'transformers',
         'Energon Universe',
         'relative'
+    ),
+    (
+        'spawn-universe',
+        'spawn',
+        'Spawn Universe',
+        'relative'
+    ),
+    (
+        'invincible-universe',
+        'invincible',
+        'Invincible Universe',
+        'relative'
     );
 `)
 

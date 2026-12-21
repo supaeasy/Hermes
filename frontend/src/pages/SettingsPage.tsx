@@ -5,6 +5,7 @@ import LibraryDialog from "../components/LibraryDialog";
 import AppearanceSettings from "../components/AppearanceSettings";
 import CoverGenerationSettings from "../components/CoverGenerationSettings";
 import CoverRecognitionSettings from "../components/CoverRecognitionSettings";
+import DatabaseSettings from "../components/DatabaseSettings";
 import IntegrationSettings from "../components/IntegrationSettings";
 import type { ThemeId } from "../lib/themes";
 import LibraryScan from "../components/LibraryScan";
@@ -57,7 +58,7 @@ export default function SettingsPage({
 }: Props) {
   const [dialog, setDialog] = useState<DialogState>(null);
   const [section, setSection] =
-    useState<"account" | "administration" | "libraries" | "appearance" | "covers" | "recognition" | "integrations">("account");
+    useState<"account" | "administration" | "libraries" | "appearance" | "covers" | "recognition" | "databases" | "integrations">("account");
 
   const defaultLibrary = libraries.find(
     library => library.id === "default"
@@ -133,6 +134,17 @@ export default function SettingsPage({
             onClick={() => setSection("recognition")}
           >
             Cover Recognition
+          </button>
+        )}
+
+        {isAdministrator() && (
+          <button
+            type="button"
+            className={section === "databases" ? "settings-tab-active" : ""}
+            aria-pressed={section === "databases"}
+            onClick={() => setSection("databases")}
+          >
+            Databases
           </button>
         )}
 
@@ -263,6 +275,10 @@ export default function SettingsPage({
 
       {section === "recognition" && isAdministrator() && (
         <CoverRecognitionSettings />
+      )}
+
+      {section === "databases" && isAdministrator() && (
+        <DatabaseSettings />
       )}
 
       {section === "integrations" && isAdministrator() && (

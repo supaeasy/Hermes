@@ -20,7 +20,7 @@ func (a *API) coverRecognitionStatus(w http.ResponseWriter, r *http.Request) {
 	if a.coverRecognition == nil {
 		writeJSON(w, 200, coverid.Status{
 			State:   coverid.StateOff,
-			Message: "Set HERMES_COVER_RECOGNITION=1 and provide the comic catalog in HERMES_METADATA_DB.",
+			Message: "Set HERMES_COVER_RECOGNITION=1 and download the comic catalog under Settings, Databases.",
 		})
 		return
 	}

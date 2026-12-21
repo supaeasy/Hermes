@@ -2,7 +2,7 @@
 """Build the offline metadata file for Hermes from a Grand Comics Database dump.
 
 Hermes needs this file for the multiverse pages, for recognising collected
-editions and for cover recognition, but ships neither the file nor a tool to create it. The layout was
+editions, for cover recognition and for credits and summaries, but ships neither the file nor a tool to create it. The layout was
 derived from the queries in Hermes v0.6.0 (backend/internal/offline).
 
     python gcd-to-hermes.py current.zip hermes-metadata.db
@@ -12,6 +12,7 @@ The data is licensed CC BY-SA 4.0 by the Grand Comics Database. Needs only
 Python 3.9+ and about 10 GB of free disk space while it runs.
 """
 import argparse
+import itertools
 import os
 import re
 import shutil
@@ -22,6 +23,8 @@ import time
 import zipfile
 from pathlib import Path
 
+# Raise this when the file gains new content.
+REVISION = "2"
 # GCD multiverse id -> franchise name used by Hermes (it knows only these two).
 FRANCHISES = {1: "dc", 2: "marvel"}
 # GCD keeps the main universes without a designation; Hermes looks up its
@@ -56,7 +59,24 @@ CREATE TABLE reality_issues (
     issue_number TEXT NOT NULL, series_start_year INTEGER,
     publisher TEXT NOT NULL, publication_date TEXT NOT NULL,
     PRIMARY KEY (reality_id, issue_id)) WITHOUT ROWID;
+CREATE TABLE issue_details (
+    issue_id INTEGER PRIMARY KEY, title TEXT NOT NULL, imprint TEXT NOT NULL,
+    writer TEXT NOT NULL, penciller TEXT NOT NULL, inker TEXT NOT NULL,
+    colorist TEXT NOT NULL, letterer TEXT NOT NULL, cover_artist TEXT NOT NULL,
+    editor TEXT NOT NULL, genre TEXT NOT NULL, characters TEXT NOT NULL,
+    teams TEXT NOT NULL, story_arc TEXT NOT NULL, summary TEXT NOT NULL,
+    age_rating TEXT NOT NULL);
 """
+
+# GCD credit type -> fields of issue_details.
+WRITER, PENCILLER, INKER, COLORIST, LETTERER, EDITOR = range(6)
+CREDITS = {
+    1: (WRITER,), 2: (PENCILLER,), 3: (INKER,), 4: (COLORIST,), 5: (LETTERER,), 6: (EDITOR,),
+    7: (PENCILLER, INKER), 8: (PENCILLER, INKER, COLORIST), 9: (PENCILLER, INKER, COLORIST),
+    10: (WRITER, PENCILLER, INKER), 11: (WRITER, PENCILLER, INKER, COLORIST),
+    12: (WRITER, PENCILLER, INKER, LETTERER), 13: (WRITER, PENCILLER, INKER, COLORIST, LETTERER),
+    14: (PENCILLER, INKER, LETTERER)}
+COMIC, COVER = 19, 6
 
 COPY = [
     ("Series", """
@@ -126,6 +146,121 @@ ANALYZE;
 """
 
 
+def names(text):
+    """Splits a GCD list and drops remarks: "A [as B]; C (signed); ?" -> A, C."""
+    previous = None
+    while previous != text:
+        previous, text = text, re.sub(r"\[[^\[\]]*\]|\([^()]*\)", " ", text)
+    parts = (re.sub(r"\s+", " ", re.split(r"[\[(]", part)[0]).strip(" ,.:") for part in re.split(r"[;\n]", text))
+    return [part for part in parts if part and part != "?" and part.lower() != "none"]
+
+
+class Details:
+    """What the comics and the cover of one issue say about it."""
+
+    def __init__(self, title, rating, editing):
+        self.title, self.rating = title, rating
+        self.credits = [{} for _ in range(6)]
+        self.cover, self.genre, self.characters, self.teams, self.arcs = {}, {}, {}, {}, {}
+        self.titles, self.summaries = {}, {}
+        self.credits[EDITOR].update(dict.fromkeys(names(editing)))
+
+    def row(self, issue_id, imprint):
+        def text(values):
+            return ", ".join(values)
+
+        titles = [self.title] if self.title else self.titles
+        return (issue_id, " / ".join(titles)[:500], imprint, *(text(c) for c in self.credits[:EDITOR]),
+                text(self.cover), text(self.credits[EDITOR]), text(self.genre), text(self.characters),
+                text(self.teams), text(self.arcs), "\n\n".join(self.summaries), self.rating)
+
+
+def grouped(db, sql):
+    """Yields (key, rows) from a query sorted by its first column."""
+    for key, rows in itertools.groupby(db.execute(sql), key=lambda row: row[0]):
+        yield key, [row[1:] for row in rows]
+
+
+def lookup(iterator):
+    """Turns a sorted iterator into a function for ascending keys."""
+    current = next(iterator, None)
+
+    def get(key):
+        nonlocal current
+        while current and current[0] < key:
+            current = next(iterator, None)
+        return current[1] if current and current[0] == key else []
+
+    return get
+
+
+def add_details(db):
+    db.executescript(f"""
+CREATE TEMP TABLE parts AS
+SELECT s.id, s.issue_id, s.type_id FROM gcd.gcd_story s NOT INDEXED
+WHERE s.deleted = 0 AND s.type_id IN ({COMIC}, {COVER}) AND s.issue_id IN (SELECT id FROM issues);
+CREATE UNIQUE INDEX temp.parts_id ON parts (id);
+CREATE TEMP TABLE part_credits AS
+SELECT p.id AS part, c.credit_type_id AS type, n.name AS name, c.id AS position
+FROM gcd.gcd_story_credit c NOT INDEXED JOIN parts p ON p.id = c.story_id
+JOIN gcd.gcd_creator_name_detail n ON n.id = c.creator_id WHERE c.deleted = 0;
+CREATE TEMP TABLE part_characters AS
+SELECT p.id AS part, c.id AS position, n.name AS name
+FROM gcd.gcd_story_character c NOT INDEXED JOIN parts p ON p.id = c.story_id
+JOIN gcd.gcd_character_name_detail n ON n.id = c.character_id WHERE c.deleted = 0;
+CREATE TEMP TABLE part_teams AS
+SELECT c.part, g.id AS position, n.name
+FROM gcd.gcd_story_character_group g JOIN part_characters c ON c.position = g.storycharacter_id
+JOIN gcd.gcd_group n ON n.id = g.group_id;
+CREATE TEMP TABLE part_arcs AS
+SELECT a.story_id AS part, a.id AS position, n.name
+FROM gcd.gcd_story_story_arc a JOIN parts p ON p.id = a.story_id
+JOIN gcd.gcd_story_arc n ON n.id = a.storyarc_id AND n.deleted = 0;
+""")
+    credits = lookup(grouped(db, "SELECT part, type, name FROM part_credits ORDER BY part, position"))
+    characters = lookup(grouped(db, "SELECT part, name FROM part_characters ORDER BY part, position"))
+    teams = lookup(grouped(db, "SELECT part, name FROM part_teams ORDER BY part, position"))
+    arcs = lookup(grouped(db, "SELECT part, name FROM part_arcs ORDER BY part, position"))
+    # Stories come in id order because the lookups move only forward.
+    issues = {}
+    for (part, issue, kind, title, script, pencils, inks, colors, letters, editing, genre, persons, synopsis,
+         issue_title, rating, issue_editing) in db.execute("""
+SELECT p.id, p.issue_id, p.type_id, s.title, s.script, s.pencils, s.inks, s.colors, s.letters,
+       s.editing, s.genre, s.characters, s.synopsis, i.title, i.rating, i.editing
+FROM parts p JOIN gcd.gcd_story s ON s.id = p.id JOIN gcd.gcd_issue i ON i.id = p.issue_id
+ORDER BY p.id"""):
+        details = issues.get(issue)
+        if details is None:
+            details = issues[issue] = Details(issue_title or "", rating or "", issue_editing or "")
+        found = credits(part)
+        if kind == COVER:
+            fields = [name for type_id, name in found if {PENCILLER, INKER} & set(CREDITS.get(type_id, ()))]
+            details.cover.update(dict.fromkeys(fields or names(pencils or "")))
+            continue
+        for target, text in zip(details.credits, (script, pencils, inks, colors, letters, editing)):
+            target.update(dict.fromkeys(names(text or "")))
+        for type_id, name in found:
+            for field in CREDITS.get(type_id, ()):
+                details.credits[field][name] = None
+        details.genre.update(dict.fromkeys(names(genre or "")))
+        details.characters.update(dict.fromkeys(name for name, in characters(part)))
+        details.characters.update(dict.fromkeys(names(persons or "")))
+        details.teams.update(dict.fromkeys(name for name, in teams(part)))
+        details.arcs.update(dict.fromkeys(name for name, in arcs(part)))
+        if title and title.strip():
+            details.titles[title.strip(" []")] = None
+        if synopsis and synopsis.strip():
+            details.summaries[synopsis.strip()] = None
+    imprints = dict(db.execute("""
+SELECT e.issue_id, trim(CASE WHEN instr(b.name, '[') > 1 THEN substr(b.name, 1, instr(b.name, '[') - 1) ELSE b.name END)
+FROM gcd.gcd_issue_brand_emblem e JOIN gcd.gcd_brand b ON b.id = e.brand_id AND b.generic = 0
+JOIN issues i ON i.id = e.issue_id JOIN series s ON s.id = i.series_id JOIN publishers p ON p.id = s.publisher_id
+WHERE instr(lower(p.name), lower(substr(b.name, 1, 4))) = 0 AND instr(lower(b.name), lower(p.name)) = 0"""))
+    rows = (row for row in (d.row(i, imprints.get(i, "")) for i, d in sorted(issues.items())) if any(row[1:]))
+    count = db.executemany(f"INSERT INTO issue_details VALUES ({', '.join('?' * 16)})", rows).rowcount
+    print(f"{'Issue details':20}{count:>10,}", flush=True)
+
+
 def uri(path):
     return Path(path).resolve().as_uri() + "?mode=ro"
 
@@ -185,14 +320,18 @@ def build(dump, date, output, languages):
                        (*names, verse))
         for label, sql in COPY:
             print(f"{label:20}{db.execute(sql).rowcount:>10,}", flush=True)
+        add_details(db)
         db.executemany("INSERT INTO metadata_info VALUES (?, ?)", [
             ("schema_version", "1"),
+            ("revision", REVISION),
             ("reality_catalog_version", "1"),
             ("source", "Grand Comics Database"),
             ("snapshot_date", date),
             ("license", "CC BY-SA 4.0, https://www.comics.org/, converted for Hermes"),
         ])
         db.commit()
+        for table in ("parts", "part_credits", "part_characters", "part_teams", "part_arcs"):
+            db.execute(f"DROP TABLE temp.{table}")
         db.execute("DETACH gcd")
         print("Creating indexes ...", flush=True)
         db.executescript(INDEXES)

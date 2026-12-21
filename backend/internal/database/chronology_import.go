@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -15,6 +16,9 @@ import (
 var ErrInvalidChronologyImport = errors.New(
 	"invalid chronology import",
 )
+
+// MaxChronologyItems bounds one chronology dataset.
+const MaxChronologyItems = 50000
 
 // ChronologyImportSource describes the origin of a dataset.
 type ChronologyImportSource struct {
@@ -89,7 +93,7 @@ func validateChronologyImport(
 		!chronologyTextValid(input.Source.Reference, 2000, true) ||
 		!chronologyTextValid(input.Source.Version, 200, false) ||
 		len(input.Items) == 0 ||
-		len(input.Items) > 10000 {
+		len(input.Items) > MaxChronologyItems {
 		return ErrInvalidChronologyImport
 	}
 
@@ -438,6 +442,25 @@ ON CONFLICT(
 		}
 
 		result.Imported++
+	}
+
+	// Placements the source no longer contains disappear.
+	keys := make([]string, len(input.Items))
+	for i, item := range input.Items {
+		keys[i] = item.Key
+	}
+
+	encoded, err := json.Marshal(keys)
+	if err != nil {
+		return ChronologyImportResult{}, err
+	}
+
+	if _, err := tx.Exec(`
+DELETE FROM chronology_placements
+WHERE continuity_id = ? AND source_id = ?
+  AND source_item_key NOT IN (SELECT value FROM json_each(?))
+`, continuityID, source.ID, encoded); err != nil {
+		return ChronologyImportResult{}, err
 	}
 
 	relationshipCount, err := importChronologyRelationships(

@@ -406,14 +406,14 @@ INSERT OR REPLACE INTO cover_matches (
 	}
 
 	if m.IssueID > 0 {
-		if _, err := tx.Exec(`
-UPDATE metadata_jobs
-SET status = 'pending', started_at = NULL,
-    completed_at = NULL, updated_at = unixepoch()
-WHERE book_id = ? AND modified = ? AND size = ? AND status = 'completed'
-`, m.BookID, m.Modified, m.Size); err != nil {
+		if err := requeueMetadata(tx, m.BookID, m.Modified, m.Size); err != nil {
 			return err
 		}
+	}
+
+	// The description belongs to the previous match.
+	if _, err := tx.Exec(`DELETE FROM book_details WHERE book_id = ?`, m.BookID); err != nil {
+		return err
 	}
 
 	return tx.Commit()

@@ -21,6 +21,7 @@ import (
 	"hermes/internal/coverid"
 	"hermes/internal/coverqueue"
 	"hermes/internal/database"
+	"hermes/internal/downloads"
 	"hermes/internal/omnibus"
 )
 
@@ -38,6 +39,7 @@ type API struct {
 	cache            *cache.ArchiveCache
 	coverDispatcher  *coverqueue.Dispatcher
 	coverRecognition *coverid.Worker
+	downloads        *downloads.Manager
 	ocr              omnibus.OCRProvider
 }
 
@@ -68,6 +70,8 @@ func (a *API) registerPrivate(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/libraries/{id}", a.configureLibrary)
 	mux.HandleFunc("POST /api/libraries/{id}/scan", a.scanLibrary)
 	mux.HandleFunc("GET /api/health", a.health)
+	mux.HandleFunc("GET /api/databases", a.databasesStatus)
+	mux.HandleFunc("POST /api/databases/update", a.updateDatabases)
 	mux.HandleFunc("GET /api/covers/status", a.getCoverGenerationStatus)
 	mux.HandleFunc("POST /api/covers/pause", a.pauseCoverGeneration)
 	mux.HandleFunc("POST /api/covers/resume", a.resumeCoverGeneration)
@@ -133,7 +137,7 @@ func (a *API) health(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, 200, map[string]any{
 		"status":       "ok",
-		"version":      "0.10.1",
+		"version":      "0.11.0",
 		"openArchives": a.cache.Count(),
 	})
 }

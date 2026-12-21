@@ -21,6 +21,7 @@ import (
 	"hermes/internal/coverid"
 	"hermes/internal/coverqueue"
 	"hermes/internal/database"
+	"hermes/internal/downloads"
 	"hermes/internal/lore"
 	"hermes/internal/metadata"
 	"hermes/internal/metadataqueue"
@@ -120,6 +121,19 @@ func waitForBackgroundStartup(
 	}
 }
 
+// errRestart asks main to start Hermes again with new databases.
+var errRestart = errors.New("restart requested")
+
+// databasePath returns a configured path or the default next to the
+// library database.
+func databasePath(variable, dbPath, name string) string {
+	if path := strings.TrimSpace(os.Getenv(variable)); path != "" {
+		return path
+	}
+
+	return filepath.Join(filepath.Dir(dbPath), name)
+}
+
 func run(ctx context.Context, filename string) error {
 	if os.Getenv("HERMES_DEV_HTTP") == "1" {
 		host, _, err := net.SplitHostPort(listenAddress())
@@ -204,12 +218,28 @@ func run(ctx context.Context, filename string) error {
 	var coverWorker *coverid.Worker
 	recognizeCovers := os.Getenv("HERMES_COVER_RECOGNITION") == "1"
 
+	catalogPath := databasePath("HERMES_METADATA_DB", dbPath, "hermes-metadata.db")
+	listsPath := databasePath("HERMES_CATALOG_DIR", dbPath, "reading-lists")
+
+	restart := make(chan struct{}, 1)
+	downloadContext, stopDownloads := context.WithCancel(ctx)
+	defer stopDownloads()
+
+	handler.SetDownloads(downloads.New(
+		downloadContext, catalogPath, listsPath,
+		func() { restart <- struct{}{} },
+	))
+
+	if err := downloads.Activate(catalogPath); err != nil {
+		log.Printf("Activate comic catalog: %v", err)
+	}
+
 	// Offline metadata is optional and independent of
 	// the main library database and reader.
-	if metadataPath := strings.TrimSpace(
-		os.Getenv("HERMES_METADATA_DB"),
-	); metadataPath != "" {
-		provider, err := offline.Open(metadataPath)
+	if _, err := os.Stat(catalogPath); err != nil {
+		log.Println("No comic catalog; administrators can download it under Settings, Databases")
+	} else {
+		provider, err := offline.Open(catalogPath)
 
 		if err != nil {
 			log.Printf("Offline metadata unavailable: %v", err)
@@ -241,7 +271,7 @@ func run(ctx context.Context, filename string) error {
 	}
 
 	if recognizeCovers && coverWorker == nil {
-		log.Println("Cover recognition needs the comic catalog in HERMES_METADATA_DB")
+		log.Println("Cover recognition needs the comic catalog")
 	}
 
 	// Optional offline issue descriptions.
@@ -277,11 +307,9 @@ func run(ctx context.Context, filename string) error {
 		log.Printf("Local lore synchronization: %s", loreDir)
 	}
 
-	if catalogDir := strings.TrimSpace(
-		os.Getenv("HERMES_CATALOG_DIR"),
-	); catalogDir != "" {
+	if _, err := os.Stat(listsPath); err == nil {
 		synchronizer, err := catalog.NewSynchronizer(
-			db, catalogDir,
+			db, listsPath,
 		)
 
 		if err != nil {
@@ -294,7 +322,7 @@ func run(ctx context.Context, filename string) error {
 
 		log.Printf(
 			"External catalog synchronization: %s",
-			catalogDir,
+			listsPath,
 		)
 	}
 
@@ -347,6 +375,13 @@ func run(ctx context.Context, filename string) error {
 			workerContext, 15*time.Second,
 		) {
 			log.Println("Metadata worker startup grace completed")
+
+			if err := lore.ImportStoryOrders(
+				workerContext, db, listsPath,
+			); err != nil && workerContext.Err() == nil {
+				log.Printf("Story orders: %v", err)
+			}
+
 			metadataWorker.Run(workerContext)
 		}
 	}()
@@ -398,8 +433,12 @@ func run(ctx context.Context, filename string) error {
 	}()
 
 	var serverErr error
+	restarting := false
 
 	select {
+	case <-restart:
+		log.Println("Hermes restarts with new databases")
+		restarting = true
 	case <-ctx.Done():
 		log.Println("Hermes shutdown requested")
 	case serverErr = <-serverDone:
@@ -407,6 +446,7 @@ func run(ctx context.Context, filename string) error {
 
 	// Stop claiming new cover jobs before closing SQLite.
 	stopWorkers()
+	stopDownloads()
 
 	shutdownContext, cancel := context.WithTimeout(
 		context.Background(),
@@ -435,6 +475,10 @@ func run(ctx context.Context, filename string) error {
 		return serverErr
 	}
 
+	if restarting {
+		return errRestart
+	}
+
 	return shutdownErr
 }
 
@@ -455,7 +499,20 @@ func main() {
 	)
 	defer cancel()
 
-	if err := run(ctx, os.Args[1]); err != nil {
+	err := run(ctx, os.Args[1])
+
+	// A new process starts without any state of the old one.
+	if errors.Is(err, errRestart) {
+		var program string
+
+		if program, err = os.Executable(); err == nil {
+			err = syscall.Exec(program, os.Args, os.Environ())
+		}
+
+		err = fmt.Errorf("please start Hermes again: %w", err)
+	}
+
+	if err != nil {
 		log.Fatal(err)
 	}
 }

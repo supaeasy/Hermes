@@ -608,6 +608,40 @@ export type CoverRecognitionResult = {
   contents: string;
 };
 
+/** An optional database; versions start with their date. */
+export type DatabaseInfo = {
+  id: "catalog" | "lists";
+  installed: string;
+  available: string;
+  update: boolean;
+};
+
+/** Installed databases and the progress of a download. */
+export type DatabasesStatus = {
+  databases: DatabaseInfo[];
+  working: boolean;
+  current: string;
+  done: number;
+  total: number;
+  error: string;
+  checkError: string;
+};
+
+export function getDatabases(signal?: AbortSignal) {
+  return libraryRequest<DatabasesStatus>(
+    "/api/databases",
+    { signal, cache: "no-store" }
+  );
+}
+
+/** Downloads all missing and outdated databases. */
+export function updateDatabases() {
+  return libraryRequest<DatabasesStatus>(
+    "/api/databases/update",
+    { method: "POST" }
+  );
+}
+
 export function getCoverRecognition(signal?: AbortSignal) {
   return libraryRequest<CoverRecognitionStatus>(
     "/api/covers/recognition",

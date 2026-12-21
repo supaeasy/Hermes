@@ -137,6 +137,49 @@ func applyCoverMatch(
 	result.SeriesStartYear = match.StartYear
 }
 
+// applyDetails adds what the catalog says about an identified comic
+// or the issues inside a collection. It never replaces the series,
+// the number or embedded metadata.
+func applyDetails(
+	result *ExtractionResult,
+	details database.BookMetadata,
+) {
+	m := &result.Metadata
+
+	if m.Source != database.MetadataSourceFilename {
+		return
+	}
+
+	// Numbered issues are listed as "Series #1", so the title is free.
+	if details.Title != "" && result.Filename.Kind == NumberKindIssue {
+		m.Title = details.Title
+	}
+
+	if m.Year == nil {
+		m.Year = details.Year
+	}
+
+	if m.Year != nil && details.Year != nil && *m.Year == *details.Year {
+		m.Month, m.Day = details.Month, details.Day
+	}
+
+	m.Imprint = details.Imprint
+	m.Writer = details.Writer
+	m.Penciller = details.Penciller
+	m.Inker = details.Inker
+	m.Colorist = details.Colorist
+	m.Letterer = details.Letterer
+	m.CoverArtist = details.CoverArtist
+	m.Editor = details.Editor
+	m.Genre = details.Genre
+	m.Characters = details.Characters
+	m.Teams = details.Teams
+	m.StoryArc = details.StoryArc
+	m.Summary = details.Summary
+	m.AgeRating = details.AgeRating
+	m.WebReference = details.WebReference
+}
+
 // mergeEmbeddedMetadata gives embedded descriptive fields
 // priority while retaining useful filename-derived values.
 //

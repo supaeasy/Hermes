@@ -147,6 +147,20 @@ function UniverseCard({
   );
 }
 
+/** Prefers the continuity with the most owned stories. */
+function mostOwned(items: ContinuitySummary[]) {
+  return items.reduce<ContinuitySummary | undefined>(
+    (best, item) =>
+      !best ||
+      item.matchedCount > best.matchedCount ||
+      (item.matchedCount === best.matchedCount &&
+        item.placementCount > best.placementCount)
+        ? item
+        : best,
+    undefined,
+  );
+}
+
 /** Displays available continuities and their documented coverage. */
 function ContinuityPanel({
   universeId,
@@ -185,7 +199,7 @@ function ContinuityPanel({
         setSelected(previous =>
           result.some(item => item.id === previous)
             ? previous
-            : result[0]?.id || "",
+            : mostOwned(result)?.id || "",
         );
       })
       .catch(error => {

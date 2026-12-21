@@ -88,6 +88,10 @@ func (w *Worker) Run(ctx context.Context) {
 			wait = pauseInterval
 			w.control.set(StateWaiting, "", "Waiting while a comic is being read", wait)
 		default:
+			if err := w.describe(ctx); err != nil && ctx.Err() == nil {
+				log.Printf("Comic details: %v", err)
+			}
+
 			next, err := after, error(sql.ErrNoRows)
 
 			remaining := time.Until(blocked)

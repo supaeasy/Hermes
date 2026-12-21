@@ -64,6 +64,13 @@ func PrepareAuthorizedMetadata(
 		return PreparedMetadata{}, err
 	}
 
+	details, err := database.GetBookDetails(db, book)
+	if err == nil {
+		applyDetails(&extracted, details)
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return PreparedMetadata{}, err
+	}
+
 	prepared, err := PrepareSeriesAssignment(
 		authorized.LibraryID,
 		resolvedBook.RelativePath,

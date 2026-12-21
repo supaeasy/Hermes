@@ -17,7 +17,10 @@ type Provider struct {
 	editionIndex editionTitleIndex
 	originals    originalTitles
 	db           *sql.DB
+	details      bool
 	Snapshot     string
+	// Version also changes when the catalog gains new content.
+	Version string
 }
 
 // Edition describes a catalog edition independently
@@ -90,15 +93,18 @@ func Open(path string) (*Provider, error) {
 	db.SetMaxOpenConns(1)
 	db.SetMaxIdleConns(1)
 
-	var schemaVersion, snapshot, source string
+	var schemaVersion, snapshot, source, revision string
+	var details bool
 
 	err = db.QueryRow(`
 SELECT
     MAX(CASE WHEN key = 'schema_version' THEN value END),
     MAX(CASE WHEN key = 'snapshot_date' THEN value END),
-    MAX(CASE WHEN key = 'source' THEN value END)
+    MAX(CASE WHEN key = 'source' THEN value END),
+    COALESCE(MAX(CASE WHEN key = 'revision' THEN value END), '1'),
+    EXISTS (SELECT 1 FROM sqlite_master WHERE name = 'issue_details')
 FROM metadata_info
-`).Scan(&schemaVersion, &snapshot, &source)
+`).Scan(&schemaVersion, &snapshot, &source, &revision, &details)
 
 	if err != nil {
 		db.Close()
@@ -114,7 +120,9 @@ FROM metadata_info
 
 	return &Provider{
 		db:       db,
+		details:  details,
 		Snapshot: snapshot,
+		Version:  snapshot + "." + revision,
 	}, nil
 }
 

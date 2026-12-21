@@ -1,0 +1,46 @@
+package coverid
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+
+	"hermes/internal/activity"
+	"hermes/internal/database"
+)
+
+// Raise detailsAlgorithm to describe all comics again.
+const detailsAlgorithm = "1"
+
+// describe adds credits, characters and summaries from the catalog
+// to all identified comics. It needs no requests and takes seconds.
+func (w *Worker) describe(ctx context.Context) error {
+	version := detailsAlgorithm + ":" + w.provider.Version
+
+	for w.provider.HasDetails() && ctx.Err() == nil && !activity.Reader.Busy() {
+		book, issueID, err := database.NextBookForDetails(ctx, w.db, version)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+
+		if err != nil {
+			return err
+		}
+
+		originals, err := database.ContainedIssues(ctx, w.db, book.ID)
+		if err != nil {
+			return err
+		}
+
+		details, err := w.provider.Details(ctx, issueID, originals)
+		if err != nil {
+			return err
+		}
+
+		if err := database.SaveBookDetails(ctx, w.db, book, version, details); err != nil {
+			return err
+		}
+	}
+
+	return ctx.Err()
+}

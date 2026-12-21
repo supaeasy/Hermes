@@ -108,6 +108,10 @@ func (w *Worker) linkNext(ctx context.Context) error {
 			log.Printf("Original issues of %q: %v", book.RelativePath, err)
 		} else {
 			log.Printf("Original issues of %q: %s", book.RelativePath, describeIssues(issues))
+
+			if err := database.ForgetBookDetails(ctx, w.db, book.ID); err != nil {
+				return err
+			}
 		}
 	}
 
