@@ -48,7 +48,7 @@ JOIN series s ON s.id = origin.series_id AND s.language_id = 25
 JOIN publishers pub ON pub.id = s.publisher_id
 WHERE `
 
-	for _, evidence := range []struct {
+	for step, evidence := range []struct {
 		query string
 		value any
 	}{
@@ -65,7 +65,8 @@ GROUP BY pub.name`, editionSuffix.ReplaceAllString(title, "")},
 			ctx, evidence.query, evidence.value,
 		)
 
-		if err != nil || found {
+		// Mixed reprints in one issue leave it to its series.
+		if err != nil || franchise != "" || (found && step > 0) {
 			return franchise, err
 		}
 	}

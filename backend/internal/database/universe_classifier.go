@@ -7,7 +7,7 @@ import (
 
 // UniverseRuleVersion identifies the built-in classification rules.
 // Increase this value when automatic classification behavior changes.
-const UniverseRuleVersion = 3
+const UniverseRuleVersion = 4
 
 // UniverseClassificationInput contains descriptive metadata
 // used to suggest franchise membership.

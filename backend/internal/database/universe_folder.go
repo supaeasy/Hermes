@@ -52,6 +52,11 @@ func classifyCollectionFolder(
 		"marvel collection":
 		universe = "marvel"
 
+	case "dc omnibus",
+		"dc comics",
+		"dc collection":
+		universe = "dc"
+
 	case "transformers collection",
 		"transformers comics",
 		"transformers":

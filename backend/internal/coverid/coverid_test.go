@@ -131,10 +131,12 @@ INSERT INTO publishers VALUES (3, 'Image');
 INSERT INTO series VALUES (50, 'Spawn', 3, 1992, 0, 25, ''), (60, 'Spawn', 2, 1997, 0, 22, ''),
     (70, 'Lobo Sonderband', 2, 1998, 0, 22, '');
 INSERT INTO issues VALUES (500, 50, '1', '', '', '', NULL, 1), (600, 60, '1', '', '', '', NULL, 1),
-    (700, 70, '1', '', '', '', NULL, 1);
+    (700, 70, '1', '', '', '', NULL, 1), (202, 20, '3', '', '', '', NULL, 3),
+    (203, 20, '4', '', '', '', NULL, 4);
 CREATE TABLE reprints (id INTEGER PRIMARY KEY, origin_id INTEGER, target_id INTEGER,
     origin_issue_id INTEGER, target_issue_id INTEGER, notes TEXT);
-INSERT INTO reprints VALUES (1, NULL, NULL, 100, 200, ''), (2, NULL, NULL, 500, 600, '');
+INSERT INTO reprints VALUES (1, NULL, NULL, 100, 200, ''), (2, NULL, NULL, 500, 600, ''),
+    (3, NULL, NULL, 100, 202, ''), (4, NULL, NULL, 500, 202, ''), (5, NULL, NULL, 100, 201, '');
 `); err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +170,8 @@ func TestForeignFranchise(t *testing.T) {
 	for issue, want := range map[int64]string{
 		100: "",   // English issues are classified by publisher.
 		200: "dc", // Reprints an original.
-		201: "dc", // Another issue of the series does.
+		202: "dc", // Mixed originals, but the series is clear.
+		203: "dc", // Another issue of the series does.
 		300: "",   // Nothing is known.
 		600: "",   // The original is neither DC nor Marvel.
 		700: "dc", // Same title as an original series.
