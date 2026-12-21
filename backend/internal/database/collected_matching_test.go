@@ -39,6 +39,7 @@ func TestMatchWithCollectedEditions(t *testing.T) {
 
 	cases := []struct {
 		name       string
+		reference  ComicReference
 		standalone []ComicMatchCandidate
 		collected  []ComicMatchCandidate
 		status     string
@@ -65,6 +66,19 @@ func TestMatchWithCollectedEditions(t *testing.T) {
 			collected: []ComicMatchCandidate{
 				contained, duplicate,
 			},
+			status:   "matched",
+			bookID:   "omnibus",
+			evidence: "collected_edition",
+		},
+		{
+			name: "DifferentRuns",
+			reference: ComicReference{
+				Series: reference.Series, Number: reference.Number,
+				NumberKind: reference.NumberKind,
+			},
+			collected: []ComicMatchCandidate{
+				contained, wrongRun,
+			},
 			status:   "ambiguous",
 			evidence: "multiple_collected_editions",
 		},
@@ -81,8 +95,13 @@ func TestMatchWithCollectedEditions(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			wanted := reference
+			if tc.reference.Series != "" {
+				wanted = tc.reference
+			}
+
 			result, evidence := matchWithCollectedEditions(
-				reference,
+				wanted,
 				tc.standalone,
 				tc.collected,
 				true,

@@ -116,6 +116,11 @@ func matchWithCollectedEditions(
 
 	contained, _ := matcher(collected)
 
+	// The same issue in several editions is owned, not ambiguous.
+	if contained.Status == "ambiguous" && sameIssue(contained.Candidates) {
+		contained, _ = matcher(contained.Candidates[:1])
+	}
+
 	if contained.Status == "matched" {
 		return contained, "collected_edition"
 	}
@@ -129,4 +134,18 @@ func matchWithCollectedEditions(
 	}
 
 	return contained, ""
+}
+
+// sameIssue reports whether candidates differ only by the book
+// that contains them.
+func sameIssue(candidates []ComicMatchCandidate) bool {
+	for _, candidate := range candidates {
+		if !exactComicNumber(candidate.StartYear, candidates[0].StartYear) ||
+			normalizeComicMatchPublisher(candidate.Publisher) !=
+				normalizeComicMatchPublisher(candidates[0].Publisher) {
+			return false
+		}
+	}
+
+	return len(candidates) > 0
 }
