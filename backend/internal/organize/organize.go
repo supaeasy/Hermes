@@ -1,0 +1,431 @@
+// Package organize sorts identified comics from the inbox, the
+// library root, into the Library folder and keeps the original
+// files in the processed folder. Nothing is ever deleted.
+package organize
+
+import (
+	"context"
+	"crypto/sha256"
+	"database/sql"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+
+	"hermes/internal/activity"
+	"hermes/internal/database"
+	"hermes/internal/metadata"
+	"hermes/internal/scanner"
+	"hermes/internal/thumbnail"
+)
+
+const (
+	idleInterval = 5 * time.Minute
+	busyInterval = 10 * time.Second
+	maxNameRunes = 120
+)
+
+var (
+	unsafeName   = strings.NewReplacer("/", "-", "\\", "-", "*", "", "?", "", "\"", "'", "<", "", ">", "", "|", "-")
+	leadingDigit = regexp.MustCompile(`^(\d+)(.*)$`)
+)
+
+// Run sorts the comics of all comic libraries until cancellation.
+func Run(ctx context.Context, db *sql.DB) {
+	failed := make(map[string]bool)
+
+	for ctx.Err() == nil {
+		wait := idleInterval
+
+		libraries, err := database.ListLibraries(db)
+		if err != nil {
+			log.Printf("Organizing: %v", err)
+		}
+
+		for _, library := range libraries {
+			if library.RootPath == "" || (library.Type != "comics" && library.Type != "mixed") {
+				continue
+			}
+
+			for ctx.Err() == nil {
+				moved, err := next(ctx, db, library.ID, library.RootPath, failed)
+
+				if errors.Is(err, errBusy) {
+					wait = busyInterval
+					break
+				}
+
+				if err != nil && !errors.Is(err, sql.ErrNoRows) {
+					log.Printf("Organizing: %v", err)
+				}
+
+				if !moved {
+					break
+				}
+			}
+		}
+
+		select {
+		case <-ctx.Done():
+		case <-time.After(wait):
+		}
+	}
+}
+
+var errBusy = errors.New("background work in progress")
+
+// next sorts one comic. It reports whether a comic was handled.
+func next(ctx context.Context, db *sql.DB, libraryID, root string, failed map[string]bool) (bool, error) {
+	if activity.Reader.Busy() || !activity.Background.TryBeginMetadata() {
+		return false, errBusy
+	}
+
+	defer activity.Background.EndMetadata()
+
+	var handled bool
+
+	err := database.WithScanLock(func() error {
+		c, err := database.NextOrganizeCandidate(ctx, db, libraryID, metadata.ParserVersion, failed)
+		if err != nil {
+			return err
+		}
+
+		handled = true
+
+		if err := organize(ctx, db, libraryID, root, c); err != nil {
+			// A broken file must not block the others until restart.
+			failed[c.ID] = true
+			return fmt.Errorf("%s: %w", c.RelativePath, err)
+		}
+
+		return nil
+	})
+
+	return handled, err
+}
+
+// organize places one comic in the Library folder and keeps the
+// original in the processed folder.
+func organize(ctx context.Context, db *sql.DB, libraryID, root string, c database.OrganizeCandidate) error {
+	source := filepath.Join(root, filepath.FromSlash(c.RelativePath))
+	if filepath.Clean(c.Path) != filepath.Clean(source) {
+		return errors.New("path outside the library")
+	}
+
+	info, err := os.Stat(source)
+	if err != nil {
+		return err
+	}
+
+	// A changed file is read again before it is sorted.
+	if info.Size() != c.Size || info.ModTime().UnixNano() != c.Modified {
+		return errors.New("file changed since it was read")
+	}
+
+	relative, ok := Target(c)
+	if !ok {
+		return errors.New("no name")
+	}
+
+	relative, duplicate, err := place(root, source, relative, info)
+	if err != nil {
+		return err
+	}
+
+	newID := scanner.BookID(libraryID, relative)
+	known, err := database.BookExists(ctx, db, newID)
+	if err != nil {
+		return err
+	}
+
+	if known {
+		// The same comic is already in the library.
+		if err := database.RetireBook(ctx, db, c.ID); err != nil {
+			return err
+		}
+	} else {
+		title := strings.TrimSuffix(path.Base(relative), path.Ext(relative))
+		absolute := filepath.Join(root, filepath.FromSlash(relative))
+
+		if err := database.MoveBook(ctx, db, c.ID, newID, absolute, relative, title); err != nil {
+			return err
+		}
+
+		// The cover belongs to the new identity now.
+		_ = os.Rename(
+			thumbnail.CoverPath(c.ID, c.Modified, c.Size),
+			thumbnail.CoverPath(newID, c.Modified, c.Size),
+		)
+	}
+
+	processed, err := keep(root, source, c.RelativePath)
+	if err != nil {
+		return fmt.Errorf("keep original: %w", err)
+	}
+
+	removeEmptyFolders(root, filepath.Dir(source))
+
+	verb := "Organized"
+	if duplicate {
+		verb = "Organized copy of"
+	}
+
+	log.Printf("%s %q as %q, original in %q", verb, c.RelativePath, relative, processed)
+
+	return nil
+}
+
+// Target returns the place of a comic in the Library folder, such as
+// "Library/Panini Deutschland/Flash (2012)/Flash #005 (2013).cbr".
+func Target(c database.OrganizeCandidate) (string, bool) {
+	series, number, publisher, start := c.Series, c.Number, c.Publisher, c.StartYear
+	file := ""
+
+	switch {
+	case series == "" && c.Original != nil:
+		// Collections stand next to the series they collect.
+		series, publisher, start = c.Original.Series, c.Original.Publisher, c.Original.StartYear
+		file = c.Title
+	case series == "":
+		return "", false
+	case number != "":
+		file = series + " #" + padNumber(number)
+	default:
+		file = series
+	}
+
+	if c.Series != "" && c.Year != nil {
+		file += " (" + strconv.Itoa(*c.Year) + ")"
+	}
+
+	folder := series
+	if start != nil {
+		folder += " (" + strconv.Itoa(*start) + ")"
+	}
+
+	if publisher == "" {
+		publisher = "Ohne Verlag"
+	}
+
+	parts := []string{clean(publisher), clean(folder), clean(file)}
+	for _, part := range parts {
+		if part == "" {
+			return "", false
+		}
+	}
+
+	return path.Join(database.OrganizedFolder, parts[0], parts[1], parts[2]+"."+strings.ToLower(c.Format)), true
+}
+
+// padNumber lets file browsers sort issues: "5" becomes "005".
+func padNumber(number string) string {
+	match := leadingDigit.FindStringSubmatch(number)
+	if match == nil || len(match[1]) >= 3 {
+		return number
+	}
+
+	return strings.Repeat("0", 3-len(match[1])) + match[1] + match[2]
+}
+
+// clean turns a title into a safe file or folder name.
+func clean(name string) string {
+	name = strings.ReplaceAll(name, ": ", " - ")
+	name = strings.ReplaceAll(name, ":", "-")
+	name = unsafeName.Replace(name)
+	name = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, name)
+
+	name = strings.Join(strings.Fields(name), " ")
+
+	if runes := []rune(name); len(runes) > maxNameRunes {
+		name = string(runes[:maxNameRunes])
+	}
+
+	// Names such as "." or ".." are not names.
+	return strings.Trim(name, ". -")
+}
+
+// place links the file into the Library folder, or copies it where
+// links are not possible. A file with the same content already there
+// counts as placed. Another file of the same name gets a number.
+func place(root, source, relative string, info os.FileInfo) (string, bool, error) {
+	base := strings.TrimSuffix(relative, path.Ext(relative))
+
+	for n := 1; n < 100; n++ {
+		candidate := relative
+		if n > 1 {
+			candidate = fmt.Sprintf("%s (%d)%s", base, n, path.Ext(relative))
+		}
+
+		target := filepath.Join(root, filepath.FromSlash(candidate))
+		existing, err := os.Stat(target)
+
+		if errors.Is(err, os.ErrNotExist) {
+			if err := os.MkdirAll(filepath.Dir(target), 0o775); err != nil {
+				return "", false, err
+			}
+
+			return candidate, false, link(source, target, info)
+		}
+
+		if err != nil {
+			return "", false, err
+		}
+
+		same, err := sameContent(source, target, info, existing)
+		if err != nil {
+			return "", false, err
+		}
+
+		if same {
+			return candidate, true, nil
+		}
+	}
+
+	return "", false, errors.New("too many files of the same name")
+}
+
+// link shares the file data without using space. A copy must keep
+// size and time, which identify the file in the database.
+func link(source, target string, info os.FileInfo) error {
+	if err := os.Link(source, target); err == nil {
+		return nil
+	}
+
+	partial := target + ".part"
+
+	if err := copyFile(source, partial); err != nil {
+		os.Remove(partial)
+		return err
+	}
+
+	if err := os.Chtimes(partial, info.ModTime(), info.ModTime()); err != nil {
+		os.Remove(partial)
+		return err
+	}
+
+	copied, err := os.Stat(partial)
+	if err != nil || copied.Size() != info.Size() || !copied.ModTime().Equal(info.ModTime()) {
+		os.Remove(partial)
+		return errors.New("copy differs from the original")
+	}
+
+	return os.Rename(partial, target)
+}
+
+func copyFile(source, target string) error {
+	in, err := os.Open(source)
+	if err != nil {
+		return err
+	}
+
+	defer in.Close()
+
+	out, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o664)
+	if err != nil {
+		return err
+	}
+
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		return err
+	}
+
+	if err := out.Sync(); err != nil {
+		out.Close()
+		return err
+	}
+
+	return out.Close()
+}
+
+func sameContent(source, target string, a, b os.FileInfo) (bool, error) {
+	if os.SameFile(a, b) {
+		return true, nil
+	}
+
+	if a.Size() != b.Size() {
+		return false, nil
+	}
+
+	first, err := fileHash(source)
+	if err != nil {
+		return false, err
+	}
+
+	second, err := fileHash(target)
+
+	return first == second, err
+}
+
+func fileHash(name string) ([sha256.Size]byte, error) {
+	var sum [sha256.Size]byte
+
+	file, err := os.Open(name)
+	if err != nil {
+		return sum, err
+	}
+
+	defer file.Close()
+
+	hash := sha256.New()
+	if _, err := io.Copy(hash, file); err != nil {
+		return sum, err
+	}
+
+	copy(sum[:], hash.Sum(nil))
+
+	return sum, nil
+}
+
+// keep moves the original into the processed folder, in the same
+// subfolder as before.
+func keep(root, source, relative string) (string, error) {
+	base := path.Join(database.ProcessedFolder, relative)
+	stem := strings.TrimSuffix(base, path.Ext(base))
+
+	for n := 1; n < 100; n++ {
+		candidate := base
+		if n > 1 {
+			candidate = fmt.Sprintf("%s (%d)%s", stem, n, path.Ext(base))
+		}
+
+		target := filepath.Join(root, filepath.FromSlash(candidate))
+
+		if _, err := os.Lstat(target); !errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+
+		if err := os.MkdirAll(filepath.Dir(target), 0o775); err != nil {
+			return "", err
+		}
+
+		return candidate, os.Rename(source, target)
+	}
+
+	return "", errors.New("too many files of the same name")
+}
+
+// removeEmptyFolders removes folders the inbox no longer needs.
+// os.Remove refuses folders that still contain anything.
+func removeEmptyFolders(root, folder string) {
+	root = filepath.Clean(root)
+
+	for folder = filepath.Clean(folder); folder != root && strings.HasPrefix(folder, root+string(filepath.Separator)); folder = filepath.Dir(folder) {
+		if os.Remove(folder) != nil {
+			return
+		}
+	}
+}

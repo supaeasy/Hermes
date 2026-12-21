@@ -26,6 +26,7 @@ import (
 	"hermes/internal/metadata"
 	"hermes/internal/metadataqueue"
 	"hermes/internal/offline"
+	"hermes/internal/organize"
 )
 
 // listenAddress returns the configured HTTP listening address.
@@ -409,6 +410,19 @@ func run(ctx context.Context, filename string) error {
 		}
 	}()
 
+	// Optional sorting of identified comics, needs write access.
+	organizeDone := make(chan struct{})
+
+	go func() {
+		defer close(organizeDone)
+		if os.Getenv("HERMES_ORGANIZE") == "1" && waitForBackgroundStartup(
+			workerContext, 60*time.Second,
+		) {
+			log.Println("Organizing identified comics into Library, originals into processed")
+			organize.Run(workerContext, db)
+		}
+	}()
+
 	mux := http.NewServeMux()
 
 	handler.Register(mux)
@@ -476,6 +490,7 @@ func run(ctx context.Context, filename string) error {
 	<-metadataDone
 	<-analysisDone
 	<-coverMatchDone
+	<-organizeDone
 	<-metronDone
 
 	log.Println("Background metadata worker stopped")

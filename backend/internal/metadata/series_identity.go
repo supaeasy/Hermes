@@ -29,7 +29,6 @@ type seriesIdentityKey struct {
 	StartYear *int
 	RunVolume *int
 	Publisher string
-	Folder    string
 }
 
 // normalizeIdentityName normalizes whitespace and casing
@@ -54,8 +53,7 @@ func normalizeIdentityName(value string) string {
 // ResolveSeriesIdentity generates a provisional series
 // identity from extracted metadata and validated run hints.
 //
-// Folder paths provide conservative separation when
-// explicit series-run information is unavailable.
+// Folders do not matter: issues of one series may lie anywhere.
 func ResolveSeriesIdentity(
 	libraryID string,
 	metadata database.BookMetadata,
@@ -99,18 +97,6 @@ func ResolveSeriesIdentity(
 		StartYear: identity.StartYear,
 		RunVolume: identity.RunVolume,
 		Publisher: normalizeIdentityName(identity.Publisher),
-	}
-
-	// A shared directory provides a conservative grouping
-	// anchor even when embedded publisher data is incomplete.
-	folder := strings.Trim(
-		strings.ReplaceAll(context.FolderPath, "\\", "/"),
-		"/",
-	)
-
-	if folder != "" && folder != "." {
-		key.Folder = folder
-		key.Publisher = ""
 	}
 
 	encoded, err := json.Marshal(key)

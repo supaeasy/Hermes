@@ -169,9 +169,9 @@ func TestSeriesIdentityLibraryIsolation(t *testing.T) {
 	}
 }
 
-// TestSeriesIdentityFolderFallback verifies unknown runs
-// remain separated when stored in different directories.
-func TestSeriesIdentityFolderFallback(t *testing.T) {
+// TestSeriesIdentityIgnoresFolder verifies that issues of one
+// series in different directories form one series.
+func TestSeriesIdentityIgnoresFolder(t *testing.T) {
 	m := database.BookMetadata{
 		BookID: "book-1",
 		Series: "Unknown Series",
@@ -194,8 +194,8 @@ func TestSeriesIdentityFolderFallback(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if first.ID == second.ID {
-		t.Fatal("unrelated folders were merged")
+	if first.ID != second.ID {
+		t.Fatal("folders separated a series")
 	}
 }
 
