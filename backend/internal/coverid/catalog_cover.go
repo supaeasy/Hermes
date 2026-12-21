@@ -24,22 +24,37 @@ type LimitError struct{ Wait time.Duration }
 
 func (e LimitError) Error() string { return "Grand Comics Database request limit reached" }
 
+// ErrNotCached means a cover has not been loaded yet.
+var ErrNotCached = errors.New("cover not loaded yet")
+
+func catalogCoverName(issueID int64) (string, string) {
+	directory := filepath.Join(thumbnail.CacheDirectory(), "catalog-covers")
+	return directory, filepath.Join(directory, strconv.FormatInt(issueID, 10))
+}
+
+// CachedCatalogCover returns a cover loaded before, without requests.
+func CachedCatalogCover(issueID int64) ([]byte, error) {
+	_, name := catalogCoverName(issueID)
+
+	if data, err := os.ReadFile(name + ".jpg"); err == nil {
+		return data, nil
+	}
+
+	if _, err := os.Stat(name + ".none"); err == nil {
+		return nil, ErrNoCover
+	}
+
+	return nil, ErrNotCached
+}
+
 // CatalogCover returns the published cover of a catalog issue. Covers
 // are kept on disk, so each one is requested only once.
 func (w *Worker) CatalogCover(ctx context.Context, issueID int64) ([]byte, error) {
-	directory := filepath.Join(thumbnail.CacheDirectory(), "catalog-covers")
-	name := filepath.Join(directory, strconv.FormatInt(issueID, 10))
+	directory, name := catalogCoverName(issueID)
 
 	cached := func() ([]byte, error, bool) {
-		if data, err := os.ReadFile(name + ".jpg"); err == nil {
-			return data, nil, true
-		}
-
-		if _, err := os.Stat(name + ".none"); err == nil {
-			return nil, ErrNoCover, true
-		}
-
-		return nil, nil, false
+		data, err := CachedCatalogCover(issueID)
+		return data, err, !errors.Is(err, ErrNotCached)
 	}
 
 	if data, err, ok := cached(); ok {

@@ -202,6 +202,11 @@ func Open(filename string) (*sql.DB, error) {
 		return nil, fmt.Errorf("metron issue migration: %w", err)
 	}
 
+	if err := migrateMetronArcs(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("metron arc migration: %w", err)
+	}
+
 	if err := migrateBookDetails(db); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("book details migration: %w", err)

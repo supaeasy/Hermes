@@ -19,6 +19,7 @@ func (a *API) registerUniverseRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/catalog/orders/{id}", a.getCuratedOrder)
 	mux.HandleFunc("GET /api/universes/{id}/continuities", a.listContinuities)
 	mux.HandleFunc("GET /api/continuities/{id}/chronology", a.getChronology)
+	mux.HandleFunc("GET /api/continuities/{id}/arcs", a.getChronologyArcs)
 	mux.HandleFunc("GET /api/chronology/{id}/synopsis", a.getChronologySynopsis)
 	mux.HandleFunc("GET /api/chronology/{id}/location", a.getChronologyLocation)
 	mux.HandleFunc("GET /api/universes/{id}/reading-orders", a.getAutomaticReadingOrders)

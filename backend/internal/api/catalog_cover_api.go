@@ -21,16 +21,24 @@ func (a *API) catalogCover(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if a.coverRecognition == nil {
+	var data []byte
+
+	// Covers loaded before cost no request and are always shown.
+	if r.URL.Query().Get("cached") == "1" {
+		data, err = coverid.CachedCatalogCover(id)
+	} else if a.coverRecognition == nil {
 		writeError(w, 409, "Cover recognition is not enabled")
 		return
+	} else {
+		data, err = a.coverRecognition.CatalogCover(r.Context(), id)
 	}
-
-	data, err := a.coverRecognition.CatalogCover(r.Context(), id)
 
 	var limit coverid.LimitError
 
 	switch {
+	case errors.Is(err, coverid.ErrNotCached):
+		writeError(w, 404, "Cover not loaded yet")
+		return
 	case errors.As(err, &limit):
 		w.Header().Set("Retry-After", strconv.Itoa(int(limit.Wait.Seconds())+1))
 		writeError(w, 429, limit.Error())

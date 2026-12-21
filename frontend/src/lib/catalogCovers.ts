@@ -1,29 +1,56 @@
 import { useEffect, useState } from "react";
 import { authFetch } from "./authSession";
-import { readUniversePreference, writeUniversePreference } from "./universePreferences";
 
-const KEY = "catalogCovers";
-const EVENT = "hermes-catalog-covers";
+// Loading published covers costs requests at the Grand Comics Database,
+// so it is switched on for the current visit only.
+let enabled = false;
+let pending = 0;
+const listeners = new Set<() => void>();
 
-/** Whether covers of issues without a local cover are loaded. */
-export function useCatalogCovers(): [boolean, (on: boolean) => void] {
-  const [on, setOn] = useState(() => readUniversePreference(KEY) === "1");
-
-  useEffect(() => {
-    const changed = () => setOn(readUniversePreference(KEY) === "1");
-    window.addEventListener(EVENT, changed);
-    return () => window.removeEventListener(EVENT, changed);
-  }, []);
-
-  return [on, (value: boolean) => {
-    writeUniversePreference(KEY, value ? "1" : "0");
-    window.dispatchEvent(new Event(EVENT));
-  }];
+function changed() {
+  listeners.forEach(listener => listener());
 }
 
-/** Address of the published cover of a catalog issue. */
-export function catalogCoverURL(issueId: number): string {
-  return `/api/catalog/issues/${issueId}/cover`;
+/** Switches cover loading on or off; off cancels all loading covers. */
+export function setCatalogCovers(on: boolean) {
+  enabled = on;
+  if (!on) pending = 0;
+  changed();
+}
+
+/** Counts covers that are being loaded. */
+export function catalogCoverStarted(): () => void {
+  pending++;
+  changed();
+
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    pending = Math.max(0, pending - 1);
+    changed();
+  };
+}
+
+/** Whether covers are loaded and how many are on their way. */
+export function useCatalogCovers(): { enabled: boolean; pending: number } {
+  const [, setRevision] = useState(0);
+
+  useEffect(() => {
+    const listener = () => setRevision(value => value + 1);
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  }, []);
+
+  return { enabled, pending };
+}
+
+/** Address of the published cover of a catalog issue. Cached covers
+ * come from the server only and cost no request elsewhere. */
+export function catalogCoverURL(issueId: number, cachedOnly = false): string {
+  return `/api/catalog/issues/${issueId}/cover${cachedOnly ? "?cached=1" : ""}`;
 }
 
 /** A catalog issue the library does not contain. */

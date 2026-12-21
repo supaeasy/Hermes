@@ -34,6 +34,11 @@ func (w *Worker) RunMetron(ctx context.Context, source MetronSource) {
 		if metron, err := source(ctx); err == nil {
 			err := w.metronNext(ctx, metron)
 
+			// Story arcs follow once every issue is known.
+			if errors.Is(err, sql.ErrNoRows) {
+				err = w.metronArcNext(ctx, metron)
+			}
+
 			switch {
 			case err == nil:
 				wait = metronInterval
@@ -80,6 +85,29 @@ func (w *Worker) metronNext(ctx context.Context, metron *omnibus.MetronHashProvi
 	}
 
 	return database.SaveMetronIssue(ctx, w.db, id, metronDetails(issue))
+}
+
+// metronArcNext lists the issues of one story arc, so the timeline can
+// link the series it runs through.
+func (w *Worker) metronArcNext(ctx context.Context, metron *omnibus.MetronHashProvider) error {
+	name, err := database.NextMetronArc(ctx, w.db)
+	if err != nil {
+		return err
+	}
+
+	found, err := metron.LookupArc(ctx, name)
+	if err != nil {
+		return err
+	}
+
+	issues := make([]database.ArcIssue, len(found))
+	for i, issue := range found {
+		issues[i] = database.ArcIssue{Series: issue.Series, StartYear: issue.StartYear, Number: issue.Number}
+	}
+
+	log.Printf("Metron: story arc %q has %d issues", name, len(issues))
+
+	return database.SaveMetronArc(ctx, w.db, name, issues)
 }
 
 func metronDetails(issue *omnibus.MetronIssue) *database.BookMetadata {

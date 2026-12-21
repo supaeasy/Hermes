@@ -139,3 +139,15 @@ func (a *API) getAutomaticReadingOrders(
 		Series: series,
 	})
 }
+
+// getChronologyArcs returns the story arcs that link entries of a
+// continuity, in the order of each arc.
+func (a *API) getChronologyArcs(w http.ResponseWriter, r *http.Request) {
+	arcs, err := database.ListChronologyArcs(r.Context(), a.db, r.PathValue("id"))
+	if err != nil {
+		universeFailure(w, "story arcs", err)
+		return
+	}
+
+	writeJSON(w, 200, arcs)
+}

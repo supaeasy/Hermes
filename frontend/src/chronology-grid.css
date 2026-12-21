@@ -151,3 +151,11 @@
   color: var(--theme-accent, #eee8ff);
   border-color: var(--theme-border, #8c76d5);
 }
+
+.catalog-cover-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.85rem;
+  color: var(--text-muted, #a7a3c2);
+}
