@@ -176,6 +176,17 @@ func run(ctx context.Context, filename string) error {
 		return fmt.Errorf("prune metadata jobs: %w", err)
 	}
 
+	// Try failed comics once per start: an update may be able to read them.
+	if _, err := database.RetryFailedCoverJobs(db); err != nil {
+		return fmt.Errorf("retry cover jobs: %w", err)
+	}
+
+	if _, err := database.RetryFailedMetadataJobs(
+		db, metadata.ParserVersion,
+	); err != nil {
+		return fmt.Errorf("retry metadata jobs: %w", err)
+	}
+
 	dispatcher := coverqueue.NewDispatcher(db)
 
 	handler := api.New(db)

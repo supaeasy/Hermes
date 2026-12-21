@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -311,5 +312,53 @@ func TestZIPSecurityOptionalZIP64(t *testing.T) {
 				t.Fatal("Incorrect page contents")
 			}
 		})
+	}
+}
+
+func TestZIPSecurityTrailingData(t *testing.T) {
+	for trailing, valid := range map[string]bool{
+		"\r\n":     true,
+		"\r\n\r\n": true,
+		"\r\nPK":   false,
+		"x":        false,
+	} {
+		var data bytes.Buffer
+		writer := zip.NewWriter(&data)
+
+		page, err := writer.Create("001.jpg")
+		if err != nil {
+			t.Fatal(err)
+		}
+		page.Write([]byte("test page"))
+
+		if err := writer.Close(); err != nil {
+			t.Fatal(err)
+		}
+		data.WriteString(trailing)
+
+		filename := filepath.Join(t.TempDir(), "comic.cbr")
+		if err := os.WriteFile(filename, data.Bytes(), 0600); err != nil {
+			t.Fatal(err)
+		}
+
+		book, err := Open(filename)
+		if (err == nil) != valid {
+			t.Fatalf("%q: valid %t, got %v", trailing, valid, err)
+		}
+		if err != nil {
+			continue
+		}
+
+		stream, err := book.OpenPage(0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		content, err := io.ReadAll(stream)
+		stream.Close()
+		book.Close()
+
+		if err != nil || string(content) != "test page" {
+			t.Fatalf("%q: page %q, %v", trailing, content, err)
+		}
 	}
 }

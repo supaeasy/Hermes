@@ -2,6 +2,7 @@ package archive
 
 import (
 	"archive/zip"
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"io"
@@ -51,9 +52,11 @@ func inspectZIPDirectory(r io.ReaderAt, size int64) (zipDirectory, error) {
 			continue
 		}
 
-		comment := int(le.Uint16(tail[i+20 : i+22]))
+		finish := i + 22 + int(le.Uint16(tail[i+20:i+22]))
 
-		if i+22+comment != len(tail) {
+		// Some downloads end with an extra line break.
+		if finish > len(tail) ||
+			len(bytes.Trim(tail[finish:], "\r\n")) > 0 {
 			// Reject ambiguous or unsupported end records.
 			return result, zip.ErrFormat
 		}
