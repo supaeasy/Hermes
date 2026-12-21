@@ -79,7 +79,7 @@ JOIN libraries l ON l.id = b.library_id
 WHERE b.id = ?
   AND b.available = 1
   AND l.type = 'comics'
-  AND lower(b.format) IN ('cbz', 'cbr')
+  AND lower(b.format) IN ('cbz', 'cbr', 'pdf')
   AND b.modified = ?
   AND b.size = ?
   AND ce.source_modified = b.modified
@@ -327,7 +327,7 @@ JOIN libraries l ON l.id = b.library_id
 WHERE loc.book_id = ?
   AND b.available = 1
   AND l.type = 'comics'
-  AND lower(b.format) IN ('cbz', 'cbr')
+  AND lower(b.format) IN ('cbz', 'cbr', 'pdf')
   AND b.modified = loc.source_modified
   AND b.size = loc.source_size
   AND b.modified = ce.source_modified

@@ -45,7 +45,7 @@ func ScheduleOmnibusAnalysis(ctx context.Context, db *sql.DB, book, fingerprint,
 	}
 	defer tx.Rollback()
 	var eligible int
-	if err = tx.QueryRowContext(ctx, `SELECT count(*) FROM books b JOIN libraries l ON l.id=b.library_id WHERE b.id=? AND b.available=1 AND l.type='comics' AND lower(b.format) IN ('cbz','cbr')`, book).Scan(&eligible); err != nil {
+	if err = tx.QueryRowContext(ctx, `SELECT count(*) FROM books b JOIN libraries l ON l.id=b.library_id WHERE b.id=? AND b.available=1 AND l.type='comics' AND lower(b.format) IN ('cbz','cbr','pdf')`, book).Scan(&eligible); err != nil {
 		return err
 	}
 	if eligible != 1 {

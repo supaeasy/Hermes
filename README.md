@@ -12,7 +12,7 @@ A fast, self-hosted comic and manga library built for your own hardware.
 *Fork of [Olivierleone/Hermes](https://github.com/Olivierleone/Hermes) with [cover recognition](docs/COVER-RECOGNITION.md)
 for German and English comics. Docker image: [supaeasy/hermes-docker](https://github.com/supaeasy/hermes-docker).*
 
-![Version](https://img.shields.io/badge/HERMES-v0.9.0-F5C344?style=for-the-badge&labelColor=17171B)
+![Version](https://img.shields.io/badge/HERMES-v0.10.0-F5C344?style=for-the-badge&labelColor=17171B)
 ![Go](https://img.shields.io/badge/Go-Backend-00ADD8?style=for-the-badge&logo=go&logoColor=white&labelColor=17171B)
 ![React](https://img.shields.io/badge/React-Frontend-61DAFB?style=for-the-badge&logo=react&labelColor=17171B)
 ![SQLite](https://img.shields.io/badge/SQLite-Database-003B57?style=for-the-badge&logo=sqlite&logoColor=white&labelColor=17171B)
@@ -84,7 +84,7 @@ Administrator and reader accounts protect the library and keep progress and pref
 
 ### Original-quality reading
 
-Read directly from CBZ and CBR archives with flexible page layouts, zoom, fullscreen and saved progress.
+Read directly from CBZ and CBR archives and PDF files with flexible page layouts, zoom, fullscreen and saved progress.
 
 ![Hermes reader displaying a Spider-Man 2099 cover](docs/screenshots/reader.webp)
 
@@ -110,6 +110,7 @@ Explore **[The Multiverse Update (v0.6.0)](RELEASE-v0.6.0.md)** for the complete
 
 - Separate or combined comic and manga libraries, with search, filters and incremental scans.
 - Read CBZ and CBR archives directly, including multi-gigabyte omnibuses.
+- Read PDF files like comics: covers, progress, cover recognition and reading orders included. Needs `pdfinfo` and `pdftoppm` from [Poppler](https://poppler.freedesktop.org/) on the `PATH` (included in the Docker image).
 - Single-page, double-page and vertical layouts, with manga reading direction, zoom and fullscreen.
 - Smooth page transitions, nearby-page prefetching, saved progress and Continue Reading.
 
@@ -266,7 +267,7 @@ The following instructions are for development, not public deployment. Configure
 
 - Go, using the version required by `backend/go.mod`.
 - Node.js and npm (development has been tested with Node.js 22).
-- A directory containing CBZ or CBR files, readable by the backend process.
+- A directory containing CBZ, CBR or PDF files, readable by the backend process.
 - Writable locations for the SQLite database and cover cache.
 
 SQLite is provided through a pure-Go driver. A separate database server is not required. The optional Turbo JPEG decoder is not required for normal operation.
@@ -376,7 +377,7 @@ backend/
   cmd/library/       HTTP library server
   cmd/covers/        Standalone cover generation utility
   internal/api/      HTTP endpoints
-  internal/archive/  CBZ and CBR access
+  internal/archive/  CBZ, CBR and PDF access
   internal/cache/    Archive cache
   internal/database/ SQLite metadata and job persistence
   internal/scanner/  Library discovery
@@ -430,7 +431,7 @@ Changes should preserve reading progress, archive integrity and responsive page 
 
 Hermes is a young project. The following are not implemented or not yet offered as supported release features:
 
-- PDF reading (PDF files may be discovered by the scanner); EPUB reading.
+- EPUB reading; text selection, search and links in PDF files.
 - Complete ComicInfo.xml metadata integration and exhaustive chronology coverage.
 - Persistent indexing for all RAR variants (solid, encrypted and multivolume archives may require fallback).
 - Automatic deletion of stale persistent indexes.

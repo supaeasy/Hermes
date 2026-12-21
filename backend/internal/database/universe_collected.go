@@ -123,7 +123,7 @@ FROM (
     WHERE ci.book_id = ?
       AND b.available = 1
       AND l.type = 'comics'
-      AND lower(b.format) IN ('cbz', 'cbr')
+      AND lower(b.format) IN ('cbz', 'cbr', 'pdf')
       AND ce.source_modified = b.modified
       AND ce.source_size = b.size
     ORDER BY ci.position

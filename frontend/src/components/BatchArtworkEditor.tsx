@@ -9,6 +9,7 @@ import {
   resetBookArtwork,
   type ArtworkMode,
   type SeriesDetail,
+  isReadable,
 } from "../lib/api";
 
 /** Properties for series-wide artwork editing. */
@@ -39,7 +40,7 @@ export default function BatchArtworkEditor({
     () => new Set(
       series.books
         .filter(book =>
-          ["cbz", "cbr"].includes(book.format.toLowerCase())
+          isReadable(book.format)
         )
         .map(book => book.id)
     )
@@ -54,7 +55,7 @@ export default function BatchArtworkEditor({
   const [results, setResults] = useState<Record<string, Result>>({});
 
   const eligible = series.books.filter(book =>
-    ["cbz", "cbr"].includes(book.format.toLowerCase())
+    isReadable(book.format)
   );
 
   const processed = Object.keys(results).length;

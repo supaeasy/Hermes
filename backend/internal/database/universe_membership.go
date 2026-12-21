@@ -44,7 +44,7 @@ LEFT JOIN book_metadata_overrides o
 
 WHERE b.id = ?
   AND b.available = 1
-  AND lower(b.format) IN ('cbz', 'cbr') AND EXISTS (SELECT 1 FROM libraries l WHERE l.id = b.library_id AND l.type = 'comics')
+  AND lower(b.format) IN ('cbz', 'cbr', 'pdf') AND EXISTS (SELECT 1 FROM libraries l WHERE l.id = b.library_id AND l.type = 'comics')
 `, bookID).Scan(
 		&input.Series,
 		&input.Publisher,
@@ -208,7 +208,7 @@ LEFT JOIN comic_universe_state state
     ON state.book_id = b.id
 
 WHERE b.available = 1
-  AND lower(b.format) IN ('cbz', 'cbr') AND EXISTS (SELECT 1 FROM libraries l WHERE l.id = b.library_id AND l.type = 'comics')
+  AND lower(b.format) IN ('cbz', 'cbr', 'pdf') AND EXISTS (SELECT 1 FROM libraries l WHERE l.id = b.library_id AND l.type = 'comics')
 
   AND (
       instr(replace(b.relative_path, char(92), '/'), '/') > 0

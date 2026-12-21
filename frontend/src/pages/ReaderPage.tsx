@@ -662,7 +662,7 @@ export default function ReaderPage({
         </div>
 
         <div className="book-title">
-          {book?.name.replace(/\.cbz$/i, "") || "Connecting..."}
+          {book?.name.replace(/\.(cbz|cbr|pdf)$/i, "") || "Connecting..."}
         </div>
 
         <button

@@ -89,6 +89,9 @@ func OpenAuthorized(
 	case "cbz":
 		book, err = OpenCBZFile(file)
 
+	case "pdf":
+		book, err = OpenPDFFile(file)
+
 	case "cbr":
 		file.Close()
 

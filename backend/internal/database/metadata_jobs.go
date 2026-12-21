@@ -38,7 +38,7 @@ FROM books b
 JOIN libraries l ON l.id = b.library_id
 WHERE b.available = 1
   AND l.root_path != ''
-  AND lower(b.format) IN ('cbz', 'cbr')
+  AND lower(b.format) IN ('cbz', 'cbr', 'pdf')
 ON CONFLICT(book_id, modified, size, parser_version)
 DO NOTHING
 `, version)
@@ -75,7 +75,7 @@ WHERE id = (
       AND b.available = 1
       AND b.modified = j.modified
       AND b.size = j.size
-      AND lower(b.format) IN ('cbz', 'cbr')
+      AND lower(b.format) IN ('cbz', 'cbr', 'pdf')
     ORDER BY j.id
     LIMIT 1
 )
@@ -168,7 +168,7 @@ AND (
           AND b.modified = metadata_jobs.modified
           AND b.size = metadata_jobs.size
           AND b.available = 1
-          AND lower(b.format) IN ('cbz', 'cbr')
+          AND lower(b.format) IN ('cbz', 'cbr', 'pdf')
     )
 )
 `, version)
@@ -198,7 +198,7 @@ WHERE status = 'failed'
         AND b.modified = metadata_jobs.modified
         AND b.size = metadata_jobs.size
         AND b.available = 1
-        AND lower(b.format) IN ('cbz', 'cbr')
+        AND lower(b.format) IN ('cbz', 'cbr', 'pdf')
   )
 `, version)
 

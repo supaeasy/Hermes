@@ -57,7 +57,7 @@ LEFT JOIN book_metadata_overrides o
 
 WHERE b.available = 1
   AND l.type = 'comics'
-  AND lower(b.format) IN ('cbz', 'cbr')
+  AND lower(b.format) IN ('cbz', 'cbr', 'pdf')
   AND b.id > ?
   AND b.size > 0
 

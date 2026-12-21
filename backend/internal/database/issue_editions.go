@@ -215,7 +215,7 @@ func SaveIssueSegment(ctx context.Context, db *sql.DB, issue string, e IssueEdit
 	defer tx.Rollback()
 	var pages int
 	var modified, size int64
-	err = tx.QueryRowContext(ctx, `SELECT b.page_count,b.modified,b.size FROM books b JOIN libraries l ON l.id=b.library_id WHERE b.id=? AND b.available=1 AND l.type='comics' AND lower(b.format) IN ('cbz','cbr')`, e.BookID).Scan(&pages, &modified, &size)
+	err = tx.QueryRowContext(ctx, `SELECT b.page_count,b.modified,b.size FROM books b JOIN libraries l ON l.id=b.library_id WHERE b.id=? AND b.available=1 AND l.type='comics' AND lower(b.format) IN ('cbz','cbr','pdf')`, e.BookID).Scan(&pages, &modified, &size)
 	if err != nil {
 		return err
 	}

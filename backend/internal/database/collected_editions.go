@@ -294,7 +294,7 @@ WHERE id = ?
   AND available = 1
   AND modified = ?
   AND size = ?
-  AND lower(format) IN ('cbz', 'cbr')
+  AND lower(format) IN ('cbz', 'cbr', 'pdf')
 `, input.BookID,
 		input.SourceModified,
 		input.SourceSize,

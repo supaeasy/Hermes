@@ -119,7 +119,7 @@ ranked AS (
             PARTITION BY m.universe_id
             ORDER BY
                 CASE WHEN lower(b.format)
-                    IN ('cbz', 'cbr') THEN 0 ELSE 1 END,
+                    IN ('cbz', 'cbr', 'pdf') THEN 0 ELSE 1 END,
                 -- Prefer recognizable franchise-specific artwork.
                 CASE
                     WHEN m.universe_id = 'transformers' THEN

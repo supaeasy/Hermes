@@ -31,7 +31,7 @@ WHERE b.available = 1 AND EXISTS (
 )
   AND b.modified = ce.source_modified
   AND b.size = ce.source_size
-  AND lower(b.format) IN ('cbz', 'cbr')
+  AND lower(b.format) IN ('cbz', 'cbr', 'pdf')
 ORDER BY b.id, ci.position
 `)
 

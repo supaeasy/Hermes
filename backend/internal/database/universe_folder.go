@@ -89,7 +89,7 @@ JOIN libraries l ON l.id = b.library_id
 WHERE b.id = ?
   AND b.available = 1
   AND l.type = 'comics'
-  AND lower(b.format) IN ('cbz', 'cbr')
+  AND lower(b.format) IN ('cbz', 'cbr', 'pdf')
 `, bookID).Scan(&path)
 
 	if errors.Is(err, sql.ErrNoRows) {

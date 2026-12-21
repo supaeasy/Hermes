@@ -40,6 +40,11 @@ func ReadAuthorizedComicInfo(
 		return readCBZComicInfoReader(reader)
 	}
 
+	if format == "pdf" {
+		file.Close()
+		return nil, ErrComicInfoNotFound
+	}
+
 	info, err := file.Stat()
 	file.Close()
 

@@ -52,7 +52,7 @@ WHERE id = ?
         AND b.available = 1
         AND b.modified = metadata_jobs.modified
         AND b.size = metadata_jobs.size
-        AND lower(b.format) IN ('cbz', 'cbr')
+        AND lower(b.format) IN ('cbz', 'cbr', 'pdf')
   )
 `,
 		job.ID,

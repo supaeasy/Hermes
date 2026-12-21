@@ -59,7 +59,7 @@ LEFT JOIN collected_location_scans scan
     ON scan.book_id = b.id
 WHERE b.available = 1
   AND l.type = 'comics'
-  AND lower(b.format) IN ('cbz', 'cbr')
+  AND lower(b.format) IN ('cbz', 'cbr', 'pdf')
   AND b.page_count > 0
   AND b.modified = ce.source_modified
   AND b.size = ce.source_size

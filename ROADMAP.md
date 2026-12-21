@@ -50,7 +50,8 @@ Version assignments beyond v0.5.0 are provisional; authentication is the next im
 - [ ] Performance Lab: isolated CPU/RAM/network limits, synthetic disk latency, real older hardware validation, exported benchmarks and regression detection
 
 ## P2 — library health and archive optimizer
-- [ ] Native PDF reader, EPUB/OPDS investigation, mobile/PWA/offline reader
+- [x] PDF reading
+- [ ] EPUB/OPDS investigation, mobile/PWA/offline reader
 - [ ] Archive integrity scan, corrupt page reports, duplicate detection, missing issue/completeness checks
 - [ ] CBR/CB7 to CBZ lossless repackaging; stored ZIP vs deflate choices; no default image re-encoding
 - [ ] PDF to CBZ optional rasterization with DPI preview and explicit text/vector loss warning; prefer native PDF reading where appropriate

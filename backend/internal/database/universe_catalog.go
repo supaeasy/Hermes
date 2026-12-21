@@ -88,7 +88,7 @@ LEFT JOIN book_metadata_overrides o
 WHERE b.id = ?
   AND b.available = 1
   AND l.type = 'comics'
-  AND lower(b.format) IN ('cbz', 'cbr')
+  AND lower(b.format) IN ('cbz', 'cbr', 'pdf')
   AND b.modified = ?
   AND b.size = ?
   AND COALESCE(o.series, m.series, '') = ?
@@ -199,7 +199,7 @@ LEFT JOIN book_metadata_overrides o
 WHERE c.book_id = ?
   AND b.available = 1
   AND l.type = 'comics'
-  AND lower(b.format) IN ('cbz', 'cbr')
+  AND lower(b.format) IN ('cbz', 'cbr', 'pdf')
   AND b.modified = c.source_modified
   AND b.size = c.source_size
   AND c.rule_version = ?

@@ -22,7 +22,7 @@ type Book interface {
 
 // DetectFormat identifies a comic archive using its binary signature.
 //
-// ZIP signatures return cbz, while RAR4 and RAR5 signatures return cbr.
+// ZIP signatures return cbz, RAR4 and RAR5 signatures cbr, PDF headers pdf.
 // The filename extension is deliberately ignored to support mislabeled
 // archives. Returns an error for unreadable or unrecognized files.
 func DetectFormat(filename string) (string, error) {
@@ -36,7 +36,7 @@ func DetectFormat(filename string) (string, error) {
 }
 
 func detectVerifiedFormat(file *os.File) (string, error) {
-	var header [8]byte
+	var header [1024]byte
 
 	n, err := file.ReadAt(header[:], 0)
 
@@ -55,6 +55,10 @@ func detectVerifiedFormat(file *os.File) (string, error) {
 	case bytes.HasPrefix(data, []byte{0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x00}),
 		bytes.HasPrefix(data, []byte{0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x01, 0x00}):
 		return "cbr", nil
+
+	// PDF readers accept a header within the first 1024 bytes.
+	case bytes.Contains(data, []byte("%PDF-")):
+		return "pdf", nil
 
 	default:
 		return "", fmt.Errorf("unrecognized archive signature")
@@ -75,6 +79,12 @@ func Open(filename string) (Book, error) {
 		return OpenCBZ(filename)
 	case "cbr":
 		return OpenCBR(filename)
+	case "pdf":
+		file, err := os.Open(filename)
+		if err != nil {
+			return nil, err
+		}
+		return OpenPDFFile(file)
 	default:
 		return nil, fmt.Errorf("unsupported archive format")
 	}
@@ -84,13 +94,14 @@ func Open(filename string) (Book, error) {
 // archive engine. Format names are compared case-insensitively.
 func IsSupported(format string) bool {
 	switch strings.ToLower(format) {
-	case "cbz", "cbr":
+	case "cbz", "cbr", "pdf":
 		return true
 	default:
 		return false
 	}
 }
 
-// Compile-time checks ensure both archive readers implement Book.
+// Compile-time checks ensure all readers implement Book.
+var _ Book = (*PDF)(nil)
 var _ Book = (*CBZ)(nil)
 var _ Book = (*CBR)(nil)

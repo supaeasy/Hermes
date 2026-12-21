@@ -112,6 +112,14 @@ export function getBook(id: string, signal?: AbortSignal) {
 }
 
 /**
+ * Reports whether Hermes can open a file format.
+ * @param format - Book format.
+ */
+export function isReadable(format: string) {
+  return ["cbz", "cbr", "pdf"].includes(format.toLowerCase());
+}
+
+/**
  * Builds a cover URL with a version token derived from modification time and size.
  * @param id - Book identifier.
  * @param modified - File modification timestamp.

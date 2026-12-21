@@ -9,6 +9,7 @@ import {
   formatSize,
   markAsRead,
   markAsUnread,
+  isReadable,
 } from "../lib/api";
 
 /**
@@ -37,7 +38,7 @@ export default function BookCard({
   const menuRef = useRef<HTMLDivElement>(null);
   const dropdown = useDropdownPosition(menuOpen);
 
-  const readable = book.format === "cbz" || book.format === "cbr";
+  const readable = isReadable(book.format);
 
   const archivePreparation = useArchivePreparation(
     book.id,

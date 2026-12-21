@@ -251,7 +251,7 @@ LEFT JOIN cover_matches c ON c.book_id = b.id
     AND (c.issue_id > 0 OR c.version = ?)
 WHERE b.available = 1
   AND l.type IN ('comics', 'mixed')
-  AND lower(b.format) IN ('cbz', 'cbr')
+  AND lower(b.format) IN ('cbz', 'cbr', 'pdf')
   AND m.source = 'filename'
 `
 

@@ -32,7 +32,7 @@ SELECT id, modified, size, ?
 FROM books
 WHERE id = ?
   AND available = 1
-  AND lower(format) IN ('cbz', 'cbr')
+  AND lower(format) IN ('cbz', 'cbr', 'pdf')
 ON CONFLICT(book_id, modified, size)
 DO UPDATE SET
     priority = MAX(cover_jobs.priority, excluded.priority),
@@ -65,7 +65,7 @@ WHERE id = (
       AND b.available = 1
       AND b.modified = j.modified
       AND b.size = j.size
-      AND lower(b.format) IN ('cbz', 'cbr')
+      AND lower(b.format) IN ('cbz', 'cbr', 'pdf')
     ORDER BY j.priority DESC, j.id ASC
     LIMIT 1
 )
@@ -165,7 +165,7 @@ AND NOT EXISTS (
       AND b.available = 1
       AND b.modified = cover_jobs.modified
       AND b.size = cover_jobs.size
-      AND lower(b.format) IN ('cbz', 'cbr')
+      AND lower(b.format) IN ('cbz', 'cbr', 'pdf')
 )
 `)
 
@@ -194,7 +194,7 @@ WHERE id = ?
   AND modified = ?
   AND size = ?
   AND available = 1
-  AND lower(format) IN ('cbz', 'cbr')
+  AND lower(format) IN ('cbz', 'cbr', 'pdf')
 ON CONFLICT(book_id, modified, size)
 DO UPDATE SET
     status = 'pending',
@@ -274,7 +274,7 @@ AND EXISTS (
       AND b.available = 1
       AND b.modified = cover_jobs.modified
       AND b.size = cover_jobs.size
-      AND lower(b.format) IN ('cbz', 'cbr')
+      AND lower(b.format) IN ('cbz', 'cbr', 'pdf')
 )
 `)
 
@@ -316,7 +316,7 @@ JOIN books b ON b.id = j.book_id
 WHERE b.available = 1
   AND b.modified = j.modified
   AND b.size = j.size
-  AND lower(b.format) IN ('cbz', 'cbr')
+  AND lower(b.format) IN ('cbz', 'cbr', 'pdf')
 `).Scan(
 		&stats.Total,
 		&stats.Pending,

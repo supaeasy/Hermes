@@ -45,6 +45,9 @@ func ReadComicInfo(filename string) ([]byte, error) {
 	case "cbr":
 		return readCBRComicInfo(filename)
 
+	case "pdf":
+		return nil, ErrComicInfoNotFound
+
 	default:
 		return nil, fmt.Errorf("unsupported metadata archive format")
 	}

@@ -69,7 +69,7 @@ WHERE b.available = 1 AND EXISTS (
 )
   AND b.modified = m.source_modified
   AND b.size = m.source_size
-  AND lower(b.format) IN ('cbz', 'cbr')
+  AND lower(b.format) IN ('cbz', 'cbr', 'pdf')
   AND instr(lower(m.series), 'omnibus') > 0
   AND ce.book_id IS NULL
   AND b.id > ?

@@ -39,7 +39,7 @@ WHERE b.id = ?
   AND b.available = 1
   AND b.modified = ?
   AND b.size = ?
-  AND lower(b.format) IN ('cbz', 'cbr')
+  AND lower(b.format) IN ('cbz', 'cbr', 'pdf')
 `,
 		book.ID,
 		book.Modified,

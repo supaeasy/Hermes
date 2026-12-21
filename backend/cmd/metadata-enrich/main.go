@@ -157,7 +157,7 @@ JOIN book_metadata m ON m.book_id = b.id
 WHERE b.available = 1
   AND b.modified = m.source_modified
   AND b.size = m.source_size
-  AND lower(b.format) IN ('cbz', 'cbr')
+  AND lower(b.format) IN ('cbz', 'cbr', 'pdf')
   AND trim(COALESCE(m.series, '')) <> ''
   AND instr(lower(m.series), 'omnibus') > 0
 ORDER BY b.id

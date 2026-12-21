@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import LibraryPage from "./pages/LibraryPage";
 import ReaderPage from "./pages/ReaderPage";
 import AuthGate from "./components/AuthGate";
-import type { Book } from "./lib/api";
+import { isReadable, type Book } from "./lib/api";
 import "./style.css";
 import "./library.css";
 import "./themes.css";
@@ -17,11 +17,11 @@ function App() {
   const [refreshKey, setRefreshKey] = useState(0);
 
   /**
-   * Opens a supported CBZ or CBR and records library scroll position.
+   * Opens a supported book and records library scroll position.
    * @param book - Selected book.
    */
   function openBook(book: Book) {
-    if (book.format !== "cbz" && book.format !== "cbr") {
+    if (!isReadable(book.format)) {
       alert("Support for this format is coming soon.");
       return;
     }
