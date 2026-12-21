@@ -117,7 +117,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
         </div>
         <p className="auth-privacy">This browser can remember comic thumbnails after sign-in. They remain visible after logout. Disable and forget here or in My Account.</p>
       </details>
-      <p className="auth-footer">Hermes v0.15.0 · Your collection. Your private escape.</p>
+      <p className="auth-footer">Hermes v0.16.0 · Your collection. Your private escape.</p>
     </section>
   </main>;
 }

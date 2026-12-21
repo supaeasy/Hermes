@@ -9,7 +9,6 @@ import type { Book } from "../lib/api";
 import { useCover } from "../hooks/useCover";
 import BookCard from "../components/BookCard";
 import CollectionIssueNavigator from "../components/CollectionIssueNavigator";
-import ChronologyViewer from "../components/ChronologyViewer";
 import ChronologyGrid from "../components/ChronologyGrid";
 import RealityExplorer, { type RealityExplorerHandle } from "../components/RealityExplorer";
 
@@ -185,8 +184,8 @@ function ContinuityPanel({
   }, [universeId, selected]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-  const [layout, setLayout] = useState(
-    () => readUniversePreference("layout") === "map" ? "map" : "grid",
+  const [layout, setLayout] = useState<"grid" | "lines">(
+    () => readUniversePreference("layout") === "lines" ? "lines" : "grid",
   );
 
   useEffect(() => {
@@ -262,8 +261,8 @@ function ContinuityPanel({
               <button type="button" aria-pressed={layout === "grid"} onClick={() => setLayout("grid")}>
                 Grid
               </button>
-              <button type="button" aria-pressed={layout === "map"} onClick={() => setLayout("map")}>
-                Map
+              <button type="button" aria-pressed={layout === "lines"} onClick={() => setLayout("lines")}>
+                Lines
               </button>
             </div>
 
@@ -278,21 +277,13 @@ function ContinuityPanel({
 
           {continuity && (
             <div className="cosmic-continuity-detail">
-              {layout === "grid" ? (
-                <ChronologyGrid
-                  key={continuity.id}
-                  continuityId={continuity.id}
-                  refreshKey={refreshKey}
-                  onOpen={onOpen}
-                />
-              ) : (
-                <ChronologyViewer
-                  key={continuity.id}
-                  continuityId={continuity.id}
-                  refreshKey={refreshKey}
-                  onOpen={onOpen}
-                />
-              )}
+              <ChronologyGrid
+                key={`${continuity.id}-${layout}`}
+                continuityId={continuity.id}
+                refreshKey={refreshKey}
+                onOpen={onOpen}
+                layout={layout}
+              />
             </div>
           )}
         </>

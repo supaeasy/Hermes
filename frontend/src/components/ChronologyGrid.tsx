@@ -3,7 +3,9 @@ import { getBook, type Book } from "../lib/api";
 import { createIssueReaderEntry } from "../lib/readerEntry";
 import {
   getChronology,
+  getChronologyArcs,
   getChronologyLocation,
+  type ChronologyArc,
   type ChronologyMode,
   type ChronologyNode,
   type ChronologyResult,
@@ -13,15 +15,24 @@ import { readChronologyMode, writeUniversePreference } from "../lib/universePref
 import { useCover } from "../hooks/useCover";
 import CatalogCover, { CatalogCoverToggle } from "./CatalogCover";
 import ChronologyStoryInspector from "./ChronologyStoryInspector";
+import ChronologyLines from "./ChronologyLines";
+import "../chronology.css";
+import "../chronology-map.css";
+import "../timeline-cinematic.css";
 import "../chronology-grid.css";
 
 /** Entries loaded per request while scrolling. */
 const CHUNK = 200;
 
+/** The line map needs every entry and loads bigger parts. */
+const LINE_CHUNK = 500;
+
 type Props = {
   continuityId: string;
   refreshKey: number;
   onOpen: (book: Book) => void;
+  /** Grid of covers, or lines per series in story order. */
+  layout?: "grid" | "lines";
 };
 
 function messageOf(error: unknown): string {
@@ -103,8 +114,13 @@ function GridCard({
  * Shows a whole continuity as a wrapping grid, grouped by fictional
  * year or by series, and loads further entries while scrolling.
  */
-export default function ChronologyGrid({ continuityId, refreshKey, onOpen }: Props) {
-  const [viewMode, setViewMode] = useState<ChronologyMode>(readChronologyMode);
+export default function ChronologyGrid({ continuityId, refreshKey, onOpen, layout = "grid" }: Props) {
+  const lines = layout === "lines";
+  const [chosenMode, setViewMode] = useState<ChronologyMode>(readChronologyMode);
+  // Lines always follow the story.
+  const viewMode: ChronologyMode = lines ? "chronology" : chosenMode;
+  const size = lines ? LINE_CHUNK : CHUNK;
+  const [arcs, setArcs] = useState<ChronologyArc[]>([]);
   const [result, setResult] = useState<ChronologyResult | null>(null);
   const [chunk, setChunk] = useState(0);
   const [revision, setRevision] = useState(0);
@@ -116,14 +132,29 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen }: Pro
   const sentinel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    writeUniversePreference("mode", viewMode);
-  }, [viewMode]);
+    writeUniversePreference("mode", chosenMode);
+  }, [chosenMode]);
+
+  useEffect(() => {
+    if (!lines) return;
+
+    const controller = new AbortController();
+    getChronologyArcs(continuityId, controller.signal)
+      .then(result => {
+        if (!controller.signal.aborted) setArcs(result);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setArcs([]);
+      });
+
+    return () => controller.abort();
+  }, [continuityId, lines, refreshKey]);
 
   // A new mode or a refresh starts from the beginning.
   useEffect(() => {
     setChunk(0);
     setResult(null);
-  }, [continuityId, viewMode, refreshKey, revision]);
+  }, [continuityId, viewMode, refreshKey, revision, lines]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -131,7 +162,7 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen }: Pro
     setLoading(true);
     setError("");
 
-    getChronology(continuityId, CHUNK, chunk * CHUNK, controller.signal, viewMode)
+    getChronology(continuityId, size, chunk * size, controller.signal, viewMode, !lines)
       .then(data => {
         if (controller.signal.aborted) return;
 
@@ -147,10 +178,15 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen }: Pro
       });
 
     return () => controller.abort();
-  }, [continuityId, viewMode, chunk, refreshKey, revision]);
+  }, [continuityId, viewMode, chunk, refreshKey, revision, size, lines]);
 
   const loaded = result?.nodes.length ?? 0;
   const more = Boolean(result) && loaded < (result?.total ?? 0);
+
+  // The line map loads everything, one part after another.
+  useEffect(() => {
+    if (lines && more && !loading) setChunk(value => value + 1);
+  }, [lines, more, loading]);
 
   useEffect(() => {
     if (!more || loading || !sentinel.current) return;
@@ -204,7 +240,7 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen }: Pro
   return (
     <div className="chronology-grid-view">
       <header className="chronology-viewer-header">
-        <div className="map-view-modes" role="group" aria-label="Chronology browsing mode">
+        <div className="map-view-modes" role="group" aria-label="Chronology browsing mode" hidden={lines}>
           {([
             ["chronology", "Chronology"],
             ["sequence", "Issues"],
@@ -248,6 +284,23 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen }: Pro
         </div>
       ) : (
         <div className={`chronology-grid-body${selected ? " has-inspector" : ""}`}>
+          {lines ? (
+            <div className="chronology-grid-groups">
+              <ChronologyLines
+                nodes={result.nodes}
+                arcs={arcs}
+                calendar={result.continuity.calendar}
+                selectedId={selectedId}
+                onSelect={node => setSelectedId(node.id)}
+              />
+              <div className="chronology-grid-footer" role="status">
+                {loading ? "Loading more..." : null}
+                <span>{loaded}</span>
+                {" / "}
+                <span>{result.total}</span>
+              </div>
+            </div>
+          ) : (
           <div className="chronology-grid-groups">
             {groups.map((group, index) => (
               <section key={`${group.label}-${index}`} className="chronology-grid-group">
@@ -279,6 +332,7 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen }: Pro
               <span>{result.total}</span>
             </div>
           </div>
+          )}
 
           {selected && (
             <div className="timeline-inspector-dock">

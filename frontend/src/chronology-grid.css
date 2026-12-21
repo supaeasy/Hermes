@@ -159,3 +159,74 @@
   font-size: 0.85rem;
   color: var(--text-muted, #a7a3c2);
 }
+
+/* Line map: one line per series, stations in story order. */
+.chronology-lines-frame {
+  display: flex;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.chronology-lines-names {
+  flex: none;
+  width: 190px;
+  box-sizing: border-box;
+  background: rgba(0, 0, 0, 0.25);
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.chronology-lines-names > div {
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-muted, #a7a3c2);
+}
+
+.chronology-lines-scroll {
+  overflow-x: auto;
+  flex: 1;
+}
+
+.chronology-lines-year {
+  fill: var(--text-muted, #a7a3c2);
+  font-size: 11px;
+}
+
+.chronology-lines-count {
+  fill: var(--text-muted, #a7a3c2);
+  font-size: 9px;
+  text-anchor: middle;
+}
+
+.chronology-lines-branch {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.22);
+  stroke-width: 1.5;
+}
+
+.chronology-lines-station {
+  cursor: pointer;
+}
+
+.chronology-lines-arcs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 12px;
+  font-size: 0.85rem;
+}
+
+.chronology-lines-arcs button {
+  border-left-width: 4px;
+  padding: 3px 8px;
+}
+
+.chronology-lines-arcs button[aria-pressed="true"] {
+  background: var(--theme-selected, #342951);
+}

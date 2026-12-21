@@ -1,0 +1,216 @@
+import { useMemo, useState } from "react";
+import type { ChronologyArc, ChronologyNode } from "../lib/universeApi";
+import { formatFictionalYear } from "../lib/chronologyLayout";
+
+/** Horizontal distance between stations and vertical between lines. */
+const STEP = 26;
+const LANE = 44;
+const TOP = 36;
+const OTHER = "";
+
+const COLORS = ["#ed4665", "#528dff", "#f5c344", "#6bd69c", "#b98cff", "#ff9a52", "#39baff", "#e7699c"];
+const ARC_COLORS = ["#f5c344", "#6bd69c", "#ff9a52", "#39baff", "#e7699c", "#b98cff"];
+
+type Station = {
+  x: number;
+  lane: number;
+  nodes: ChronologyNode[];
+};
+
+/**
+ * Shows a continuity like a transit map: every owned series is a line,
+ * its issues are stations in story order, and branches show where the
+ * story continues in another series. Series without owned issues share
+ * one grey line. Story arcs link their issues across series.
+ */
+export default function ChronologyLines({
+  nodes,
+  arcs,
+  calendar,
+  selectedId,
+  onSelect,
+}: {
+  nodes: ChronologyNode[];
+  arcs: ChronologyArc[];
+  calendar: string;
+  selectedId: string;
+  onSelect: (node: ChronologyNode) => void;
+}) {
+  const [activeArc, setActiveArc] = useState("");
+
+  const layout = useMemo(() => {
+    const owned = new Map<string, number>();
+    for (const node of nodes) {
+      if (node.bookId && node.seriesName && !owned.has(node.seriesName)) {
+        owned.set(node.seriesName, owned.size);
+      }
+    }
+
+    const lanes = [...owned.keys(), OTHER];
+    const stations: Station[] = [];
+    const years: { x: number; label: string }[] = [];
+    const stationOf = new Map<string, Station>();
+    let lastYear = "";
+
+    for (const node of nodes) {
+      const lane = owned.get(node.seriesName) ?? lanes.length - 1;
+      const last = stations[stations.length - 1];
+      let station: Station;
+
+      // Runs of other series become one station.
+      if (last && lane === lanes.length - 1 && last.lane === lane) {
+        station = last;
+        station.nodes.push(node);
+      } else {
+        station = { x: stations.length * STEP + STEP, lane, nodes: [node] };
+        stations.push(station);
+      }
+
+      stationOf.set(node.id, station);
+
+      const year = node.fictionalStartYear !== null
+        ? formatFictionalYear(node.fictionalStartYear, calendar)
+        : "";
+      const previous = years[years.length - 1];
+      // Labels need room; a year shown late is still the right year.
+      if (year && year !== lastYear && (!previous || station.x - previous.x > 56)) {
+        years.push({ x: station.x, label: year });
+        lastYear = year;
+      }
+    }
+
+    return { lanes, stations, years, stationOf };
+  }, [nodes, calendar]);
+
+  const { lanes, stations, years, stationOf } = layout;
+  const y = (lane: number) => TOP + lane * LANE + LANE / 2;
+  const width = stations.length * STEP + STEP * 2;
+  const height = TOP + lanes.length * LANE;
+
+  const curve = (a: Station, b: Station) => {
+    const middle = (a.x + b.x) / 2;
+    return `M${a.x},${y(a.lane)} C${middle},${y(a.lane)} ${middle},${y(b.lane)} ${b.x},${y(b.lane)}`;
+  };
+
+  return (
+    <div className="chronology-lines">
+      {arcs.length > 0 && (
+        <div className="chronology-lines-arcs" role="group" aria-label="Story arcs">
+          <span>Story arcs</span>
+          {arcs.map((arc, index) => (
+            <button
+              key={arc.name}
+              type="button"
+              aria-pressed={activeArc === arc.name}
+              style={{ borderColor: ARC_COLORS[index % ARC_COLORS.length] }}
+              onClick={() => setActiveArc(activeArc === arc.name ? "" : arc.name)}
+              translate="no"
+            >
+              {arc.name}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="chronology-lines-frame">
+        <div className="chronology-lines-names" style={{ paddingTop: TOP, height }}>
+          {lanes.map((lane, index) => (
+            <div key={lane || "other"} style={{ height: LANE, color: lane ? COLORS[index % COLORS.length] : undefined }}>
+              {lane ? <span translate="no">{lane}</span> : <span>Other series</span>}
+            </div>
+          ))}
+        </div>
+
+        <div className="chronology-lines-scroll">
+          <svg width={width} height={height} role="img" aria-label="Story lines">
+            {years.map(year => (
+              <text key={`${year.x}-${year.label}`} x={year.x} y={16} className="chronology-lines-year">
+                {year.label}
+              </text>
+            ))}
+
+            {lanes.map((lane, index) => {
+              const own = stations.filter(station => station.lane === index);
+              if (own.length === 0) return null;
+              return (
+                <line
+                  key={lane || "other"}
+                  x1={own[0].x}
+                  x2={own[own.length - 1].x}
+                  y1={y(index)}
+                  y2={y(index)}
+                  stroke={lane ? COLORS[index % COLORS.length] : "#55536a"}
+                  strokeWidth={lane ? 4 : 2}
+                  strokeOpacity={0.55}
+                />
+              );
+            })}
+
+            {stations.slice(1).map((station, index) => {
+              const previous = stations[index];
+              return previous.lane === station.lane ? null : (
+                <path key={station.x} d={curve(previous, station)} className="chronology-lines-branch" />
+              );
+            })}
+
+            {arcs.map((arc, index) => {
+              const points = arc.placements
+                .map(id => stationOf.get(id))
+                .filter((station): station is Station => Boolean(station));
+              const active = activeArc === arc.name;
+              return (
+                <g key={arc.name} opacity={activeArc && !active ? 0.12 : active ? 1 : 0.5}>
+                  {points.slice(1).map((station, at) => (
+                    <path
+                      key={at}
+                      d={curve(points[at], station)}
+                      fill="none"
+                      stroke={ARC_COLORS[index % ARC_COLORS.length]}
+                      strokeWidth={active ? 4 : 2.5}
+                    />
+                  ))}
+                </g>
+              );
+            })}
+
+            {stations.map(station => {
+              const node = station.nodes[0];
+              const owned = station.nodes.some(item => item.bookId);
+              const other = station.lane === lanes.length - 1;
+              const selected = station.nodes.some(item => item.id === selectedId);
+              const color = other ? "#8d8aa3" : COLORS[station.lane % COLORS.length];
+              return (
+                <g
+                  key={station.x}
+                  className="chronology-lines-station"
+                  onClick={() => onSelect(node)}
+                  role="button"
+                  aria-label={node.title}
+                >
+                  <title>
+                    {station.nodes.length > 1
+                      ? `${node.title} … ${station.nodes[station.nodes.length - 1].title} (${station.nodes.length})`
+                      : node.title}
+                  </title>
+                  <circle
+                    cx={station.x}
+                    cy={y(station.lane)}
+                    r={selected ? 8 : other ? 4 : 6}
+                    fill={owned ? color : "#16161c"}
+                    stroke={color}
+                    strokeWidth={selected ? 3 : 2}
+                  />
+                  {station.nodes.length > 1 && (
+                    <text x={station.x} y={y(station.lane) + 16} className="chronology-lines-count">
+                      {station.nodes.length}
+                    </text>
+                  )}
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+      </div>
+    </div>
+  );
+}

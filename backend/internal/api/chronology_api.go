@@ -91,7 +91,10 @@ func (a *API) getChronology(
 		return
 	}
 
-	a.addCatalogIssues(r, result.Nodes)
+	// The line map needs no covers and skips the catalog lookups.
+	if query.Get("covers") != "0" {
+		a.addCatalogIssues(r, result.Nodes)
+	}
 
 	writeJSON(w, 200, result)
 }

@@ -156,6 +156,7 @@ export function getChronology(
   offset = 0,
   signal?: AbortSignal,
   mode?: ChronologyMode,
+  covers = true,
 ) {
   const query = new URLSearchParams({
     limit: String(limit),
@@ -163,8 +164,23 @@ export function getChronology(
   });
 
   if (mode) query.set("mode", mode);
+  if (!covers) query.set("covers", "0");
   return universeRequest<ChronologyResult>(
     `/api/continuities/${encodeURIComponent(id)}/chronology?${query}`,
+    signal,
+  );
+}
+
+/** A story arc from Metron and the entries it links, in arc order. */
+export type ChronologyArc = {
+  name: string;
+  placements: string[];
+};
+
+/** Story arcs that link entries of a continuity. */
+export function getChronologyArcs(id: string, signal?: AbortSignal) {
+  return universeRequest<ChronologyArc[]>(
+    `/api/continuities/${encodeURIComponent(id)}/arcs`,
     signal,
   );
 }
