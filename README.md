@@ -110,6 +110,7 @@ Explore **[The Multiverse Update (v0.6.0)](RELEASE-v0.6.0.md)** for the complete
 
 - Separate or combined comic and manga libraries, with search, filters and incremental scans.
 - Read CBZ and CBR archives directly, including multi-gigabyte omnibuses.
+- Use Hermes in English or German (Settings → Appearance) and filter the library by the language of the comics. Texts of new components need an entry in `frontend/src/i18n/german.ts`; a test finds missing ones.
 - Read PDF files like comics: covers, progress, cover recognition and reading orders included. Needs `pdfinfo` and `pdftoppm` from [Poppler](https://poppler.freedesktop.org/) on the `PATH` (included in the Docker image).
 - Single-page, double-page and vertical layouts, with manga reading direction, zoom and fullscreen.
 - Smooth page transitions, nearby-page prefetching, saved progress and Continue Reading.

@@ -778,7 +778,7 @@ export default function ReaderPage({
           </button>
 
           <button onClick={() => setPreferences(p => ({ ...p, fit: p.fit === "height" ? "width" : "height" }))}>
-            Fit {fit}
+            {fit === "height" ? "Fit height" : "Fit width"}
           </button>
         </div>
 
