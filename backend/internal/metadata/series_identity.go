@@ -84,7 +84,12 @@ func ResolveSeriesIdentity(
 	// Embedded volume may describe an individual collected
 	// volume rather than a series run. Only use it as a run
 	// hint when the numbering convention supports that.
-	if identity.RunVolume == nil &&
+	// ComicInfo writers usually put the start year there.
+	if metadata.Volume != nil && *metadata.Volume >= 1900 {
+		if identity.StartYear == nil {
+			identity.StartYear = metadata.Volume
+		}
+	} else if identity.RunVolume == nil &&
 		context.NumberKind == "issue" &&
 		metadata.Volume != nil &&
 		*metadata.Volume > 0 {

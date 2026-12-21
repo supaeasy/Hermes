@@ -43,6 +43,9 @@ type ChronologyNode struct {
 	Completed          bool    `json:"completed"`
 	CurrentPage        int     `json:"currentPage"`
 	Notes              string  `json:"notes"`
+	// CatalogIssueID is the Grand Comics Database issue, when known.
+	CatalogIssueID  int64 `json:"catalogIssueId,omitempty"`
+	SeriesStartYear *int  `json:"-"`
 }
 
 // ChronologyResult contains a bounded fictional chronology
@@ -418,7 +421,8 @@ SELECT
     COALESCE(rp.completed, 0),
     COALESCE(rp.current_page, 0),
 
-    p.notes
+    p.notes,
+    p.series_start_year
 
 FROM chronology_placements p
 
@@ -516,6 +520,7 @@ LIMIT ? OFFSET ?
 			&node.Completed,
 			&node.CurrentPage,
 			&node.Notes,
+			&node.SeriesStartYear,
 		); err != nil {
 			return result, err
 		}

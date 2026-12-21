@@ -180,3 +180,23 @@ WHERE b.id = ?`, newID).Scan(&page, &path, &status); err != nil || page != 7 || 
 		t.Fatal(err)
 	}
 }
+
+func TestUnsettled(t *testing.T) {
+	year := 2012
+	c := database.OrganizeCandidate{
+		Series: "Flash", Number: "5", Publisher: "Panini", StartYear: &year, Year: &year,
+		BookRecord: database.BookRecord{Format: "cbr"},
+	}
+
+	for path, want := range map[string]bool{
+		"Flash 05.cbr":                                          true,
+		"Library/Panini/Flash (2012)/Flash #005 (2012).cbr":     false,
+		"Library/Panini/Flash (2012)/Flash #005 (2012) (2).cbr": false,
+		"Library/DC Comics/Flash/Flash #005 (2012).cbr":         true,
+	} {
+		c.RelativePath = path
+		if unsettled(c) != want {
+			t.Errorf("%s: want %v", path, want)
+		}
+	}
+}

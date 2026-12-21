@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"hermes/internal/scanner"
 )
@@ -31,15 +32,16 @@ type OrganizeCandidate struct {
 	Original *ComicReference
 }
 
-// NextOrganizeCandidate returns an identified comic of the library
-// whose extraction is finished and which still lies in the inbox.
-// Comics recognized only by their file name stay where they are.
+// NextOrganizeCandidate returns the first identified comic of the
+// library, in the inbox or the Library folder, that want accepts and
+// whose extraction is finished. Comics recognized only by their file
+// name are left out.
 func NextOrganizeCandidate(
 	ctx context.Context,
 	db *sql.DB,
 	libraryID string,
 	parserVersion int,
-	skip map[string]bool,
+	want func(OrganizeCandidate) bool,
 ) (OrganizeCandidate, error) {
 	rows, err := db.QueryContext(ctx, `
 SELECT b.id, b.path, b.relative_path, b.format, b.size, b.modified,
@@ -60,7 +62,6 @@ LEFT JOIN cover_matches c ON c.book_id = b.id
     AND c.modified = b.modified AND c.size = b.size
 WHERE b.available = 1 AND b.library_id = ?
   AND substr(b.relative_path, 1, length(?) + 1) != ? || '/'
-  AND substr(b.relative_path, 1, length(?) + 1) != ? || '/'
   AND EXISTS (
       SELECT 1 FROM metadata_jobs j
       WHERE j.book_id = b.id AND j.modified = b.modified AND j.size = b.size
@@ -71,9 +72,7 @@ WHERE b.available = 1 AND b.library_id = ?
           SELECT 1 FROM collected_editions e WHERE e.book_id = b.id
             AND e.source_modified = b.modified AND e.source_size = b.size)))
 ORDER BY b.relative_path
-`, libraryID,
-		OrganizedFolder, OrganizedFolder, ProcessedFolder, ProcessedFolder,
-		parserVersion,
+`, libraryID, ProcessedFolder, ProcessedFolder, parserVersion,
 	)
 
 	if err != nil {
@@ -94,10 +93,6 @@ ORDER BY b.relative_path
 			return c, err
 		}
 
-		if skip[c.ID] {
-			continue
-		}
-
 		if original.Valid {
 			c.Original = new(ComicReference)
 			if err := json.Unmarshal([]byte(original.String), c.Original); err != nil {
@@ -105,7 +100,9 @@ ORDER BY b.relative_path
 			}
 		}
 
-		return c, nil
+		if want(c) {
+			return c, nil
+		}
 	}
 
 	if err := rows.Err(); err != nil {
@@ -222,4 +219,70 @@ func RetireBook(ctx context.Context, db *sql.DB, id string) error {
 		`UPDATE books SET available = 0, updated_at = unixepoch() WHERE id = ?`, id)
 
 	return err
+}
+
+// SeriesCatalogIssues returns a catalog issue identified in a series
+// and the normalized numbers of all its available comics.
+func SeriesCatalogIssues(ctx context.Context, db *sql.DB, seriesID string) (int64, map[string]bool, error) {
+	rows, err := db.QueryContext(ctx, `
+SELECT COALESCE(NULLIF(TRIM(o.number), ''), m.number, ''), COALESCE(c.issue_id, 0)
+FROM series_books sb
+JOIN books b ON b.id = sb.book_id AND b.available = 1
+    AND sb.source_modified = b.modified AND sb.source_size = b.size
+JOIN book_metadata m ON m.book_id = b.id
+LEFT JOIN book_metadata_overrides o ON o.book_id = b.id
+LEFT JOIN cover_matches c ON c.book_id = b.id
+    AND c.modified = b.modified AND c.size = b.size
+WHERE sb.series_id = ?
+ORDER BY c.issue_id DESC
+`, seriesID)
+	if err != nil {
+		return 0, nil, err
+	}
+
+	defer rows.Close()
+
+	var issue int64
+	numbers := make(map[string]bool)
+
+	for rows.Next() {
+		var number string
+		var id int64
+
+		if err := rows.Scan(&number, &id); err != nil {
+			return 0, nil, err
+		}
+
+		numbers[NormalizeIssueNumber(number)] = true
+
+		if issue == 0 {
+			issue = id
+		}
+	}
+
+	if err := rows.Err(); err != nil {
+		return 0, nil, err
+	}
+
+	if issue == 0 {
+		return 0, nil, sql.ErrNoRows
+	}
+
+	return issue, numbers, nil
+}
+
+// NormalizeIssueNumber compares "005", "5" and "[5]" as equal.
+func NormalizeIssueNumber(number string) string {
+	number = strings.ToLower(strings.Trim(strings.TrimSpace(number), "[]"))
+
+	trimmed := strings.TrimLeft(number, "0")
+	if trimmed == number {
+		return number
+	}
+
+	if trimmed == "" || trimmed[0] < '0' || trimmed[0] > '9' {
+		return "0" + trimmed
+	}
+
+	return trimmed
 }

@@ -36,6 +36,7 @@ const (
 var (
 	unsafeName   = strings.NewReplacer("/", "-", "\\", "-", "*", "", "?", "", "\"", "'", "<", "", ">", "", "|", "-")
 	leadingDigit = regexp.MustCompile(`^(\d+)(.*)$`)
+	numberedName = regexp.MustCompile(` \(\d+\)$`)
 )
 
 // Run sorts the comics of all comic libraries until cancellation.
@@ -93,7 +94,8 @@ func next(ctx context.Context, db *sql.DB, libraryID, root string, failed map[st
 	var handled bool
 
 	err := database.WithScanLock(func() error {
-		c, err := database.NextOrganizeCandidate(ctx, db, libraryID, metadata.ParserVersion, failed)
+		c, err := database.NextOrganizeCandidate(ctx, db, libraryID, metadata.ParserVersion,
+			func(c database.OrganizeCandidate) bool { return !failed[c.ID] && unsettled(c) })
 		if err != nil {
 			return err
 		}
@@ -112,8 +114,32 @@ func next(ctx context.Context, db *sql.DB, libraryID, root string, failed map[st
 	return handled, err
 }
 
+// unsettled is true for comics in the inbox and for comics whose place
+// in the Library folder changed, for example after a correction.
+func unsettled(c database.OrganizeCandidate) bool {
+	if !inLibrary(c.RelativePath) {
+		return true
+	}
+
+	target, ok := Target(c)
+	if !ok {
+		return false
+	}
+
+	// "Flash #005 (2).cbr" is where a second comic of that name belongs.
+	current := strings.TrimSuffix(c.RelativePath, path.Ext(c.RelativePath))
+	stem := strings.TrimSuffix(target, path.Ext(target))
+
+	return current != stem && numberedName.ReplaceAllString(current, "") != stem
+}
+
+func inLibrary(relative string) bool {
+	return strings.HasPrefix(relative, database.OrganizedFolder+"/")
+}
+
 // organize places one comic in the Library folder and keeps the
-// original in the processed folder.
+// original in the processed folder. A comic already in the Library
+// folder moves to its new place there.
 func organize(ctx context.Context, db *sql.DB, libraryID, root string, c database.OrganizeCandidate) error {
 	source := filepath.Join(root, filepath.FromSlash(c.RelativePath))
 	if filepath.Clean(c.Path) != filepath.Clean(source) {
@@ -135,7 +161,9 @@ func organize(ctx context.Context, db *sql.DB, libraryID, root string, c databas
 		return errors.New("no name")
 	}
 
-	relative, duplicate, err := place(root, source, relative, info)
+	moving := inLibrary(c.RelativePath)
+
+	relative, duplicate, err := place(root, source, relative, info, moving)
 	if err != nil {
 		return err
 	}
@@ -157,8 +185,10 @@ func organize(ctx context.Context, db *sql.DB, libraryID, root string, c databas
 
 		if err := database.MoveBook(ctx, db, c.ID, newID, absolute, relative, title); err != nil {
 			// The next attempt must not take the link for a copy.
-			if !duplicate {
+			if !duplicate && !moving {
 				os.Remove(absolute)
+			} else if !duplicate {
+				_ = os.Rename(absolute, source)
 			}
 
 			return err
@@ -171,19 +201,25 @@ func organize(ctx context.Context, db *sql.DB, libraryID, root string, c databas
 		)
 	}
 
-	processed, err := keep(root, source, c.RelativePath)
-	if err != nil {
-		return fmt.Errorf("keep original: %w", err)
+	processed := ""
+
+	// A file moved within the Library folder has no original to keep.
+	if !moving || duplicate {
+		if processed, err = keep(root, source, c.RelativePath); err != nil {
+			return fmt.Errorf("keep original: %w", err)
+		}
 	}
 
 	removeEmptyFolders(root, filepath.Dir(source))
 
-	verb := "Organized"
-	if duplicate {
-		verb = "Organized copy of"
+	switch {
+	case moving && !duplicate:
+		log.Printf("Moved %q to %q", c.RelativePath, relative)
+	case duplicate:
+		log.Printf("Organized copy of %q as %q, original in %q", c.RelativePath, relative, processed)
+	default:
+		log.Printf("Organized %q as %q, original in %q", c.RelativePath, relative, processed)
 	}
-
-	log.Printf("%s %q as %q, original in %q", verb, c.RelativePath, relative, processed)
 
 	return nil
 }
@@ -265,7 +301,7 @@ func clean(name string) string {
 // place links the file into the Library folder, or copies it where
 // links are not possible. A file with the same content already there
 // counts as placed. Another file of the same name gets a number.
-func place(root, source, relative string, info os.FileInfo) (string, bool, error) {
+func place(root, source, relative string, info os.FileInfo, move bool) (string, bool, error) {
 	base := strings.TrimSuffix(relative, path.Ext(relative))
 
 	for n := 1; n < 100; n++ {
@@ -280,6 +316,10 @@ func place(root, source, relative string, info os.FileInfo) (string, bool, error
 		if errors.Is(err, os.ErrNotExist) {
 			if err := os.MkdirAll(filepath.Dir(target), 0o775); err != nil {
 				return "", false, err
+			}
+
+			if move {
+				return candidate, false, os.Rename(source, target)
 			}
 
 			return candidate, false, link(source, target, info)

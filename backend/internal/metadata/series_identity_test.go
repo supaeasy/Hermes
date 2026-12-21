@@ -401,3 +401,29 @@ func TestSeriesIdentityPreserveMeaning(t *testing.T) {
 		}
 	}
 }
+
+// TestSeriesIdentityEmbeddedYear verifies that a comic with ComicInfo
+// joins the series the catalog found for its neighbours.
+func TestSeriesIdentityEmbeddedYear(t *testing.T) {
+	year := 1993
+
+	embedded := database.BookMetadata{
+		BookID: "a", Series: "Lobo Annual", Publisher: CatalogPublisher("DC Comics"), Volume: &year,
+	}
+
+	identified := database.BookMetadata{BookID: "b", Series: "Lobo Annual", Publisher: "DC"}
+
+	first, err := ResolveSeriesIdentity("comics", embedded, database.BookSeriesContext{BookID: "a", NumberKind: "issue"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	second, err := ResolveSeriesIdentity("comics", identified, database.BookSeriesContext{BookID: "b", SeriesStartYear: &year})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if first.ID != second.ID || first.RunVolume != nil {
+		t.Fatalf("separate series: %+v %+v", first, second)
+	}
+}

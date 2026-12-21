@@ -91,6 +91,8 @@ func (a *API) getChronology(
 		return
 	}
 
+	a.addCatalogIssues(r, result.Nodes)
+
 	writeJSON(w, 200, result)
 }
 

@@ -48,6 +48,10 @@ type Worker struct {
 
 	metronMu    sync.Mutex
 	metronError string
+
+	// Covers of issues not in the library, loaded on request.
+	coverMu      sync.Mutex
+	coverBlocked time.Time
 }
 
 // New prepares a worker. Without a login the Grand Comics

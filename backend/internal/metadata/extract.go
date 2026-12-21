@@ -184,6 +184,24 @@ func applyDetails(
 	m.WebReference = details.WebReference
 }
 
+// publisherAliases maps publisher names of embedded metadata to the
+// names the comic catalog uses, so one series stays one series.
+var publisherAliases = map[string]string{
+	"dc comics":         "DC",
+	"marvel comics":     "Marvel",
+	"image comics":      "Image",
+	"dark horse comics": "Dark Horse",
+}
+
+// CatalogPublisher returns the catalog name of a publisher.
+func CatalogPublisher(name string) string {
+	if alias, ok := publisherAliases[strings.ToLower(strings.TrimSpace(name))]; ok {
+		return alias
+	}
+
+	return name
+}
+
 // mergeEmbeddedMetadata gives embedded descriptive fields
 // priority while retaining useful filename-derived values.
 //
@@ -214,6 +232,7 @@ func mergeEmbeddedMetadata(
 	}
 
 	embedded.Source = database.MetadataSourceComicInfo
+	embedded.Publisher = CatalogPublisher(embedded.Publisher)
 
 	return embedded
 }

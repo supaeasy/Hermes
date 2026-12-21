@@ -86,6 +86,8 @@ func (a *API) registerPrivate(mux *http.ServeMux) {
 		func(w *coverid.Worker) error { _, err := w.Retry(); return err }))
 	mux.HandleFunc("GET /api/series", a.listSeries)
 	mux.HandleFunc("GET /api/series/{id}", a.getSeries)
+	mux.HandleFunc("GET /api/series/{id}/missing", a.missingIssues)
+	mux.HandleFunc("GET /api/catalog/issues/{id}/cover", a.catalogCover)
 	mux.HandleFunc("GET /api/series/{id}/identity", a.getSeriesIdentity)
 	mux.HandleFunc("GET /api/series/{id}/identity-candidates", a.getSeriesIdentityCandidates)
 	mux.HandleFunc("PUT /api/series/{id}/identity", a.setSeriesIdentity)
