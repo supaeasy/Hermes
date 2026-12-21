@@ -10,6 +10,7 @@ import { useCover } from "../hooks/useCover";
 import BookCard from "../components/BookCard";
 import CollectionIssueNavigator from "../components/CollectionIssueNavigator";
 import ChronologyGrid from "../components/ChronologyGrid";
+import { TIMELINE_FOCUS_EVENT } from "../lib/timelineFocus";
 import RealityExplorer, { type RealityExplorerHandle } from "../components/RealityExplorer";
 
 import ReadingOrdersPanel from "../components/ReadingOrdersPanel";
@@ -635,6 +636,19 @@ export default function UniverseDashboard({
   useEffect(() => {
     writeUniversePreference("selected", selectedId);
   }, [selectedId]);
+
+  // A comic asked to be shown: open its universe and continuity anew.
+  const [focusRevision, setFocusRevision] = useState(0);
+
+  useEffect(() => {
+    const focus = () => {
+      setSelectedId(readUniversePreference("selected"));
+      setFocusRevision(value => value + 1);
+    };
+
+    window.addEventListener(TIMELINE_FOCUS_EVENT, focus);
+    return () => window.removeEventListener(TIMELINE_FOCUS_EVENT, focus);
+  }, []);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
@@ -670,7 +684,7 @@ export default function UniverseDashboard({
   if (selected) {
     return (
       <UniverseCollection
-        key={selected.id}
+        key={`${selected.id}-${focusRevision}`}
         universe={selected}
         onOpen={onOpen}
         refreshKey={refreshKey}

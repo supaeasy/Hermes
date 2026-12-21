@@ -1,3 +1,4 @@
+import { TIMELINE_FOCUS_EVENT } from "../lib/timelineFocus";
 import {
   Activity as UniverseActivity,
   useState as useUniverseState,
@@ -489,6 +490,12 @@ export default function LibraryPage({ onOpen, refreshKey, onProgressChange }: Pr
     window.scrollTo(0, 0);
   }
 
+  // "Show in timeline" on a comic opens the reading universe.
+  useEffect(() => {
+    window.addEventListener(TIMELINE_FOCUS_EVENT, goUniverse);
+    return () => window.removeEventListener(TIMELINE_FOCUS_EVENT, goUniverse);
+  });
+
   const selectedLibrary = libraries.find(
     library => library.id === selectedLibraryId
   );
@@ -662,7 +669,7 @@ export default function LibraryPage({ onOpen, refreshKey, onProgressChange }: Pr
 
         <div className="sidebar-bottom">
           <SidebarAccount onOpen={() => { setAccountNavigation(value => value + 1); goSettings(); }} />
-          Hermes v0.16.0
+          Hermes v0.17.0
         </div>
       </aside>
 

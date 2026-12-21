@@ -5,13 +5,18 @@ import {
   getChronology,
   getChronologyArcs,
   getChronologyLocation,
+  getTimelineArcProgress,
+  lookupTimelineArcs,
   type ChronologyArc,
+  type TimelineArcProgress,
   type ChronologyMode,
   type ChronologyNode,
   type ChronologyResult,
 } from "../lib/universeApi";
 import { formatFictionalYear } from "../lib/chronologyLayout";
 import { readChronologyMode, writeUniversePreference } from "../lib/universePreferences";
+import { takeTimelineFocus } from "../lib/timelineFocus";
+import { isAdministrator } from "../lib/authSession";
 import { useCover } from "../hooks/useCover";
 import CatalogCover, { CatalogCoverToggle } from "./CatalogCover";
 import ChronologyStoryInspector from "./ChronologyStoryInspector";
@@ -87,6 +92,7 @@ function GridCard({
     <button
       type="button"
       className={`chronology-grid-card${owned ? "" : " chronology-grid-missing"}`}
+      data-node={node.id}
       aria-pressed={selected}
       onClick={onSelect}
       title={node.title}
@@ -116,11 +122,17 @@ function GridCard({
  */
 export default function ChronologyGrid({ continuityId, refreshKey, onOpen, layout = "grid" }: Props) {
   const lines = layout === "lines";
-  const [chosenMode, setViewMode] = useState<ChronologyMode>(readChronologyMode);
+  // A comic to show: its entry is found in story order.
+  const [focusId, setFocusId] = useState(() => takeTimelineFocus(continuityId));
+  const [chosenMode, setViewMode] = useState<ChronologyMode>(
+    () => (focusId ? "chronology" : readChronologyMode()),
+  );
   // Lines always follow the story.
   const viewMode: ChronologyMode = lines ? "chronology" : chosenMode;
   const size = lines ? LINE_CHUNK : CHUNK;
   const [arcs, setArcs] = useState<ChronologyArc[]>([]);
+  const [arcProgress, setArcProgress] = useState<TimelineArcProgress | null>(null);
+  const [arcRevision, setArcRevision] = useState(0);
   const [result, setResult] = useState<ChronologyResult | null>(null);
   const [chunk, setChunk] = useState(0);
   const [revision, setRevision] = useState(0);
@@ -147,8 +159,16 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen, layou
         if (!controller.signal.aborted) setArcs([]);
       });
 
+    getTimelineArcProgress(continuityId, controller.signal)
+      .then(result => {
+        if (!controller.signal.aborted) setArcProgress(result);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setArcProgress(null);
+      });
+
     return () => controller.abort();
-  }, [continuityId, lines, refreshKey]);
+  }, [continuityId, lines, refreshKey, arcRevision]);
 
   // A new mode or a refresh starts from the beginning.
   useEffect(() => {
@@ -187,6 +207,24 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen, layou
   useEffect(() => {
     if (lines && more && !loading) setChunk(value => value + 1);
   }, [lines, more, loading]);
+
+  // Load until the comic to show is there, then select and reveal it.
+  useEffect(() => {
+    if (!focusId || !result || loading) return;
+
+    if (!result.nodes.some(node => node.id === focusId)) {
+      if (more) setChunk(value => value + 1);
+      else setFocusId("");
+      return;
+    }
+
+    setSelectedId(focusId);
+    setFocusId("");
+    requestAnimationFrame(() => {
+      document.querySelector(`[data-node="${CSS.escape(focusId)}"]`)
+        ?.scrollIntoView({ block: "center", behavior: "smooth" });
+    });
+  }, [focusId, result, loading, more]);
 
   useEffect(() => {
     if (!more || loading || !sentinel.current) return;
@@ -266,6 +304,38 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen, layou
       </header>
 
       {actionError && <p className="chronology-warning" role="alert">{actionError}</p>}
+
+      {lines && arcProgress && (
+        <p className="chronology-arc-progress">
+          {arcProgress.issues > 0 ? (
+            <>
+              <span>Story arcs at Metron</span>
+              {": "}
+              <span>{arcProgress.checked}</span>
+              {" / "}
+              <span>{arcProgress.issues}</span>
+              {" "}
+              <span>issues of this timeline checked</span>
+            </>
+          ) : (
+            <span>Story arcs come from the issues in your library.</span>
+          )}
+          {isAdministrator() && arcProgress.checked >= arcProgress.issues && (
+            <button
+              type="button"
+              title="Asks Metron about every issue of this timeline, behind the issues of your library. Issues inside a known arc are skipped."
+              onClick={() => {
+                setActionError("");
+                lookupTimelineArcs(continuityId)
+                  .then(() => setArcRevision(value => value + 1))
+                  .catch(error => setActionError(messageOf(error)));
+              }}
+            >
+              Look up story arcs of this timeline
+            </button>
+          )}
+        </p>
+      )}
 
       {error && !result ? (
         <div className="chronology-empty" role="alert">

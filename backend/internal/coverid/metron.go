@@ -66,6 +66,15 @@ func (w *Worker) metronNext(ctx context.Context, metron *omnibus.MetronHashProvi
 		return err
 	}
 
+	// An issue of a timeline inside a known arc needs no request.
+	if covered, err := database.CoveredByArc(ctx, w.db, id); err != nil || covered {
+		if err != nil {
+			return err
+		}
+
+		return database.SaveMetronIssue(ctx, w.db, id, nil)
+	}
+
 	series, startYear, number, err := w.provider.IssueIdentity(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return database.SaveMetronIssue(ctx, w.db, id, nil)

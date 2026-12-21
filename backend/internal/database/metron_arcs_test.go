@@ -43,6 +43,35 @@ INSERT INTO metron_issues (gcd_id, checked_at, details) VALUES
 		t.Fatalf("arcs left: %v", err)
 	}
 
+	// Timeline issues wait behind the library and skip known arcs.
+	if added, err := QueueTimelineIssues(ctx, db, "c", []TimelineIssue{
+		{10, "Batman", 1940, "497"}, {11, "Batman", 1940, "500"},
+	}); err != nil || added != 2 {
+		t.Fatalf("queued %d, %v", added, err)
+	}
+
+	if _, err := db.Exec(`
+INSERT INTO metron_issues (gcd_id) VALUES (3);
+INSERT INTO books (id, title, path, relative_path, format, size, modified, library_id)
+VALUES ('b', 'b', '/c/b.cbz', 'b.cbz', 'cbz', 1, 1, 'default');
+INSERT INTO metron_issue_books (book_id, gcd_id) VALUES ('b', 3);`); err != nil {
+		t.Fatal(err)
+	}
+
+	if id, err := NextMetronIssue(ctx, db); err != nil || id != 3 {
+		t.Fatalf("library issue not first: %d, %v", id, err)
+	}
+
+	for id, want := range map[int64]bool{10: true, 11: false, 3: false} {
+		if covered, err := CoveredByArc(ctx, db, id); err != nil || covered != want {
+			t.Errorf("issue %d covered %v, %v", id, covered, err)
+		}
+	}
+
+	if progress, err := GetTimelineProgress(ctx, db, "c"); err != nil || progress.Issues != 2 || progress.Checked != 0 {
+		t.Fatalf("progress %+v, %v", progress, err)
+	}
+
 	if arcKey("The Batman", 1940, "0497") != arcKey("batman", 1940, "497") {
 		t.Fatal("keys differ")
 	}

@@ -71,8 +71,13 @@ SELECT i.gcd_id
 FROM metron_issues i
 WHERE (i.checked_at IS NULL
     OR (i.details = '' AND i.checked_at < unixepoch() - 90 * 86400))
-  AND EXISTS (SELECT 1 FROM metron_issue_books b WHERE b.gcd_id = i.gcd_id)
-ORDER BY i.checked_at IS NOT NULL, i.gcd_id
+  AND (EXISTS (SELECT 1 FROM metron_issue_books b WHERE b.gcd_id = i.gcd_id)
+      OR EXISTS (SELECT 1 FROM metron_timeline_issues t WHERE t.gcd_id = i.gcd_id))
+-- The library comes first, timelines follow in the order they were asked for.
+ORDER BY i.checked_at IS NOT NULL,
+    NOT EXISTS (SELECT 1 FROM metron_issue_books b WHERE b.gcd_id = i.gcd_id),
+    (SELECT t.rowid FROM metron_timeline_issues t WHERE t.gcd_id = i.gcd_id),
+    i.gcd_id
 LIMIT 1
 `).Scan(&id)
 

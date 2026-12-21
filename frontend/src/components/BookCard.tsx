@@ -1,3 +1,4 @@
+import { getBookTimelines, showInTimeline, type BookTimeline } from "../lib/timelineFocus";
 import MetadataEditor from "./MetadataEditor";
 import { isAdministrator } from "../lib/authSession";
 import { useArchivePreparation } from "../hooks/useArchivePreparation";
@@ -35,6 +36,7 @@ export default function BookCard({
   const [metadataOpen, setMetadataOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [timelines, setTimelines] = useState<BookTimeline[] | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const dropdown = useDropdownPosition(menuOpen);
 
@@ -216,6 +218,7 @@ export default function BookCard({
             title="Book actions"
             onClick={() => {
               setError("");
+              setTimelines(null);
               setMenuOpen(value => !value);
             }}
           >
@@ -255,6 +258,43 @@ export default function BookCard({
               >
                 &#8634; Mark as unread
               </button>
+
+              {timelines === null ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setError("");
+                    getBookTimelines(book.id)
+                      .then(found => {
+                        if (found.length === 1) {
+                          setMenuOpen(false);
+                          showInTimeline(found[0]);
+                        } else {
+                          setTimelines(found);
+                        }
+                      })
+                      .catch(failure => setError(String(failure instanceof Error ? failure.message : failure)));
+                  }}
+                >
+                  &#8605; Show in timeline
+                </button>
+              ) : timelines.length === 0 ? (
+                <small>Not in any timeline</small>
+              ) : (
+                timelines.map(timeline => (
+                  <button
+                    key={timeline.continuityId}
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      showInTimeline(timeline);
+                    }}
+                  >
+                    &#8605; <span translate="no">{timeline.continuityName}</span>
+                  </button>
+                ))
+              )}
 
               <button
                 type="button"

@@ -177,6 +177,26 @@ export type ChronologyArc = {
   placements: string[];
 };
 
+/** How many issues of a timeline Metron has checked for story arcs. */
+export type TimelineArcProgress = { issues: number; checked: number };
+
+export function getTimelineArcProgress(id: string, signal?: AbortSignal) {
+  return universeRequest<TimelineArcProgress>(
+    `/api/continuities/${encodeURIComponent(id)}/arcs/progress`,
+    signal,
+  );
+}
+
+/** Asks Metron for the story arcs of every issue of a timeline. */
+export async function lookupTimelineArcs(id: string): Promise<{ queued: number; issues: number }> {
+  const response = await authFetch(
+    `/api/continuities/${encodeURIComponent(id)}/arcs/lookup`,
+    { method: "POST" },
+  );
+  if (!response.ok) throw new Error("Unable to ask Metron for story arcs");
+  return response.json();
+}
+
 /** Story arcs that link entries of a continuity. */
 export function getChronologyArcs(id: string, signal?: AbortSignal) {
   return universeRequest<ChronologyArc[]>(

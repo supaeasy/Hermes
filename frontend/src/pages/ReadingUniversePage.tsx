@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { TIMELINE_FOCUS_EVENT } from "../lib/timelineFocus";
 import type { Book } from "../lib/api";
 import UniverseDashboard from "./UniverseDashboard";
 import ManualTimelinePage from "./ManualTimelinePage";
@@ -13,6 +14,12 @@ type Props = {
 /** Presents automatic universe discovery and existing saved reading lists. */
 export default function ReadingUniversePage(props: Props) {
   const [view, setView] = useState<"explore" | "saved">("explore");
+
+  useEffect(() => {
+    const focus = () => setView("explore");
+    window.addEventListener(TIMELINE_FOCUS_EVENT, focus);
+    return () => window.removeEventListener(TIMELINE_FOCUS_EVENT, focus);
+  }, []);
 
   return (
     <div className="cosmic-root">

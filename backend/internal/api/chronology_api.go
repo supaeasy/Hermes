@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	"hermes/internal/database"
+	"hermes/internal/offline"
 )
 
 // listContinuities returns fictional continuity identities
@@ -153,4 +154,78 @@ func (a *API) getChronologyArcs(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, 200, arcs)
+}
+
+// getBookTimelines returns where a comic stands in each continuity.
+func (a *API) getBookTimelines(w http.ResponseWriter, r *http.Request) {
+	if _, ok := a.findBook(w, r, r.PathValue("id")); !ok {
+		return
+	}
+
+	timelines, err := database.ListBookTimelines(r.Context(), a.db, r.PathValue("id"))
+	if err != nil {
+		universeFailure(w, "timelines", err)
+		return
+	}
+
+	writeJSON(w, 200, timelines)
+}
+
+// getTimelineArcProgress reports how many issues of a timeline Metron
+// has checked for story arcs.
+func (a *API) getTimelineArcProgress(w http.ResponseWriter, r *http.Request) {
+	progress, err := database.GetTimelineProgress(r.Context(), a.db, r.PathValue("id"))
+	if err != nil {
+		universeFailure(w, "story arc progress", err)
+		return
+	}
+
+	writeJSON(w, 200, progress)
+}
+
+// lookupTimelineArcs asks Metron for the story arcs of every issue of
+// a timeline, not only of the issues in the library.
+func (a *API) lookupTimelineArcs(w http.ResponseWriter, r *http.Request) {
+	if a.offlineProvider == nil {
+		writeError(w, 409, "The comic catalog is not installed")
+		return
+	}
+
+	nodes, err := database.ContinuityIssues(r.Context(), a.db, r.PathValue("id"))
+	if err != nil {
+		universeFailure(w, "story arc lookup", err)
+		return
+	}
+
+	var issues []database.TimelineIssue
+
+	for _, node := range nodes {
+		if node.SeriesStartYear == nil {
+			continue
+		}
+
+		id := offline.IssueReference(node.SourceReference)
+		if id == 0 {
+			if id, err = a.offlineProvider.IssueByTitle(
+				r.Context(), node.SeriesName, *node.SeriesStartYear, node.IssueNumber,
+			); err != nil {
+				universeFailure(w, "story arc lookup", err)
+				return
+			}
+		}
+
+		if id != 0 {
+			issues = append(issues, database.TimelineIssue{
+				ID: id, Series: node.SeriesName, StartYear: *node.SeriesStartYear, Number: node.IssueNumber,
+			})
+		}
+	}
+
+	added, err := database.QueueTimelineIssues(r.Context(), a.db, r.PathValue("id"), issues)
+	if err != nil {
+		universeFailure(w, "story arc lookup", err)
+		return
+	}
+
+	writeJSON(w, 200, map[string]int{"entries": len(nodes), "issues": len(issues), "queued": added})
 }
