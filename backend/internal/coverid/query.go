@@ -28,7 +28,7 @@ var (
 	wordPattern       = regexp.MustCompile(`\p{L}+`)
 	orderPattern      = regexp.MustCompile(`^\d{3}\s+`)
 	rangePattern      = regexp.MustCompile(`\d\s*-\s*#?\d`)
-	collectionPattern = regexp.MustCompile(`(?i)\b(?:tpb|omnibus)\b`)
+	releasePattern    = regexp.MustCompile(`(?i)\s+comic\s+ebook\b.*$`)
 	hashNumberPattern = regexp.MustCompile(`#\s*(\d{1,4}(?:\.\d)?)`)
 	numberPattern     = regexp.MustCompile(`\s(\d{1,3}(?:\.\d)?)(?:[\s,:-]|$)`)
 	englishPattern    = regexp.MustCompile(`(?i)digital|empire|dcp|novus|webrip|bettyboop|minutemen`)
@@ -47,8 +47,16 @@ var (
 	}
 )
 
-// parseName returns false for names without a single issue number.
-func parseName(relativePath string) (query, bool) {
+// Reasons why a comic was not identified.
+const (
+	reasonRange = "range"
+	reasonTitle = "title"
+	reasonCover = "cover"
+)
+
+// parseName returns a reason when the name cannot be looked up.
+// A query without a number stands for a one-shot.
+func parseName(relativePath string) (query, string) {
 	stem := path.Base(strings.ReplaceAll(relativePath, "\\", "/"))
 	stem = strings.TrimSuffix(stem, path.Ext(stem))
 
@@ -57,10 +65,6 @@ func parseName(relativePath string) (query, bool) {
 	}
 
 	stem = strings.ReplaceAll(stem, "_", " ")
-
-	if collectionPattern.MatchString(stem) {
-		return query{}, false
-	}
 
 	var q query
 	annotations := ""
@@ -86,10 +90,11 @@ func parseName(relativePath string) (query, bool) {
 	}
 
 	body := annotationPattern.ReplaceAllString(stem, " ")
+	body = releasePattern.ReplaceAllString(body, "")
 	body = orderPattern.ReplaceAllString(strings.TrimSpace(body), "")
 
 	if rangePattern.MatchString(body) {
-		return query{}, false
+		return query{}, reasonRange
 	}
 
 	match := hashNumberPattern.FindStringSubmatchIndex(body)
@@ -97,22 +102,30 @@ func parseName(relativePath string) (query, bool) {
 		match = numberPattern.FindStringSubmatchIndex(body)
 	}
 
-	if match == nil {
-		return query{}, false
+	title := body
+
+	if match != nil {
+		title = body[:match[0]]
+		q.number = strings.TrimLeft(body[match[2]:match[3]], "0")
+		if q.number == "" || q.number[0] == '.' {
+			q.number = "0" + q.number
+		}
 	}
 
-	q.number = strings.TrimLeft(body[match[2]:match[3]], "0")
-	if q.number == "" || q.number[0] == '.' {
-		q.number = "0" + q.number
-	}
+	seen := make(map[string]bool)
 
-	for _, token := range offline.TitleTokens(body[:match[0]]) {
-		if germanPublishers[token] == "" {
+	for _, token := range offline.TitleTokens(title) {
+		if germanPublishers[token] == "" && !seen[token] {
+			seen[token] = true
 			q.tokens = append(q.tokens, token)
 		}
 	}
 
-	return q, len(q.tokens) > 0
+	if len(q.tokens) == 0 {
+		return query{}, reasonTitle
+	}
+
+	return q, ""
 }
 
 type scored struct {

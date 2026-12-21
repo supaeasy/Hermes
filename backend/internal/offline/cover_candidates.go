@@ -54,13 +54,14 @@ func TitleTokens(title string) []string {
 }
 
 // FindCoverCandidates lists issues with this number in every
-// series whose title contains all given words.
+// series whose title contains all given words. Without a number
+// it lists one-shots, that is series with a single issue.
 func (p *Provider) FindCoverCandidates(
 	ctx context.Context,
 	tokens []string,
 	number string,
 ) ([]CoverCandidate, error) {
-	if len(tokens) == 0 || len(tokens) > 30 || number == "" {
+	if len(tokens) == 0 || len(tokens) > 30 {
 		return nil, nil
 	}
 
@@ -72,9 +73,19 @@ SELECT i.id, s.id, s.name, COALESCE(pub.name, ''), i.number,
 FROM series s
 CROSS JOIN issues i ON i.series_id = s.id
 LEFT JOIN publishers pub ON pub.id = s.publisher_id
-WHERE i.number = ? AND i.variant_of_id IS NULL`
+WHERE i.variant_of_id IS NULL`
 
-	args := []any{number}
+	var args []any
+
+	if number != "" {
+		query += " AND i.number = ?"
+		args = append(args, number)
+	} else {
+		query += ` AND NOT EXISTS (
+    SELECT 1 FROM issues other
+    WHERE other.series_id = s.id AND other.id != i.id
+      AND other.variant_of_id IS NULL)`
+	}
 
 	for _, token := range tokens {
 		query += " AND s.name LIKE ?"

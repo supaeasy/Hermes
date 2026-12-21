@@ -126,7 +126,14 @@ func applyCoverMatch(
 		result.Metadata.Year = match.Year
 	}
 
-	result.Filename.Kind = NumberKindIssue
+	if match.Number != "" {
+		result.Filename.Kind = NumberKindIssue
+	} else {
+		// One-shots are shown by their name alone.
+		result.Metadata.Title = match.Series
+		result.Filename.Kind = NumberKindUnknown
+	}
+
 	result.SeriesStartYear = match.StartYear
 }
 

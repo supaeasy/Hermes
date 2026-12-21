@@ -1609,6 +1609,35 @@ button.library-brand:focus-visible {
   color: var(--theme-success);
 }
 
+/* Cover recognition results */
+.generation-actions button[aria-pressed="true"] {
+  border-color: var(--theme-selected-border);
+  background: var(--theme-selected);
+  color: var(--theme-accent);
+}
+
+.recognition-results {
+  max-height: 420px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.recognition-results li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 0;
+  border-top: 1px solid var(--theme-border);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.recognition-results span {
+  color: var(--theme-muted);
+}
+
 /* Printed comic panel styling */
 .library-shell[data-theme="comic-paper"] .generation-panel,
 .library-shell[data-theme="manga-ink"] .generation-panel,

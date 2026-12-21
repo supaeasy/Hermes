@@ -7,6 +7,7 @@ import (
 	"image"
 	"log"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -20,10 +21,14 @@ const (
 	gcdAddress = "https://www.comics.org"
 
 	// Raise algorithm to check unmatched comics again.
-	algorithm = "1"
+	algorithm = "2"
 
 	idleInterval  = 5 * time.Minute
 	pauseInterval = time.Second
+
+	// Failed requests are repeated after 30 seconds, then after
+	// increasing pauses of up to eight minutes.
+	retryInterval = 30 * time.Second
 
 	// Bounds the requests spent on one comic.
 	maxCandidates = 8
@@ -36,7 +41,8 @@ type Worker struct {
 	client   *client
 	version  string
 	// Series found per title, so later issues need one request.
-	known map[string]map[int64]bool
+	known   map[string]map[int64]bool
+	control control
 }
 
 // New prepares a worker. Without a login the Grand Comics
@@ -51,6 +57,7 @@ func New(db *sql.DB, provider *offline.Provider, username, password string) (*Wo
 		db: db, provider: provider, client: client,
 		version: algorithm + ":" + provider.Snapshot,
 		known:   make(map[string]map[int64]bool),
+		control: control{state: StateIdle, wake: make(chan struct{}, 1)},
 	}, nil
 }
 
@@ -58,30 +65,49 @@ func New(db *sql.DB, provider *offline.Provider, username, password string) (*Wo
 // for new ones until cancellation.
 func (w *Worker) Run(ctx context.Context) {
 	after := ""
+	failures := 0
 
 	for ctx.Err() == nil {
-		wait := pauseInterval
+		wait := idleInterval
 
-		if !activity.Reader.Busy() {
+		switch {
+		case w.control.isPaused():
+			w.control.set(StatePaused, "", "", 0)
+		case activity.Reader.Busy():
+			wait = pauseInterval
+			w.control.set(StateWaiting, "", "Waiting while a comic is being read", wait)
+		default:
 			next, err := w.step(ctx, after)
-			after = next
 
-			var pause waitError
+			var request requestError
 
 			switch {
+			case err == nil:
+				after, failures, wait = next, 0, pauseInterval
 			case errors.Is(err, sql.ErrNoRows):
-				after, wait = "", idleInterval
-			case errors.As(err, &pause):
-				log.Printf("Cover recognition paused for %s: %s", pause.wait.Round(time.Second), pause.reason)
-				wait = pause.wait
-			case err != nil && ctx.Err() == nil:
-				log.Printf("Cover recognition: %v", err)
-				wait = time.Minute
+				after, failures = "", 0
+				w.control.set(StateIdle, "", "", 0)
+			case ctx.Err() != nil:
+				return
+			default:
+				wait = retryInterval << min(failures, 4)
+				failures++
+
+				if errors.As(err, &request) && request.wait > 0 {
+					wait = request.wait
+				} else if failures%3 == 0 {
+					// Do not let one comic block all others.
+					after = next
+				}
+
+				w.control.set(StateWaiting, "", err.Error(), wait)
+				log.Printf("Cover recognition continues in %s: %v", wait.Round(time.Second), err)
 			}
 		}
 
 		select {
 		case <-ctx.Done():
+		case <-w.control.wake:
 		case <-time.After(wait):
 		}
 	}
@@ -95,6 +121,8 @@ func (w *Worker) step(ctx context.Context, after string) (string, error) {
 	if err != nil {
 		return after, err
 	}
+
+	w.control.set(StateWorking, book.RelativePath, "", 0)
 
 	file, err := os.Open(thumbnail.CoverPath(book.ID, book.Modified, book.Size))
 	if errors.Is(err, os.ErrNotExist) {
@@ -125,9 +153,13 @@ func (w *Worker) step(ctx context.Context, after string) (string, error) {
 	}
 
 	if match.IssueID > 0 {
-		log.Printf("Cover recognition: %q is %s #%s (%s), distance %d", book.RelativePath, match.Series, match.Number, match.Publisher, match.Distance)
+		start := "?"
+		if match.StartYear != nil {
+			start = strconv.Itoa(*match.StartYear)
+		}
+		log.Printf("Cover recognition: %q is %s (%s) #%s, %s, distance %d", book.RelativePath, match.Series, start, match.Number, match.Publisher, match.Distance)
 	} else {
-		log.Printf("Cover recognition: no match for %q", book.RelativePath)
+		log.Printf("Cover recognition: no match for %q (%s)", book.RelativePath, match.Reason)
 	}
 
 	return book.RelativePath, nil
@@ -137,14 +169,20 @@ func (w *Worker) step(ctx context.Context, after string) (string, error) {
 func (w *Worker) identify(ctx context.Context, name string, local []hash) (database.CoverMatch, error) {
 	var match database.CoverMatch
 
-	q, ok := parseName(name)
-	if !ok {
+	q, reason := parseName(name)
+	if reason != "" {
+		match.Reason = reason
 		return match, nil
 	}
 
 	candidates, err := w.provider.FindCoverCandidates(ctx, q.tokens, q.number)
 	if err != nil {
 		return match, err
+	}
+
+	if len(candidates) == 0 {
+		match.Reason = reasonTitle
+		return match, nil
 	}
 
 	title := strings.Join(q.tokens, " ")
@@ -180,6 +218,7 @@ func (w *Worker) identify(ctx context.Context, name string, local []hash) (datab
 	}
 
 	if best == nil {
+		match.Reason = reasonCover
 		return match, nil
 	}
 
@@ -189,7 +228,7 @@ func (w *Worker) identify(ctx context.Context, name string, local []hash) (datab
 	w.known[title][best.SeriesID] = true
 
 	match = database.CoverMatch{
-		IssueID: best.IssueID, Series: best.Series, Number: best.Number,
+		IssueID: best.IssueID, Series: best.Series, Number: issueNumber(best.Number),
 		Publisher: best.Publisher, Language: best.Language,
 		StartYear: best.StartYear, Distance: distance,
 	}
@@ -199,4 +238,15 @@ func (w *Worker) identify(ctx context.Context, name string, local []hash) (datab
 	}
 
 	return match, nil
+}
+
+// issueNumber removes the brackets GCD puts around numbers that
+// are not printed. "[nn]" means there is none.
+func issueNumber(number string) string {
+	number = strings.Trim(number, "[]")
+	if strings.EqualFold(number, "nn") {
+		return ""
+	}
+
+	return number
 }

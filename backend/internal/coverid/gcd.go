@@ -25,13 +25,14 @@ const (
 	maxCovers = 12
 )
 
-// waitError asks the worker to pause before the next request.
-type waitError struct {
+// requestError is a failed request. A wait set by the server or
+// a rejected login replaces the usual retry interval.
+type requestError struct {
 	reason string
 	wait   time.Duration
 }
 
-func (e waitError) Error() string { return e.reason }
+func (e requestError) Error() string { return e.reason }
 
 // client reads covers from the Grand Comics Database API.
 type client struct {
@@ -75,7 +76,7 @@ func (c *client) get(ctx context.Context, target string, login bool) ([]byte, er
 
 	response, err := c.http.Do(request)
 	if err != nil {
-		return nil, waitError{"Grand Comics Database unreachable: " + err.Error(), 10 * time.Minute}
+		return nil, requestError{reason: "Grand Comics Database does not answer: " + err.Error()}
 	}
 
 	defer response.Body.Close()
@@ -87,16 +88,16 @@ func (c *client) get(ctx context.Context, target string, login bool) ([]byte, er
 		if seconds, err := strconv.Atoi(response.Header.Get("Retry-After")); err == nil && seconds > 0 {
 			wait = time.Duration(seconds+1) * time.Second
 		}
-		return nil, waitError{"Grand Comics Database request limit reached", wait}
+		return nil, requestError{"Grand Comics Database request limit reached", wait}
 	case response.StatusCode == http.StatusUnauthorized:
-		return nil, waitError{"Grand Comics Database rejected the login, check HERMES_GCD_USERNAME and HERMES_GCD_PASSWORD", time.Hour}
+		return nil, requestError{"Grand Comics Database rejected the login, check HERMES_GCD_USERNAME and HERMES_GCD_PASSWORD", time.Hour}
 	default:
-		return nil, waitError{fmt.Sprintf("Grand Comics Database answered with status %d", response.StatusCode), 10 * time.Minute}
+		return nil, requestError{reason: fmt.Sprintf("Grand Comics Database answered with status %d", response.StatusCode)}
 	}
 
 	data, err := io.ReadAll(io.LimitReader(response.Body, maxResponse+1))
 	if err != nil {
-		return nil, waitError{"Grand Comics Database response interrupted", time.Minute}
+		return nil, requestError{reason: "Grand Comics Database response interrupted"}
 	}
 
 	if len(data) > maxResponse {
@@ -127,7 +128,7 @@ func (c *client) covers(ctx context.Context, seriesID int64, number string) ([]h
 	}
 
 	if err := json.Unmarshal(data, &list); err != nil {
-		return nil, waitError{"unexpected Grand Comics Database response", time.Hour}
+		return nil, requestError{reason: "Unexpected Grand Comics Database response"}
 	}
 
 	var result []hash

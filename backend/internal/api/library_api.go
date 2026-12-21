@@ -18,6 +18,7 @@ import (
 	"hermes/internal/activity"
 	"hermes/internal/archive"
 	"hermes/internal/cache"
+	"hermes/internal/coverid"
 	"hermes/internal/coverqueue"
 	"hermes/internal/database"
 	"hermes/internal/omnibus"
@@ -36,6 +37,7 @@ type API struct {
 	db               *sql.DB
 	cache            *cache.ArchiveCache
 	coverDispatcher  *coverqueue.Dispatcher
+	coverRecognition *coverid.Worker
 	ocr              omnibus.OCRProvider
 }
 
@@ -70,6 +72,14 @@ func (a *API) registerPrivate(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/covers/pause", a.pauseCoverGeneration)
 	mux.HandleFunc("POST /api/covers/resume", a.resumeCoverGeneration)
 	mux.HandleFunc("POST /api/covers/retry", a.retryCoverGeneration)
+	mux.HandleFunc("GET /api/covers/recognition", a.coverRecognitionStatus)
+	mux.HandleFunc("GET /api/covers/recognition/results", a.coverRecognitionResults)
+	mux.HandleFunc("POST /api/covers/recognition/pause", a.controlCoverRecognition(
+		func(w *coverid.Worker) error { w.Pause(); return nil }))
+	mux.HandleFunc("POST /api/covers/recognition/resume", a.controlCoverRecognition(
+		func(w *coverid.Worker) error { w.Resume(); return nil }))
+	mux.HandleFunc("POST /api/covers/recognition/retry", a.controlCoverRecognition(
+		func(w *coverid.Worker) error { _, err := w.Retry(); return err }))
 	mux.HandleFunc("GET /api/series", a.listSeries)
 	mux.HandleFunc("GET /api/series/{id}", a.getSeries)
 	mux.HandleFunc("GET /api/series/{id}/identity", a.getSeriesIdentity)

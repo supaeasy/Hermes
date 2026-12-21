@@ -36,11 +36,14 @@ func TestParseName(t *testing.T) {
 		"Superman 00 (2012) (Two Covers).cbr":                                                    "superman|0|2012||",
 		"LOBO#001.cbr":                                                                           "lobo|1|0||",
 		"Die Rächer 5.cbz":                                                                       "raecher|5|0||",
-		"JLA 11-15 (1997) (Digital) (TPB).cbz":                                                   "",
-		"Lobo - Lobo vs. Superman.cbz":                                                           "",
+		"JLA 11-15 (1997) (Digital) (TPB).cbz":                                                   "range",
+		"Lobo - Lobo vs. Superman.cbz":                                                           "lobo vs superman||0||",
+		"JLA Earth-2 (2000) (Digital).cbz":                                                       "jla earth 2||2000||en",
+		"The.Flash.-.Road.To.Rebirth.Omnibus.(2026).Comic.eBook-BettyBoop.cbr":                   "flash road to rebirth omnibus||2026||en",
+		"(Panini) 2012.cbr":                                                                      "2012||0|panini|de",
 	} {
-		got := ""
-		if q, ok := parseName(name); ok {
+		q, got := parseName(name)
+		if got == "" {
 			got = fmt.Sprintf("%s|%s|%d|%s|%s", strings.Join(q.tokens, " "), q.number, q.year, q.publisher, q.language)
 		}
 
@@ -111,12 +114,13 @@ INSERT INTO publishers VALUES (1, 'DC'), (2, 'Dino Verlag');
 CREATE TABLE series (id INTEGER PRIMARY KEY, name TEXT, publisher_id INTEGER,
     year_began INTEGER, year_began_uncertain INTEGER, language_id INTEGER, publishing_format TEXT);
 INSERT INTO series VALUES (10, 'Lobo', 1, 1993, 0, 25, ''), (20, 'Lobo', 2, 1997, 0, 22, ''),
-    (30, 'Die Rächer', 2, 1999, 0, 22, '');
+    (30, 'Die Rächer', 2, 1999, 0, 22, ''), (40, 'Lobo vs. Superman', 2, 2003, 0, 22, '');
 CREATE TABLE issues (id INTEGER PRIMARY KEY, series_id INTEGER, number TEXT, title TEXT,
     key_date TEXT, valid_isbn TEXT, variant_of_id INTEGER, sort_code INTEGER);
 INSERT INTO issues VALUES (100, 10, '1', '', '1993-12-00', '', NULL, 1),
     (101, 10, '1', '', '1993-12-00', '', 100, 2), (200, 20, '1', '', '1997-09-00', '', NULL, 1),
-    (300, 30, '1', '', '', '', NULL, 1);
+    (300, 30, '1', '', '', '', NULL, 1), (400, 40, '[nn]', '', '', '', NULL, 1),
+    (201, 20, '2', '', '', '', NULL, 2);
 `); err != nil {
 		t.Fatal(err)
 	}
@@ -141,6 +145,17 @@ func TestFindCoverCandidatesUmlauts(t *testing.T) {
 		if err != nil || len(found) != 1 || found[0].IssueID != 300 {
 			t.Errorf("%s: %+v, %v", title, found, err)
 		}
+	}
+}
+
+func TestFindCoverCandidatesOneShot(t *testing.T) {
+	found, err := testCatalog(t).FindCoverCandidates(context.Background(), []string{"lobo", "superman"}, "")
+	if err != nil || len(found) != 1 || found[0].IssueID != 400 {
+		t.Fatalf("%+v, %v", found, err)
+	}
+
+	if number := issueNumber(found[0].Number); number != "" {
+		t.Fatalf("placeholder number kept: %q", number)
 	}
 }
 
@@ -234,7 +249,7 @@ VALUES ('lobo', 7, 5, 2, 'completed');
 	}
 
 	// Reaching the request limit must not count as "no match".
-	var pause waitError
+	var pause requestError
 	if _, err := worker.step(ctx, ""); !errors.As(err, &pause) || pause.wait.Seconds() != 31 {
 		t.Fatalf("request limit: %v", err)
 	}
@@ -262,5 +277,26 @@ VALUES ('lobo', 7, 5, 2, 'completed');
 
 	if _, err := worker.step(ctx, ""); !errors.Is(err, sql.ErrNoRows) {
 		t.Fatalf("matched comic checked again: %v", err)
+	}
+
+	worker.Pause()
+
+	current, err := worker.Status()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if current.Total != 1 || current.Matched != 1 || current.Pending != 0 || !current.Login {
+		t.Fatalf("unexpected status: %+v", current)
+	}
+
+	results, err := worker.Results(true)
+	if err != nil || len(results) != 1 || results[0].Series != "Lobo" {
+		t.Fatalf("results: %+v, %v", results, err)
+	}
+
+	// Unsuccessful results can be repeated, matches stay.
+	if count, err := worker.Retry(); err != nil || count != 0 {
+		t.Fatalf("retry removed %d matches, %v", count, err)
 	}
 }

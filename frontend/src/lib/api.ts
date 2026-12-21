@@ -571,6 +571,58 @@ export function retryCoverGeneration() {
 }
 
 
+/** Live state and result counts of cover recognition. */
+export type CoverRecognitionStatus = {
+  total: number;
+  matched: number;
+  unmatched: number;
+  pending: number;
+  state: "off" | "paused" | "working" | "waiting" | "idle";
+  current: string;
+  message: string;
+  waitSeconds: number;
+  login: boolean;
+};
+
+/** One identified comic, or one that needs attention. */
+export type CoverRecognitionResult = {
+  bookId: string;
+  file: string;
+  series: string;
+  number: string;
+  publisher: string;
+  startYear: number | null;
+  distance: number;
+  reason: string;
+};
+
+export function getCoverRecognition(signal?: AbortSignal) {
+  return libraryRequest<CoverRecognitionStatus>(
+    "/api/covers/recognition",
+    { signal, cache: "no-store" }
+  );
+}
+
+export function getCoverRecognitionResults(
+  status: "matched" | "unmatched",
+  signal?: AbortSignal
+) {
+  return libraryRequest<CoverRecognitionResult[]>(
+    `/api/covers/recognition/results?status=${status}`,
+    { signal, cache: "no-store" }
+  );
+}
+
+/** Pauses or resumes recognition, or repeats failed comics. */
+export function controlCoverRecognition(
+  action: "pause" | "resume" | "retry"
+) {
+  return libraryRequest<CoverRecognitionStatus>(
+    `/api/covers/recognition/${action}`,
+    { method: "POST" }
+  );
+}
+
 /**
  * Requests cover generation status through the shared
  * concurrency limiter.

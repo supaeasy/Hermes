@@ -223,6 +223,8 @@ func run(ctx context.Context, filename string) error {
 				if err != nil {
 					return fmt.Errorf("cover recognition: %w", err)
 				}
+
+				handler.SetCoverRecognition(coverWorker)
 			}
 		}
 	}
