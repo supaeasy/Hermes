@@ -312,7 +312,8 @@ WHERE status != excluded.status
 				index[key],
 				collected[key],
 				// Reading lists do not tell the kind of a number.
-				reference.NumberKind == "",
+				reference.NumberKind == "" ||
+					reference.NumberKind == "unknown",
 			)
 
 			if match.Status == "matched" &&
