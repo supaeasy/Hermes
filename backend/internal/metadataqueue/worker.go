@@ -251,12 +251,16 @@ func (w *Worker) reconcileChronology() {
 		return
 	}
 
+	started := time.Now()
 	count, err := database.ReconcileChronologyMatches(w.db)
 
 	if err != nil {
 		log.Printf("Chronology reconciliation: %v", err)
 	} else if count > 0 {
-		log.Printf("Chronology placements reconciled: %d", count)
+		log.Printf(
+			"Chronology placements reconciled: %d in %s",
+			count, time.Since(started).Round(time.Millisecond),
+		)
 	}
 }
 

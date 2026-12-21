@@ -289,6 +289,8 @@ ON CONFLICT(placement_id) DO UPDATE SET
     status = excluded.status,
     candidate_count = excluded.candidate_count,
     checked_at = unixepoch()
+WHERE status != excluded.status
+   OR candidate_count != excluded.candidate_count
 `)
 
 		if err != nil {
@@ -309,7 +311,8 @@ ON CONFLICT(placement_id) DO UPDATE SET
 				reference,
 				index[key],
 				collected[key],
-				false,
+				// Reading lists do not tell the kind of a number.
+				reference.NumberKind == "",
 			)
 
 			if match.Status == "matched" &&

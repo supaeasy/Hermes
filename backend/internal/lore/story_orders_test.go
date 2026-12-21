@@ -71,6 +71,22 @@ SELECT title FROM chronology_placements WHERE continuity_id = ? ORDER BY relativ
 		}
 	}
 
+	// Translated comics count through the issues they contain.
+	if _, err := db.Exec(`
+INSERT INTO books(id,title,path,relative_path,format,size,modified,library_id) VALUES('german','Spawn 1','a.cbz','a.cbz','cbz',5,1,'default');
+INSERT INTO collected_editions(book_id,source,reference,source_modified,source_size) VALUES('german','test','test',1,5);
+INSERT INTO collected_edition_issues(book_id,position,match_key,reference_json)
+VALUES('german',1,'spawn','{"series":"Spawn","number":"2","numberKind":"issue","publisher":"Image","startYear":1985,"publicationYear":1985}')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.ReconcileChronologyMatches(db); err != nil {
+		t.Fatal(err)
+	}
+	var owned string
+	if err := db.QueryRow(`SELECT group_concat(title) FROM chronology_placements WHERE book_id = 'german'`).Scan(&owned); err != nil || owned != "Spawn #2" {
+		t.Fatalf("owned %q, %v", owned, err)
+	}
+
 	write(spawn, "Spawn #2", "Spawn #1")
 	if err := ImportStoryOrders(context.Background(), db, root); err != nil {
 		t.Fatal(err)
