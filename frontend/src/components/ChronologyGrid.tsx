@@ -38,7 +38,7 @@ function groupOf(node: ChronologyNode, mode: ChronologyMode, calendar: string): 
     return formatFictionalYear(node.fictionalStartYear, calendar);
   }
 
-  return node.dateLabel.trim() || "Undated";
+  return node.dateLabel.trim();
 }
 
 /** One story with its cover and whether it is in the library. */
@@ -251,7 +251,14 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen }: Pro
           <div className="chronology-grid-groups">
             {groups.map((group, index) => (
               <section key={`${group.label}-${index}`} className="chronology-grid-group">
-                <h3 translate="no">{group.label}</h3>
+                {/* Series names stay as they are, date labels are translated. */}
+                {!group.label ? (
+                  <h3>Undated</h3>
+                ) : viewMode === "chronology" ? (
+                  <h3>{group.label}</h3>
+                ) : (
+                  <h3 translate="no">{group.label}</h3>
+                )}
                 <div className="chronology-grid">
                   {group.nodes.map(node => (
                     <GridCard

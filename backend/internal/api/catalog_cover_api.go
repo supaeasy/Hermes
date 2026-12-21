@@ -87,7 +87,7 @@ func (a *API) missingIssues(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	issue, numbers, err := database.SeriesCatalogIssues(r.Context(), a.db, r.PathValue("id"))
+	issue, numbers, identified, err := database.SeriesCatalogIssues(r.Context(), a.db, r.PathValue("id"))
 	if errors.Is(err, sql.ErrNoRows) {
 		writeError(w, 404, "Series not identified")
 		return
@@ -106,9 +106,19 @@ func (a *API) missingIssues(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Issues inside collections are in the library, too.
+	collected, err := database.CollectedNumbers(r.Context(), a.db, series.Name, series.StartYear)
+	if err != nil {
+		log.Printf("Missing issues: %v", err)
+		writeError(w, 500, "Unable to list missing issues")
+		return
+	}
+
 	missing := make([]offline.CatalogIssue, 0)
 	for _, item := range issues {
-		if !numbers[database.NormalizeIssueNumber(item.Number)] {
+		number := database.NormalizeIssueNumber(item.Number)
+
+		if !identified[item.ID] && !numbers[number] && !collected[number] {
 			missing = append(missing, item)
 		}
 	}

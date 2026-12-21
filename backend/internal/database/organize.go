@@ -221,9 +221,10 @@ func RetireBook(ctx context.Context, db *sql.DB, id string) error {
 	return err
 }
 
-// SeriesCatalogIssues returns a catalog issue identified in a series
-// and the normalized numbers of all its available comics.
-func SeriesCatalogIssues(ctx context.Context, db *sql.DB, seriesID string) (int64, map[string]bool, error) {
+// SeriesCatalogIssues returns a catalog issue identified in a series,
+// the normalized numbers of all its available comics and the catalog
+// issues identified among them.
+func SeriesCatalogIssues(ctx context.Context, db *sql.DB, seriesID string) (int64, map[string]bool, map[int64]bool, error) {
 	rows, err := db.QueryContext(ctx, `
 SELECT COALESCE(NULLIF(TRIM(o.number), ''), m.number, ''), COALESCE(c.issue_id, 0)
 FROM series_books sb
@@ -237,23 +238,28 @@ WHERE sb.series_id = ?
 ORDER BY c.issue_id DESC
 `, seriesID)
 	if err != nil {
-		return 0, nil, err
+		return 0, nil, nil, err
 	}
 
 	defer rows.Close()
 
 	var issue int64
 	numbers := make(map[string]bool)
+	issues := make(map[int64]bool)
 
 	for rows.Next() {
 		var number string
 		var id int64
 
 		if err := rows.Scan(&number, &id); err != nil {
-			return 0, nil, err
+			return 0, nil, nil, err
 		}
 
-		numbers[NormalizeIssueNumber(number)] = true
+		if number != "" {
+			numbers[NormalizeIssueNumber(number)] = true
+		}
+
+		issues[id] = true
 
 		if issue == 0 {
 			issue = id
@@ -261,14 +267,46 @@ ORDER BY c.issue_id DESC
 	}
 
 	if err := rows.Err(); err != nil {
-		return 0, nil, err
+		return 0, nil, nil, err
 	}
 
 	if issue == 0 {
-		return 0, nil, sql.ErrNoRows
+		return 0, nil, nil, sql.ErrNoRows
 	}
 
-	return issue, numbers, nil
+	return issue, numbers, issues, nil
+}
+
+// CollectedNumbers returns the normalized numbers of the issues of a
+// series that available collections contain.
+func CollectedNumbers(ctx context.Context, db *sql.DB, series string, startYear *int) (map[string]bool, error) {
+	rows, err := db.QueryContext(ctx, `
+SELECT json_extract(ci.reference_json, '$.number')
+FROM collected_edition_issues ci
+JOIN books b ON b.id = ci.book_id AND b.available = 1
+WHERE json_extract(ci.reference_json, '$.series') = ? COLLATE NOCASE
+  AND json_extract(ci.reference_json, '$.startYear') IS ?
+`, series, startYear)
+	if err != nil {
+		return nil, err
+	}
+
+	defer rows.Close()
+
+	numbers := make(map[string]bool)
+
+	for rows.Next() {
+		var number sql.NullString
+		if err := rows.Scan(&number); err != nil {
+			return nil, err
+		}
+
+		if number.String != "" {
+			numbers[NormalizeIssueNumber(number.String)] = true
+		}
+	}
+
+	return numbers, rows.Err()
 }
 
 // NormalizeIssueNumber compares "005", "5" and "[5]" as equal.

@@ -258,7 +258,7 @@ function ContinuityPanel({
               </select>
             </label>
 
-            <div className="chronology-layout-toggle" role="group" aria-label="Timeline layout">
+            <div className="chronology-layout-toggle map-view-modes" role="group" aria-label="Timeline layout">
               <button type="button" aria-pressed={layout === "grid"} onClick={() => setLayout("grid")}>
                 Grid
               </button>
