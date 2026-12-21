@@ -80,7 +80,7 @@ func TestJourneyOpensTranslatedAndUnopenedComics(t *testing.T) {
 	defer db.Close()
 	ctx := context.Background()
 	_, err = db.Exec(`INSERT INTO users(id,username,password_hash,role) VALUES('a','alpha','fixture','reader');
- INSERT INTO books(id,title,path,relative_path,format,size,modified,page_count,library_id) VALUES('german','Spawn 21','a.cbz','a.cbz','cbz',500,10,50,'default'),('english','Spawn 44','b.cbz','b.cbz','cbz',600,20,0,'default');
+ INSERT INTO books(id,title,path,relative_path,format,size,modified,page_count,library_id) VALUES('german','Spawn 21','a.cbz','a.cbz','cbz',500,1797859453127720532,50,'default'),('english','Spawn 44','b.cbz','b.cbz','cbz',600,20,0,'default');
  INSERT INTO catalog_sources(id,name,reference) VALUES('source','Synthetic order','fixture');
  INSERT INTO catalog_reading_lists(id,source_id,source_path,name,entry_count) VALUES(1,'source','fixture.cbl','Synthetic',3);
  INSERT INTO catalog_comics(id,identity_hash,series_name,issue_number,match_key,reference_json) VALUES(1,'one','Spawn','42','one','{"series":"Spawn","number":"42"}'),(2,'two','Spawn','44','two','{"series":"Spawn","number":"44"}'),(3,'three','Spawn','45','three','{"series":"Spawn","number":"45"}');
@@ -104,7 +104,13 @@ func TestJourneyOpensTranslatedAndUnopenedComics(t *testing.T) {
 	if e := j.Steps[0].Editions[0]; e.PageEnd != nil || e.StartEvidence != "archive_start" {
 		t.Fatalf("translation claims a verified range %+v", e)
 	}
-	if err = SaveJourneyResume(ctx, db, "a", id, j.Steps[0].ID, JourneyResume{BookID: "german", Page: 1, Modified: 10, Size: 500}); err != nil {
+	if err = SaveJourneyResume(ctx, db, "a", id, j.Steps[0].ID, JourneyResume{BookID: "german", Page: 1, Modified: 1797859453127720400, Size: 500}); err != nil {
 		t.Fatal("translated comic cannot be opened", err)
+	}
+	if j, err = GetJourney(ctx, db, "a", id, 0, 48); err != nil || j.Steps[0].Resume == nil {
+		t.Fatal("reading position not kept", err)
+	}
+	if err = SaveJourneyResume(ctx, db, "a", id, j.Steps[0].ID, JourneyResume{BookID: "german", Page: 1, Modified: 1797859453127000000, Size: 500}); err == nil {
+		t.Fatal("changed file accepted")
 	}
 }

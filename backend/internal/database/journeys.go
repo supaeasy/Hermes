@@ -144,6 +144,12 @@ type JourneyResume struct {
 	Size     int64  `json:"size"`
 }
 
+// sameModified compares at the precision of a browser: file times in nanoseconds
+// exceed what JavaScript numbers hold exactly and come back rounded.
+func sameModified(sent, stored int64) bool {
+	return float64(sent) == float64(stored)
+}
+
 func SaveJourneyResume(ctx context.Context, db *sql.DB, user, id, step string, resume JourneyResume) error {
 	var issue string
 	if err := db.QueryRowContext(ctx, `SELECT s.issue_id FROM journey_steps s JOIN user_journeys u ON u.journey_id=s.journey_id AND u.user_id=? WHERE s.journey_id=? AND s.id=? AND s.active=1`, user, id, step).Scan(&issue); err != nil {
@@ -155,7 +161,8 @@ func SaveJourneyResume(ctx context.Context, db *sql.DB, user, id, step string, r
 	}
 	valid := false
 	for _, e := range editions[issue] {
-		if e.BookID == resume.BookID && e.Status == "verified" && e.PageStart != nil && resume.Page >= *e.PageStart && resume.Page <= e.PageCount && (e.PageEnd == nil || resume.Page <= *e.PageEnd) && resume.Modified == e.Modified && resume.Size == e.Size {
+		if e.BookID == resume.BookID && e.Status == "verified" && e.PageStart != nil && resume.Page >= *e.PageStart && resume.Page <= e.PageCount && (e.PageEnd == nil || resume.Page <= *e.PageEnd) && sameModified(resume.Modified, e.Modified) && resume.Size == e.Size {
+			resume.Modified = e.Modified
 			valid = true
 			break
 		}

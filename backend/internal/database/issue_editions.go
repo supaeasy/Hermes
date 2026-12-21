@@ -219,7 +219,7 @@ func SaveIssueSegment(ctx context.Context, db *sql.DB, issue string, e IssueEdit
 	if err != nil {
 		return err
 	}
-	if modified != e.Modified || size != e.Size {
+	if !sameModified(e.Modified, modified) || size != e.Size {
 		return ErrJourneyInput
 	}
 	for _, p := range []*int{e.PageStart, e.PageEnd, e.CoverPage} {
