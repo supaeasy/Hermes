@@ -107,7 +107,6 @@ export default function IntegrationSettings() {
 
         if (!controller.signal.aborted) {
           setStatus(data);
-          setError("");
         }
       } catch (e) {
         if (!controller.signal.aborted) {
@@ -116,6 +115,7 @@ export default function IntegrationSettings() {
       }
     }
 
+    setError("");
     void load();
     const timer = setInterval(() => void load(), 10000);
 
