@@ -46,6 +46,7 @@ var (
 		"mai": true, "okt": true, "dez": true, "januar": true, "februar": true,
 		"märz": true, "juni": true, "juli": true, "oktober": true,
 		"dezember": true, "sonderband": true, "teil": true,
+		"das": true, "der": true, "und": true,
 	}
 )
 

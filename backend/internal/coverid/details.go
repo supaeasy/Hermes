@@ -48,6 +48,12 @@ func (w *Worker) describe(ctx context.Context) error {
 			details.Language = "en"
 		}
 
+		if details.Language == "" {
+			if details.Language, err = database.FolderLanguage(ctx, w.db, book); err != nil {
+				return err
+			}
+		}
+
 		if err := database.SaveBookDetails(ctx, w.db, book, version, details); err != nil {
 			return err
 		}

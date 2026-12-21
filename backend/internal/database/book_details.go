@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"strings"
 )
 
 // migrateBookDetails stores what the comic catalog says about
@@ -46,10 +47,17 @@ WHERE b.available = 1
   AND l.type IN ('comics', 'mixed')
   AND m.source = 'filename'
   AND d.book_id IS NULL
-  AND (c.book_id IS NOT NULL OR EXISTS (
+  AND (c.issue_id > 0 OR EXISTS (
       SELECT 1 FROM collected_editions e WHERE e.book_id = b.id
         AND e.source_modified = b.modified AND e.source_size = b.size
-  ))
+  ) OR (c.book_id IS NOT NULL AND NOT EXISTS (
+      -- Unidentified comics come last and learn from their folder.
+      SELECT 1 FROM books u
+      JOIN libraries ul ON ul.id = u.library_id AND ul.type IN ('comics', 'mixed')
+      JOIN book_metadata um ON um.book_id = u.id AND um.source = 'filename'
+      LEFT JOIN cover_matches uc ON uc.book_id = u.id
+      WHERE u.available = 1 AND uc.book_id IS NULL
+  )))
 ORDER BY b.relative_path
 LIMIT 1
 `, version).Scan(
@@ -57,6 +65,34 @@ LIMIT 1
 	)
 
 	return book, issueID, err
+}
+
+// FolderLanguage returns the language of the identified comics in the
+// folder of a comic if all of them share it.
+func FolderLanguage(ctx context.Context, db *sql.DB, book BookRecord) (string, error) {
+	folder := book.RelativePath[:strings.LastIndex(book.RelativePath, "/")+1]
+	if folder == "" {
+		return "", nil
+	}
+
+	var language string
+	var count int
+
+	err := db.QueryRowContext(ctx, `
+SELECT COALESCE(MIN(c.language), ''), COUNT(DISTINCT c.language)
+FROM cover_matches c
+JOIN books b ON b.id = c.book_id
+JOIN books s ON s.id = ? AND s.library_id = b.library_id
+WHERE c.issue_id > 0 AND b.available = 1
+  AND substr(b.relative_path, 1, length(?)) = ?
+  AND instr(substr(b.relative_path, length(?) + 1), '/') = 0
+`, book.ID, folder, folder, folder).Scan(&language, &count)
+
+	if err != nil || count != 1 {
+		return "", err
+	}
+
+	return language, nil
 }
 
 // ContainedIssues lists the original issues linked to a comic.
