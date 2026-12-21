@@ -19,3 +19,6 @@ With `HERMES_ORGANIZE=1` and write access to the library folder, Hermes sorts ev
 - Empty inbox folders are removed.
 
 Folders play no part in forming series: issues of one series form one series wherever they lie.
+Comics already in `Library/` move to their new place when their series or name changes, for example
+after a correction. Publisher names of embedded ComicInfo such as "DC Comics" are mapped to the catalog
+names ("DC"), and a ComicInfo volume that is a year counts as the start year of the series.

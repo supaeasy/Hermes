@@ -145,3 +145,9 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.chronology-layout-toggle button[aria-pressed="true"] {
+  background: var(--theme-selected, #342951);
+  color: var(--theme-accent, #eee8ff);
+  border-color: var(--theme-border, #8c76d5);
+}
