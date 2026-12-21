@@ -151,3 +151,38 @@ func TestParseFilenamePreservesSeriesIdentity(t *testing.T) {
 		t.Fatal("distinct series names were merged")
 	}
 }
+
+// TestParseFilenameReleaseNames verifies that collections and names
+// with dots get readable titles.
+func TestParseFilenameReleaseNames(t *testing.T) {
+	for filename, want := range map[string]ParsedFilename{
+		"116.The.Flash.Vol.2.#170-178.(1987).(Digital).(TPB).Comic.eBook-BettyBoop.cbz": {
+			Title: "The Flash Vol 2 #170-178",
+		},
+		"JLA 66-76 (1997) (Digital) (TPB.cbz": {Title: "JLA #66-76"},
+		"JLA 11-15 (Digital).cbz":             {Title: "JLA #11-15"},
+		"JLA_11-15.cbz":                       {Title: "JLA #11-15"},
+		"JLA 42-54 (1997), JLA Heaven's Ladder (2000), (Digital) (TPB).cbz": {
+			Title: "JLA #42-54, JLA Heaven's Ladder",
+		},
+		"New Years Evil - Prometheus (1998), JLA 16-23 (1997), (TPB).cbz": {
+			Title: "New Years Evil - Prometheus, JLA #16-23",
+		},
+		"100 Bullets 1-5.cbz": {Title: "100 Bullets #1-5"},
+		"Superman.-.The.Kryptonite.Spectrum.005.(2026).(Digital).(mv-DCP).Comic.eBook-BettyBoop.cbz": {
+			Title:  "Superman - The Kryptonite Spectrum 005",
+			Series: "Superman - The Kryptonite Spectrum",
+			Number: "5", Kind: NumberKindIssue,
+		},
+		"S.H.I.E.L.D..cbz":       {Title: "S.H.I.E.L.D."},
+		"JLA Earth-2 (2000).cbz": {Title: "JLA Earth-2"},
+		"Superman 1993-1995.cbz": {Title: "Superman 1993-1995"},
+	} {
+		got := ParseFilename(filename)
+		got.Year = nil
+
+		if got != want {
+			t.Errorf("%s: got %+v", filename, got)
+		}
+	}
+}

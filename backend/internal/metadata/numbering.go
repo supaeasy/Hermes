@@ -93,6 +93,12 @@ func ParseFilename(filename string) ParsedFilename {
 		Kind:  NumberKindUnknown,
 	}
 
+	// The last number of a range is not an issue number.
+	if collection := collectionTitle(filename); collection != "" {
+		result.Title = collection
+		return result
+	}
+
 	patterns := []struct {
 		pattern *regexp.Regexp
 		kind    NumberKind

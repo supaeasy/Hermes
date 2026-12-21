@@ -23,6 +23,11 @@ var (
 	publicationYearPattern = regexp.MustCompile(`^(18|19|20|21)[0-9]{2}$`)
 	issueCountPattern      = regexp.MustCompile(`(?i)^of\s+[0-9]+$`)
 	coverCountPattern      = regexp.MustCompile(`(?i)^[0-9]+\s+covers?$`)
+
+	releaseSuffixPattern = regexp.MustCompile(`(?i)\s+comic\s+ebook\b.*$`)
+	orderPrefixPattern   = regexp.MustCompile(`^[0-9]{3}\s+`)
+	annotationPattern    = regexp.MustCompile(`\s*\([^()]*\)?`)
+	issueRangePattern    = regexp.MustCompile(`([\s_])#?([0-9]{1,3})-#?([0-9]{1,3})([\s_,]|$)`)
 )
 
 // archiveStem removes the archive extension and normalizes
@@ -35,6 +40,52 @@ func archiveStem(filename string) string {
 		filename,
 		path.Ext(filename),
 	)
+}
+
+// readableStem returns the archive name without its extension.
+// Release names such as "The.Flash.(1987).Comic.eBook-Group"
+// use dots for spaces.
+func readableStem(filename string) (stem string, dotted bool) {
+	stem = archiveStem(filename)
+
+	if strings.Contains(stem, ".(") && !strings.Contains(stem, " ") {
+		stem = strings.ReplaceAll(stem, ".", " ")
+		return releaseSuffixPattern.ReplaceAllString(stem, ""), true
+	}
+
+	return stem, false
+}
+
+// collectionTitle returns a title such as "JLA #11-15" for an
+// archive named after a range of issues, or an empty string.
+func collectionTitle(filename string) string {
+	title, dotted := readableStem(filename)
+	title = annotationPattern.ReplaceAllString(title, "")
+
+	match := issueRangePattern.FindStringSubmatch(title)
+	if match == nil {
+		return ""
+	}
+
+	first, _ := strconv.Atoi(match[2])
+	last, _ := strconv.Atoi(match[3])
+
+	if first >= last {
+		return ""
+	}
+
+	title = strings.Replace(
+		title, match[0], " #"+match[2]+"-"+match[3]+match[4], 1,
+	)
+
+	// Release names may start with a reading order position.
+	if dotted {
+		title = orderPrefixPattern.ReplaceAllString(title, "")
+	}
+
+	title = strings.ReplaceAll(title, "_", " ")
+
+	return strings.Trim(normalizeWhitespace(title), " ,-")
 }
 
 // normalizeWhitespace collapses repeated whitespace while
@@ -111,7 +162,7 @@ func isReleaseAnnotation(value string) bool {
 // Unknown annotations are retained rather than discarded
 // through overly aggressive title normalization.
 func cleanArchiveTitle(filename string) (string, *int) {
-	title := archiveStem(filename)
+	title, _ := readableStem(filename)
 	var year *int
 
 	for {
