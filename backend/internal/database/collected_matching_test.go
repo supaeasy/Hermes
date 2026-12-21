@@ -37,6 +37,9 @@ func TestMatchWithCollectedEditions(t *testing.T) {
 	wrongRun := contained
 	wrongRun.StartYear = &wrongYear
 
+	otherRun := wrongRun
+	otherRun.BookID = "another-omnibus"
+
 	cases := []struct {
 		name       string
 		reference  ComicReference
@@ -77,7 +80,7 @@ func TestMatchWithCollectedEditions(t *testing.T) {
 				NumberKind: reference.NumberKind,
 			},
 			collected: []ComicMatchCandidate{
-				contained, wrongRun,
+				contained, otherRun,
 			},
 			status:   "ambiguous",
 			evidence: "multiple_collected_editions",
