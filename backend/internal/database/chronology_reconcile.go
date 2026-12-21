@@ -157,6 +157,11 @@ END;
 type chronologyMatchTask struct {
 	ID        string
 	Reference ComicReference
+
+	// The current result.
+	BookID     string
+	Status     string
+	Candidates int
 }
 
 // ReconcileChronologyMatches refreshes automatic matches
@@ -200,16 +205,19 @@ WHERE id = 1
 
 	rows, err := tx.Query(`
 SELECT
-    id,
-    series_name,
-    issue_number,
-    number_kind,
-    publisher,
-    series_start_year,
-    run_volume,
-    publication_year
-FROM chronology_placements
-ORDER BY id
+    p.id,
+    p.series_name,
+    p.issue_number,
+    p.number_kind,
+    p.publisher,
+    p.series_start_year,
+    p.run_volume,
+    p.publication_year,
+    COALESCE(p.book_id, ''),
+    COALESCE(r.status, ''),
+    COALESCE(r.candidate_count, 0)
+FROM chronology_placements p
+LEFT JOIN chronology_match_results r ON r.placement_id = p.id
 `)
 
 	if err != nil {
@@ -232,6 +240,9 @@ ORDER BY id
 			&task.Reference.StartYear,
 			&task.Reference.RunVolume,
 			&task.Reference.PublicationYear,
+			&task.BookID,
+			&task.Status,
+			&task.Candidates,
 		); err != nil {
 			return 0, err
 		}
@@ -289,8 +300,6 @@ ON CONFLICT(placement_id) DO UPDATE SET
     status = excluded.status,
     candidate_count = excluded.candidate_count,
     checked_at = unixepoch()
-WHERE status != excluded.status
-   OR candidate_count != excluded.candidate_count
 `)
 
 		if err != nil {
@@ -326,6 +335,13 @@ VALUES (?)
 `, task.ID); err != nil {
 					return 0, err
 				}
+			}
+
+			// Most of a chronology stays the same between two runs.
+			if match.Status == task.Status &&
+				match.BookID == task.BookID &&
+				len(match.Candidates) == task.Candidates {
+				continue
 			}
 
 			var bookID any
