@@ -8,9 +8,9 @@ import (
 )
 
 // maxDistance is the largest number of differing bits (of 256)
-// accepted as the same cover. Measured on 39 scans: matches
-// differ by at most 48 bits, other covers by at least 99.
-const maxDistance = 64
+// accepted as the same cover. Among 4830 pairs of different
+// covers the smallest distance was 92.
+const maxDistance = 76
 
 type hash [4]uint64
 
@@ -42,25 +42,52 @@ func (h hash) distance(other hash) int {
 	return total
 }
 
-// coverHashes covers the usual scan variations: a white border
-// and an unfolded cover with the front on the right.
-func coverHashes(img image.Image) []hash {
+// fronts returns the image and, if it is wider than a page, the
+// front cover at each of the given sides.
+func fronts(img image.Image, sides ...imaging.Anchor) []image.Image {
 	bounds := img.Bounds()
 	views := []image.Image{img}
 
-	if front := bounds.Dy() * 66 / 100; bounds.Dx()*100 > bounds.Dy()*115 {
-		views = append(views, imaging.CropAnchor(
-			img, front, bounds.Dy(), imaging.Right,
-		))
+	if bounds.Dx()*100 > bounds.Dy()*115 {
+		for _, side := range sides {
+			views = append(views, imaging.CropAnchor(
+				img, bounds.Dy()*66/100, bounds.Dy(), side,
+			))
+		}
 	}
 
+	return views
+}
+
+// publishedHashes also finds the front of fold-out covers, which
+// is on the left.
+func publishedHashes(img image.Image) []hash {
 	var result []hash
 
-	for _, view := range views {
+	for _, view := range fronts(img, imaging.Right, imaging.Left) {
+		result = append(result, differenceHash(view))
+	}
+
+	return result
+}
+
+// coverHashes covers the usual scan variations: a white border,
+// a spine on the left and an unfolded cover with the front on
+// the right.
+func coverHashes(img image.Image) []hash {
+	var result []hash
+
+	for _, view := range fronts(img, imaging.Right) {
 		size := view.Bounds()
 		result = append(result, differenceHash(view), differenceHash(
 			imaging.CropCenter(view, size.Dx()*94/100, size.Dy()*94/100),
 		))
+
+		for _, percent := range []int{97, 94} {
+			result = append(result, differenceHash(imaging.CropAnchor(
+				view, size.Dx()*percent/100, size.Dy(), imaging.Right,
+			)))
+		}
 	}
 
 	return result

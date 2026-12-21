@@ -21,9 +21,10 @@ How it works:
    from 30 requests per hour to 2000 per day.
 
 Series ids and issue numbers of the candidates are sent to GCD, never file names or images.
-Progress appears in the server log as `Cover recognition: …`.
+Progress, results, pause and start are under Settings → Cover Recognition.
 
 ## Limits
 
-- Names without a single issue number (collections such as `JLA 11-15 (TPB)`) are skipped.
+- Names with a range of issues (collections such as `JLA 11-15 (TPB)`) are skipped.
+- Names without a number are only compared with one-shots.
 - Issues without a cover at GCD stay unmatched. They are checked again with a newer catalog.

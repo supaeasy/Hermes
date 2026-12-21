@@ -134,8 +134,8 @@ func (c *client) covers(ctx context.Context, seriesID int64, number string) ([]h
 	var result []hash
 	var failed error
 
-	for _, issue := range list.Results {
-		if len(result) == maxCovers {
+	for i, issue := range list.Results {
+		if i == maxCovers {
 			break
 		}
 
@@ -156,7 +156,7 @@ func (c *client) covers(ctx context.Context, seriesID int64, number string) ([]h
 		}
 
 		if img, _, err := image.Decode(bytes.NewReader(data)); err == nil {
-			result = append(result, differenceHash(img))
+			result = append(result, publishedHashes(img)...)
 		}
 	}
 

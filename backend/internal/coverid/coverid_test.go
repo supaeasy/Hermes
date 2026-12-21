@@ -83,11 +83,17 @@ func TestCoverHashes(t *testing.T) {
 	for name, img := range map[string]image.Image{
 		"smaller":  imaging.Resize(artwork(1), 150, 0, imaging.Box),
 		"border":   border,
+		"spine":    imaging.Paste(imaging.New(425, 600, color.White), artwork(1), image.Pt(25, 0)),
 		"unfolded": unfolded,
 	} {
 		if d := nearest(img); d > maxDistance {
 			t.Errorf("%s cover rejected with distance %d", name, d)
 		}
+	}
+
+	foldout := imaging.Paste(imaging.New(790, 600, color.Black), artwork(4), image.Pt(0, 0))
+	if d := publishedHashes(foldout)[2].distance(differenceHash(artwork(4))); d > maxDistance {
+		t.Errorf("front of a fold-out cover rejected with distance %d", d)
 	}
 
 	if d := nearest(artwork(3)); d <= maxDistance {
