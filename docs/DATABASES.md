@@ -14,6 +14,14 @@ Comics without `ComicInfo.xml` that were identified by their cover get their met
 catalog. Translated issues are often listed without credits; missing fields are then taken from the
 original issues inside, so summaries can be English. Manual changes always win.
 
+## Metron (optional)
+
+With a [Metron](https://metron.cloud/) login (Settings → Integrations or `HERMES_METRON_ENABLED=1` and
+`HERMES_METRON_API_TOKEN`) Hermes asks once for every original issue in the library, first by its
+Grand Comics Database number, then by series, start year and number. The answers fill empty fields
+such as teams, story arcs and summaries. Metron allows 20 requests per minute, so 750 issues take
+about two and a half hours. Unknown issues are asked for again after three months.
+
 ## Chronology
 
 The chronology of a continuity follows reading lists that are ordered by story, for example the
