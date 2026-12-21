@@ -22,8 +22,8 @@ SELECT COUNT(*) FROM universe_continuities
 		t.Fatal(err)
 	}
 
-	if count != 16 {
-		t.Fatalf("Expected 16 continuities, got %d", count)
+	if count != 18 {
+		t.Fatalf("Expected 18 continuities, got %d", count)
 	}
 
 	err = db.QueryRow(`
@@ -125,7 +125,7 @@ INSERT INTO chronology_placements (
 )
 VALUES (
     'unknown-date',
-    'marvel-earth-616',
+    'marvel-earth-618',
     'test-source',
     'Unknown date comic',
     'unknown',
@@ -148,7 +148,7 @@ INSERT INTO chronology_placements (
 )
 VALUES (
     'invalid-exact',
-    'marvel-earth-616',
+    'marvel-earth-618',
     'test-source',
     'Invalid exact date',
     'exact',
