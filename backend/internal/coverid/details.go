@@ -37,6 +37,11 @@ func (w *Worker) describe(ctx context.Context) error {
 			return err
 		}
 
+		// Names such as "15 (Panini 2013)" fill gaps in the catalog.
+		if q, _ := parseName(book.RelativePath); details.Year == nil && issueID > 0 && q.year > 0 {
+			details.Year = &q.year
+		}
+
 		if err := database.SaveBookDetails(ctx, w.db, book, version, details); err != nil {
 			return err
 		}

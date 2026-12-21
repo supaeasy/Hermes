@@ -142,6 +142,12 @@ INSERT INTO issues VALUES (901, 90, '1', '', '1960-01-00', '', NULL, 1), (902, 9
     (911, 91, '1', '', '1996-04-00', '', NULL, 1), (912, 91, '2', '', '1996-05-00', '', NULL, 2);
 INSERT INTO issues VALUES (801, 80, '1', '', '1999-11-00', '', NULL, 1),
     (802, 80, '2', '', '1999-12-00', '', NULL, 2), (803, 80, '3', '', '2000-01-00', '', NULL, 3);
+CREATE TABLE issue_details (issue_id INTEGER PRIMARY KEY, title TEXT, imprint TEXT, writer TEXT,
+    penciller TEXT, inker TEXT, colorist TEXT, letterer TEXT, cover_artist TEXT, editor TEXT, genre TEXT,
+    characters TEXT, teams TEXT, story_arc TEXT, summary TEXT, age_rating TEXT);
+INSERT INTO issue_details VALUES
+    (100, 'Unfinished Business', '', 'Alan Grant', 'Val Semeiks', '', '', '', '', '', '', 'Lobo, Vril Dox', '', '', 'Lobo returns.', ''),
+    (202, '', '', '', '', '', '', '', 'Simon Bisley', '', '', '', '', '', '', '');
 CREATE TABLE reprints (id INTEGER PRIMARY KEY, origin_id INTEGER, target_id INTEGER,
     origin_issue_id INTEGER, target_issue_id INTEGER, notes TEXT);
 INSERT INTO reprints VALUES (1, NULL, NULL, 100, 200, ''), (2, NULL, NULL, 500, 600, ''),
@@ -407,5 +413,56 @@ VALUES ('lobo', 7, 5, 2, 'completed');
 	// Unsuccessful results can be repeated, matches stay.
 	if count, err := worker.Retry(); err != nil || count != 0 {
 		t.Fatalf("retry removed %d matches, %v", count, err)
+	}
+}
+
+// A translated issue without credits takes them from its original.
+func TestDescribe(t *testing.T) {
+	db, err := database.Open(filepath.Join(t.TempDir(), "hermes.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+
+	if _, err := db.Exec(`
+INSERT INTO books (id, title, path, relative_path, format, size, modified, library_id)
+VALUES ('lobo', 'Lobo 3', '/c/Lobo 3 (Dino 1998).cbr', 'Lobo 3 (Dino 1998).cbr', 'cbr', 5, 7, 'default');
+INSERT INTO book_metadata (book_id, title, source, source_modified, source_size)
+VALUES ('lobo', 'Lobo 3', 'filename', 7, 5);
+INSERT INTO metadata_jobs (book_id, modified, size, parser_version, status)
+VALUES ('lobo', 7, 5, 2, 'completed');
+INSERT INTO cover_matches (book_id, modified, size, version, issue_id, series, number, publisher, language, distance)
+VALUES ('lobo', 7, 5, 'x', 202, 'Lobo', '3', 'Dino Verlag', 'de', 9);
+INSERT INTO collected_editions (book_id, source, reference, source_modified, source_size)
+VALUES ('lobo', 'test', 'test', 7, 5);
+INSERT INTO collected_edition_issues (book_id, position, match_key, reference_json)
+VALUES ('lobo', 1, 'lobo', '{"series":"Lobo","number":"1","publisher":"DC","startYear":1993}');
+`); err != nil {
+		t.Fatal(err)
+	}
+
+	worker, err := New(db, testCatalog(t), "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := worker.describe(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := database.GetBookDetails(db, database.BookRecord{ID: "lobo", Modified: 7, Size: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got.Title != "Unfinished Business" || got.Writer != "Alan Grant" ||
+		got.Characters != "Lobo, Vril Dox" || got.Summary != "Lobo returns." ||
+		got.CoverArtist != "Simon Bisley" || got.Year == nil || *got.Year != 1998 {
+		t.Fatalf("unexpected details %+v", got)
+	}
+
+	var status string
+	if err := db.QueryRow(`SELECT status FROM metadata_jobs`).Scan(&status); err != nil || status != "pending" {
+		t.Fatalf("metadata not scheduled: %q, %v", status, err)
 	}
 }
