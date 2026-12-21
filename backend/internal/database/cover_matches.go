@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 )
 
 // CoverMatch records the catalog issue whose published cover
@@ -263,13 +264,19 @@ type CoverMatchStats struct {
 	Pending   int `json:"pending"`
 }
 
+// identified is true for comics found in the catalog and for
+// collections with known contents.
+const identified = `(c.issue_id > 0 OR (c.reason = 'range' AND EXISTS (
+    SELECT 1 FROM collected_editions e WHERE e.book_id = b.id
+      AND e.source_modified = b.modified AND e.source_size = b.size)))`
+
 // GetCoverMatchStats counts results of the current version.
 func GetCoverMatchStats(db *sql.DB, version string) (CoverMatchStats, error) {
 	var s CoverMatchStats
 
 	err := db.QueryRow(`
-SELECT COUNT(*), COALESCE(SUM(c.issue_id > 0), 0),
-    COALESCE(SUM(c.issue_id = 0), 0)`+coverMatchBooks,
+SELECT COUNT(*), COALESCE(SUM(`+identified+`), 0),
+    COALESCE(SUM(c.book_id IS NOT NULL AND NOT `+identified+`), 0)`+coverMatchBooks,
 		version,
 	).Scan(&s.Total, &s.Matched, &s.Unmatched)
 
@@ -303,8 +310,8 @@ SELECT b.id, b.relative_path, c.series, c.number,
             || ' #' || json_extract(ci.reference_json, '$.number'), ', ')
         FROM collected_edition_issues ci WHERE ci.book_id = b.id
     ), '')`+coverMatchBooks+`
-  AND (c.issue_id > 0) = ?
-ORDER BY CASE WHEN c.issue_id > 0 THEN -c.distance END, b.relative_path
+  AND c.book_id IS NOT NULL AND `+identified+` = ?
+ORDER BY c.reason != 'name', c.distance DESC, b.relative_path
 LIMIT 1000
 `, version, matched)
 
@@ -332,14 +339,90 @@ LIMIT 1000
 	return result, rows.Err()
 }
 
-// RetryCoverMatches forgets unsuccessful results.
+// RetryCoverMatches forgets unsuccessful results. Collections are
+// never compared with covers.
 func RetryCoverMatches(db *sql.DB) (int64, error) {
-	result, err := db.Exec(`DELETE FROM cover_matches WHERE issue_id = 0`)
+	result, err := db.Exec(`DELETE FROM cover_matches WHERE issue_id = 0 AND reason != 'range'`)
 	if err != nil {
 		return 0, err
 	}
 
 	return result.RowsAffected()
+}
+
+// BooksWithoutCoverMatch lists comics that are in the catalog by
+// name but whose cover equals no published one.
+func BooksWithoutCoverMatch(ctx context.Context, db *sql.DB, version string) ([]BookRecord, error) {
+	rows, err := db.QueryContext(ctx, `
+SELECT b.id, b.relative_path, b.modified, b.size`+coverMatchBooks+`
+  AND c.issue_id = 0 AND c.reason = 'cover'
+ORDER BY b.relative_path
+`, version)
+
+	if err != nil {
+		return nil, err
+	}
+
+	defer rows.Close()
+
+	var books []BookRecord
+
+	for rows.Next() {
+		var book BookRecord
+
+		if err := rows.Scan(&book.ID, &book.RelativePath, &book.Modified, &book.Size); err != nil {
+			return nil, err
+		}
+
+		books = append(books, book)
+	}
+
+	return books, rows.Err()
+}
+
+// FolderCoverMatch is a comic identified by its cover.
+type FolderCoverMatch struct {
+	RelativePath string
+	CoverMatch
+}
+
+// FolderCoverMatches lists the comics in the folder of a comic that
+// were identified by their cover.
+func FolderCoverMatches(ctx context.Context, db *sql.DB, book BookRecord) ([]FolderCoverMatch, error) {
+	folder := book.RelativePath[:strings.LastIndex(book.RelativePath, "/")+1]
+
+	rows, err := db.QueryContext(ctx, `
+SELECT b.relative_path, c.issue_id, c.series, c.number, c.publisher, c.language, c.start_year
+FROM cover_matches c
+JOIN books b ON b.id = c.book_id AND b.modified = c.modified AND b.size = c.size
+JOIN books s ON s.id = ? AND s.library_id = b.library_id
+WHERE c.issue_id > 0 AND c.reason = '' AND b.available = 1
+  AND substr(b.relative_path, 1, length(?)) = ?
+  AND instr(substr(b.relative_path, length(?) + 1), '/') = 0
+`, book.ID, folder, folder, folder)
+
+	if err != nil {
+		return nil, err
+	}
+
+	defer rows.Close()
+
+	var matches []FolderCoverMatch
+
+	for rows.Next() {
+		var m FolderCoverMatch
+
+		if err := rows.Scan(
+			&m.RelativePath, &m.IssueID, &m.Series, &m.Number,
+			&m.Publisher, &m.Language, &m.StartYear,
+		); err != nil {
+			return nil, err
+		}
+
+		matches = append(matches, m)
+	}
+
+	return matches, rows.Err()
 }
 
 // GetCoverMatch returns the match for the current archive

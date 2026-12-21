@@ -151,6 +151,14 @@ SELECT s.language_id = 25 FROM issues i JOIN series s ON s.id = i.series_id WHER
 	return ids, nil
 }
 
+// SeriesOfIssue returns the catalog id of the series.
+func (p *Provider) SeriesOfIssue(ctx context.Context, issueID int64) (int64, error) {
+	var id int64
+	err := p.db.QueryRowContext(ctx, `SELECT series_id FROM issues WHERE id = ?`, issueID).Scan(&id)
+
+	return id, err
+}
+
 // IssueIdentity names the series, its first year and the number.
 func (p *Provider) IssueIdentity(ctx context.Context, issueID int64) (series string, startYear int, number string, err error) {
 	err = p.db.QueryRowContext(ctx, `

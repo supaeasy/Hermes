@@ -55,6 +55,8 @@ const (
 	reasonRange = "range"
 	reasonTitle = "title"
 	reasonCover = "cover"
+	// Identified, but without comparing covers.
+	reasonName = "name"
 )
 
 // cleanName returns the file name with ordinary spaces.

@@ -489,6 +489,7 @@ export const german: Record<string, string> = {
   "The least similar covers come first.": "Die unähnlichsten Cover stehen zuerst.",
   "Use Edit metadata in a comic to enter its details by hand.": "Über „Metadaten bearbeiten“ bei einem Comic kannst du die Angaben selbst eintragen.",
   "Contains": "Enthält",
+  "Identified by name, because this cover is not published": "Am Namen erkannt, weil dieses Cover nirgends veröffentlicht ist",
   "Collection of several issues": "Sammelband mit mehreren Heften",
   "Title or number not found in the catalog": "Titel oder Nummer nicht im Katalog gefunden",
   "No published cover looks the same": "Kein veröffentlichtes Cover sieht gleich aus",

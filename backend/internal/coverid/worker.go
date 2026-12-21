@@ -22,7 +22,7 @@ const (
 	gcdAddress = "https://www.comics.org"
 
 	// Raise algorithm to check unmatched comics again.
-	algorithm = "2"
+	algorithm = "3"
 
 	idleInterval  = 5 * time.Minute
 	pauseInterval = time.Second
@@ -105,6 +105,10 @@ func (w *Worker) Run(ctx context.Context) {
 
 			// Link original issues while no comic can be identified.
 			if errors.Is(err, sql.ErrNoRows) {
+				if err := w.inferNeighbours(ctx); err != nil && ctx.Err() == nil {
+					log.Printf("Cover recognition by neighbours: %v", err)
+				}
+
 				err = w.linkNext(ctx)
 
 				if remaining <= 0 {
@@ -228,6 +232,7 @@ func (w *Worker) identify(ctx context.Context, name string, local []hash) (datab
 	ranked := q.rank(candidates, w.known[title])
 
 	var best *scored
+	var uncovered []offline.CoverCandidate
 	distance := maxDistance + 1
 	matchedScore := 0
 
@@ -244,6 +249,10 @@ func (w *Worker) identify(ctx context.Context, name string, local []hash) (datab
 			return match, err
 		}
 
+		if len(covers) == 0 {
+			uncovered = append(uncovered, c.CoverCandidate)
+		}
+
 		for _, published := range covers {
 			for _, own := range local {
 				if d := own.distance(published); d < distance {
@@ -257,6 +266,13 @@ func (w *Worker) identify(ctx context.Context, name string, local []hash) (datab
 	}
 
 	if best == nil {
+		if c := q.onlyByName(uncovered); c != nil {
+			match, err := w.matchOf(ctx, *c, 0)
+			match.Reason = reasonName
+
+			return match, err
+		}
+
 		match.Reason = reasonCover
 		return match, nil
 	}
@@ -266,17 +282,26 @@ func (w *Worker) identify(ctx context.Context, name string, local []hash) (datab
 	}
 	w.known[title][best.SeriesID] = true
 
-	match = database.CoverMatch{
-		IssueID: best.IssueID, Series: best.Series, Number: issueNumber(best.Number),
-		Publisher: best.Publisher, Language: best.Language,
-		StartYear: best.StartYear, Distance: distance,
+	return w.matchOf(ctx, best.CoverCandidate, distance)
+}
+
+func (w *Worker) matchOf(
+	ctx context.Context,
+	c offline.CoverCandidate,
+	distance int,
+) (database.CoverMatch, error) {
+	match := database.CoverMatch{
+		IssueID: c.IssueID, Series: c.Series, Number: issueNumber(c.Number),
+		Publisher: c.Publisher, Language: c.Language,
+		StartYear: c.StartYear, Distance: distance,
 	}
 
-	if year := issueYear(best.Date); year > 0 {
+	if year := issueYear(c.Date); year > 0 {
 		match.Year = &year
 	}
 
-	match.Franchise, err = w.provider.ForeignFranchise(ctx, best.IssueID)
+	var err error
+	match.Franchise, err = w.provider.ForeignFranchise(ctx, c.IssueID)
 
 	return match, err
 }

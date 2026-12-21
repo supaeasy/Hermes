@@ -34,6 +34,7 @@ export function waitLabel(seconds: number): string {
 
 /** Joins the identified issue, leaving out unknown parts. */
 export function issueLabel(result: CoverRecognitionResult): string {
+  if (!result.series) return REASONS[result.reason] ?? "";
   const start = result.startYear ? ` (${result.startYear})` : "";
   const number = result.number ? ` #${result.number}` : "";
   return `${result.series}${start}${number}`;
@@ -261,9 +262,12 @@ export default function CoverRecognitionSettings() {
                       <span>{result.file}</span>
                       <strong>
                         {view === "matched"
-                          ? `${issueLabel(result)}, ${result.publisher}`
+                          ? [issueLabel(result), result.publisher].filter(Boolean).join(", ")
                           : REASONS[result.reason] ?? "Not identified"}
                       </strong>
+                      {result.reason === "name" && (
+                        <span>Identified by name, because this cover is not published</span>
+                      )}
                       {result.contents && <span>Contains {result.contents}</span>}
                     </li>
                   ))}

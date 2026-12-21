@@ -529,3 +529,130 @@ VALUES ('other', 7, 5, 'x', 0, '', '', '', '', 0);
 		t.Fatalf("metadata not scheduled: %q, %v", status, err)
 	}
 }
+
+// A comic between two issues of a series belongs to it, even if its
+// cover was never published.
+func TestInferNeighbours(t *testing.T) {
+	db, err := database.Open(filepath.Join(t.TempDir(), "hermes.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+
+	catalog := testCatalog(t)
+
+	worker, err := New(db, catalog, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	add := func(name string, issue int64, series, number, publisher, reason string, start any) {
+		t.Helper()
+
+		if _, err := db.Exec(`
+INSERT INTO books (id, title, path, relative_path, format, size, modified, library_id)
+VALUES (?1, ?1, '/c/' || ?1, 'Lobo/' || ?1, 'cbr', 5, 7, 'default')`, name); err != nil {
+			t.Fatal(err)
+		}
+
+		if _, err := db.Exec(`
+INSERT INTO book_metadata (book_id, title, source, source_modified, source_size)
+VALUES (?1, ?1, 'filename', 7, 5)`, name); err != nil {
+			t.Fatal(err)
+		}
+
+		if _, err := db.Exec(`
+INSERT INTO cover_matches (book_id, modified, size, version, issue_id, series, number, publisher, language, start_year, distance, reason)
+VALUES (?, 7, 5, ?, ?, ?, ?, ?, CASE ? WHEN '' THEN '' ELSE 'de' END, ?, 9, ?)`,
+			name, worker.version, issue, series, number, publisher, series, start, reason); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	identified := func(name string) int64 {
+		t.Helper()
+
+		var issue int64
+		if err := db.QueryRow(`SELECT issue_id FROM cover_matches WHERE book_id = ?`, name).Scan(&issue); err != nil {
+			t.Fatal(err)
+		}
+
+		return issue
+	}
+
+	add("Lobo 1.cbr", 200, "Lobo", "1", "Dino Verlag", "", 1997)
+	add("Lobo 2.cbr", 0, "", "", "", reasonCover, nil)
+
+	// One neighbour is not enough.
+	if err := worker.inferNeighbours(context.Background()); err != nil || identified("Lobo 2.cbr") != 0 {
+		t.Fatalf("single neighbour accepted: %v", err)
+	}
+
+	add("Lobo 3.cbr", 202, "Lobo", "3", "Dino Verlag", "", 1997)
+
+	if err := worker.inferNeighbours(context.Background()); err != nil || identified("Lobo 2.cbr") != 201 {
+		t.Fatalf("got issue %d, %v", identified("Lobo 2.cbr"), err)
+	}
+
+	// Neighbours of different series prove nothing.
+	if _, err := db.Exec(`UPDATE cover_matches SET issue_id = 0, reason = 'cover' WHERE book_id = 'Lobo 2.cbr'`); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := db.Exec(`UPDATE cover_matches SET publisher = 'DC', start_year = 1993 WHERE book_id = 'Lobo 3.cbr'`); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := worker.inferNeighbours(context.Background()); err != nil || identified("Lobo 2.cbr") != 0 {
+		t.Fatalf("mixed neighbours accepted: %v", err)
+	}
+
+	// Collections with known contents count as identified.
+	add("Lobo 1-3.cbr", 0, "", "", "", reasonRange, nil)
+
+	before, err := database.GetCoverMatchStats(db, worker.version)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := db.Exec(`
+INSERT INTO collected_editions (book_id, source, reference, source_modified, source_size)
+VALUES ('Lobo 1-3.cbr', 'test', 'test', 7, 5)`); err != nil {
+		t.Fatal(err)
+	}
+
+	after, err := database.GetCoverMatchStats(db, worker.version)
+	if err != nil || after.Matched != before.Matched+1 || after.Unmatched != before.Unmatched-1 || after.Pending != 0 {
+		t.Fatalf("before %+v, after %+v, %v", before, after, err)
+	}
+
+	if entries, err := database.ListCoverMatches(db, worker.version, false); err != nil || len(entries) != 1 {
+		t.Fatalf("unidentified: %+v, %v", entries, err)
+	}
+}
+
+func TestOnlyByName(t *testing.T) {
+	issue := func(id int64, extra int, date string) offline.CoverCandidate {
+		return offline.CoverCandidate{IssueID: id, ExtraTokens: extra, Date: date}
+	}
+
+	for name, test := range map[string]struct {
+		year       int
+		candidates []offline.CoverCandidate
+		want       int64
+	}{
+		"one":          {2026, []offline.CoverCandidate{issue(1, 0, "2026-04-14"), issue(2, 1, "2026-01-00")}, 1},
+		"two":          {2026, []offline.CoverCandidate{issue(1, 0, "2026-04-14"), issue(2, 0, "2026-01-00")}, 0},
+		"other year":   {2025, []offline.CoverCandidate{issue(1, 0, "2026-04-14")}, 0},
+		"unknown year": {0, []offline.CoverCandidate{issue(1, 0, "")}, 0},
+	} {
+		var got int64
+		if c := (query{year: test.year}).onlyByName(test.candidates); c != nil {
+			got = c.IssueID
+		}
+
+		if got != test.want {
+			t.Errorf("%s: got %d", name, got)
+		}
+	}
+}
