@@ -69,6 +69,11 @@ func (w *Worker) Run(ctx context.Context) {
 	after := ""
 	failures := 0
 
+	// Until then the database accepts no requests. Linking original
+	// issues needs none and goes on.
+	var blocked time.Time
+	reason := ""
+
 	if err := w.addFranchises(ctx); err != nil && ctx.Err() == nil {
 		log.Printf("Cover recognition franchises: %v", err)
 	}
@@ -83,11 +88,24 @@ func (w *Worker) Run(ctx context.Context) {
 			wait = pauseInterval
 			w.control.set(StateWaiting, "", "Waiting while a comic is being read", wait)
 		default:
-			next, err := w.step(ctx, after)
+			next, err := after, error(sql.ErrNoRows)
 
-			// Link original issues once all comics are identified.
+			remaining := time.Until(blocked)
+			if remaining <= 0 {
+				next, err = w.step(ctx, after)
+			}
+
+			// Link original issues while no comic can be identified.
 			if errors.Is(err, sql.ErrNoRows) {
-				next, err = "", w.linkNext(ctx)
+				err = w.linkNext(ctx)
+
+				if remaining <= 0 {
+					next = ""
+				} else if errors.Is(err, sql.ErrNoRows) {
+					wait = remaining
+					w.control.set(StateWaiting, "", reason, wait)
+					break
+				}
 			}
 
 			var request requestError
@@ -105,20 +123,22 @@ func (w *Worker) Run(ctx context.Context) {
 				failures++
 
 				if errors.As(err, &request) && request.wait > 0 {
-					wait = request.wait
+					blocked, reason = time.Now().Add(request.wait), request.reason
+					wait = pauseInterval
 				} else if failures%3 == 0 {
 					// Do not let one comic block all others.
 					after = next
 				}
 
 				w.control.set(StateWaiting, "", err.Error(), wait)
-				log.Printf("Cover recognition continues in %s: %v", wait.Round(time.Second), err)
+				log.Printf("Cover recognition continues in %s: %v", max(wait, time.Until(blocked)).Round(time.Second), err)
 			}
 		}
 
 		select {
 		case <-ctx.Done():
 		case <-w.control.wake:
+			blocked = time.Time{}
 		case <-time.After(wait):
 		}
 	}
