@@ -461,6 +461,28 @@ VALUES ('lobo', 1, 'lobo', '{"series":"Lobo","number":"1","publisher":"DC","star
 		t.Fatalf("unexpected details %+v", got)
 	}
 
+	// The unidentified comic takes the language of its folder.
+	if _, err := db.Exec(`
+UPDATE books SET relative_path = 'Lobo/' || relative_path;
+INSERT INTO books (id, title, path, relative_path, format, size, modified, library_id)
+VALUES ('other', 'Lobo 9', '/c/Lobo/Lobo 9.cbr', 'Lobo/Lobo 9.cbr', 'cbr', 5, 7, 'default');
+INSERT INTO book_metadata (book_id, title, source, source_modified, source_size)
+VALUES ('other', 'Lobo 9', 'filename', 7, 5);
+INSERT INTO cover_matches (book_id, modified, size, version, issue_id, series, number, publisher, language, distance)
+VALUES ('other', 7, 5, 'x', 0, '', '', '', '', 0);
+`); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := worker.describe(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	other, err := database.GetBookDetails(db, database.BookRecord{ID: "other", Modified: 7, Size: 5})
+	if err != nil || other.Language != "de" {
+		t.Fatalf("language %q, %v", other.Language, err)
+	}
+
 	var status string
 	if err := db.QueryRow(`SELECT status FROM metadata_jobs`).Scan(&status); err != nil || status != "pending" {
 		t.Fatalf("metadata not scheduled: %q, %v", status, err)
