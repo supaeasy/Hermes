@@ -349,7 +349,7 @@ export default function CuratedOrdersPanel({
                       {item.publisherHint || "CURATED"}
                     </span>
 
-                    <strong>{item.name}</strong>
+                    <strong translate="no">{item.name}</strong>
 
                     <small>{item.sourceName}</small>
 

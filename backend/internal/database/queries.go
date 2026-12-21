@@ -21,14 +21,15 @@ type BookRecord struct {
 
 // LibraryResult contains a page of book records, total matching count and applied pagination values.
 type LibraryResult struct {
-	Formats []string     `json:"formats"`
-	Books   []BookRecord `json:"books"`
-	Total   int          `json:"total"`
-	Limit   int          `json:"limit"`
-	Offset  int          `json:"offset"`
+	Formats   []string     `json:"formats"`
+	Languages []string     `json:"languages"`
+	Books     []BookRecord `json:"books"`
+	Total     int          `json:"total"`
+	Limit     int          `json:"limit"`
+	Offset    int          `json:"offset"`
 }
 
-// ListBooks returns available books ordered by case-insensitive title and ID. Search is a title substring, format is optional, and the first optional status selects unread, reading or completed. Defaults to 100 rows, caps at 500 and clamps negative offsets.
+// ListBooks returns available books ordered by case-insensitive title and ID. Search is a title substring, format is optional, and the optional values select the reading status (unread, reading or completed), the library and the language (de or en). Defaults to 100 rows, caps at 500 and clamps negative offsets.
 func ListBooksForUser(userID string,
 	db *sql.DB,
 	search string,
@@ -78,6 +79,18 @@ func ListBooksForUser(userID string,
 
 	result.Formats = formats
 
+	languages, err := ListAvailableLanguages(db, libraryID)
+	if err != nil {
+		return result, err
+	}
+
+	result.Languages = languages
+
+	if len(status) > 2 && status[2] != "" {
+		conditions = append(conditions, bookLanguage("books")+" = ?")
+		args = append(args, status[2])
+	}
+
 	search = strings.TrimSpace(search)
 
 	if search != "" {
@@ -108,7 +121,7 @@ func ListBooksForUser(userID string,
 
 	where := strings.Join(conditions, " AND ")
 
-	err := db.QueryRow(
+	err = db.QueryRow(
 		"SELECT COUNT(*) FROM books"+countJoin+" WHERE "+where,
 		args...,
 	).Scan(&result.Total)

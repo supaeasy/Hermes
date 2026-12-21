@@ -21,9 +21,9 @@ CREATE TABLE IF NOT EXISTS book_details (
 	return err
 }
 
-// NextBookForDetails returns an identified comic or a collection
-// with known contents that was not described with this version, and
-// its catalog issue, if any.
+// NextBookForDetails returns a comic that was checked by cover
+// recognition or has known contents but was not described with this
+// version, and its catalog issue, if any.
 func NextBookForDetails(
 	ctx context.Context,
 	db *sql.DB,
@@ -46,7 +46,7 @@ WHERE b.available = 1
   AND l.type IN ('comics', 'mixed')
   AND m.source = 'filename'
   AND d.book_id IS NULL
-  AND (c.issue_id > 0 OR EXISTS (
+  AND (c.book_id IS NOT NULL OR EXISTS (
       SELECT 1 FROM collected_editions e WHERE e.book_id = b.id
         AND e.source_modified = b.modified AND e.source_size = b.size
   ))

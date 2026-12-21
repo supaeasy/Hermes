@@ -106,7 +106,7 @@ export default function SeriesCard({
         </div>
 
         <div className="book-info">
-          <h3>{series.name}</h3>
+          <h3 translate="no">{series.name}</h3>
 
           {subtitle && <span>{subtitle}</span>}
 

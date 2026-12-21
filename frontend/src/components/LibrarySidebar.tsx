@@ -79,7 +79,7 @@ export default function LibrarySidebar({
             onClick={() => onSelect(library.id)}
             title={library.name}
           >
-            <span className="sidebar-library-name">
+            <span className="sidebar-library-name" translate="no">
               {library.name}
             </span>
 

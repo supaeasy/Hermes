@@ -155,6 +155,10 @@ func applyDetails(
 		m.Title = details.Title
 	}
 
+	if m.Language == "" {
+		m.Language = details.Language
+	}
+
 	if m.Year == nil {
 		m.Year = details.Year
 	}

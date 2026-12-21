@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { translate } from "../i18n/language";
 import { authFetch } from "../lib/authSession";
 import "../integrations.css";
 
@@ -264,7 +265,7 @@ export default function IntegrationSettings() {
                   type="button"
                   disabled={busy || saving}
                   onClick={() => {
-                    if (window.confirm("Remove Metron credentials and disable the integration?")) {
+                    if (window.confirm(translate("Remove Metron credentials and disable the integration?"))) {
                       void saveConfiguration(false, false, "remove");
                     }
                   }}

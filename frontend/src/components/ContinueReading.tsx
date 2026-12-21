@@ -89,7 +89,7 @@ export default function ContinueReading({
               />
 
               <div className="continue-info">
-                <h3>{book.title}</h3>
+                <h3 translate="no">{book.title}</h3>
 
                 <div className="continue-progress">
                   <div style={{ width: `${percent}%` }} />

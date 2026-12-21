@@ -185,7 +185,7 @@ export default function SeriesDetailPage({
 
             <div className="series-detail-info">
               <div className="series-title-row">
-                <h1>{current.name}</h1>
+                <h1 translate="no">{current.name}</h1>
 
                 <details className="series-action-menu">
                   <summary aria-label="Series actions">

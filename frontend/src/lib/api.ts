@@ -34,6 +34,7 @@ export type Book = {
  */
 export type LibraryResult = {
   formats: string[];
+  languages?: string[];
   books: Book[];
   total: number;
   limit: number;
@@ -69,6 +70,7 @@ async function request<T>(
  * @param signal - Cancellation signal.
  * @param status - Reading status filter.
  * @param libraryId - Optional library identifier.
+ * @param language - Optional language, "de" or "en".
  * @returns Library result promise.
  */
 export function getBooks(
@@ -78,7 +80,8 @@ export function getBooks(
   offset = 0,
   signal?: AbortSignal,
   status = "",
-  libraryId = ""
+  libraryId = "",
+  language = ""
 ) {
   const params = new URLSearchParams({
     search,
@@ -90,6 +93,10 @@ export function getBooks(
 
   if (libraryId) {
     params.set("libraryId", libraryId);
+  }
+
+  if (language) {
+    params.set("language", language);
   }
 
   return request<LibraryResult>(

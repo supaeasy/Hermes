@@ -49,6 +49,7 @@ const MAX_CACHED_QUERIES = 24;
  */
 type CachedLibraryPage = {
   formats: string[];
+  languages: string[];
   books: Book[];
   total: number;
 };
@@ -60,11 +61,12 @@ function libraryCacheKey(
   libraryId: string,
   search: string,
   format: string,
+  language: string,
   status: string,
   page: number
 ): string {
   return JSON.stringify([
-    libraryId, search, format, status, page
+    libraryId, search, format, language, status, page
   ]);
 }
 
@@ -75,6 +77,7 @@ function libraryCacheKey(
 export default function LibraryPage({ onOpen, refreshKey, onProgressChange }: Props) {
   const [books, setBooks] = useState<Book[]>([]);
   const [availableFormats, setAvailableFormats] = useState<string[]>([]);
+  const [availableLanguages, setAvailableLanguages] = useState<string[]>([]);
   const bookCache = useRef(
     new Map<string, CachedLibraryPage>()
   );
@@ -106,6 +109,7 @@ export default function LibraryPage({ onOpen, refreshKey, onProgressChange }: Pr
   const [total, setTotal] = useState(0);
   const [search, setSearch] = useState(() => sessionStorage.getItem("hermes.library.search") || "");
   const [format, setFormat] = useState(() => sessionStorage.getItem("hermes.library.format") || "");
+  const [language, setLanguage] = useState(() => sessionStorage.getItem("hermes.library.language") || "");
   const [status, setStatus] = useState(() => sessionStorage.getItem("hermes.library.status") || "");
   const [view, setView] = useState<"home" | "library" | "reading" | "settings" | "series" | "universe">(() => {
     const saved = sessionStorage.getItem("hermes.library.view");
@@ -230,7 +234,7 @@ export default function LibraryPage({ onOpen, refreshKey, onProgressChange }: Pr
     const controller = new AbortController();
 
     const key = libraryCacheKey(
-      selectedLibraryId, search, format, status, page
+      selectedLibraryId, search, format, language, status, page
     );
 
     const cached = bookCache.current.get(key);
@@ -242,6 +246,7 @@ export default function LibraryPage({ onOpen, refreshKey, onProgressChange }: Pr
     if (cached) {
       setBooks(cached.books);
       setAvailableFormats(cached.formats);
+      setAvailableLanguages(cached.languages);
       setTotal(cached.total);
       setLoading(false);
     }
@@ -255,7 +260,8 @@ export default function LibraryPage({ onOpen, refreshKey, onProgressChange }: Pr
           page * PAGE_SIZE,
           controller.signal,
           status,
-          selectedLibraryId
+          selectedLibraryId,
+          language
         );
 
         if (controller.signal.aborted) return;
@@ -277,6 +283,7 @@ export default function LibraryPage({ onOpen, refreshKey, onProgressChange }: Pr
           books: result.books,
           total: result.total,
           formats: result.formats ?? [],
+          languages: result.languages ?? [],
         });
 
         // Evict older queries to keep cache memory bounded.
@@ -289,6 +296,13 @@ export default function LibraryPage({ onOpen, refreshKey, onProgressChange }: Pr
         }
 
         setAvailableFormats(result.formats ?? []);
+        setAvailableLanguages(result.languages ?? []);
+
+        if (language && result.languages && !result.languages.includes(language)) {
+          setLanguage("");
+          setPage(0);
+          return;
+        }
 
         if (format && result.formats && !result.formats.includes(format)) {
           setFormat("");
@@ -311,7 +325,7 @@ export default function LibraryPage({ onOpen, refreshKey, onProgressChange }: Pr
       clearTimeout(timer);
       controller.abort();
     };
-  }, [view, search, format, page, refreshKey, status, selectedLibraryId, librariesRefreshKey]);
+  }, [view, search, format, language, page, refreshKey, status, selectedLibraryId, librariesRefreshKey]);
 
   useEffect(() => {
     sessionStorage.setItem("hermes.library.view", view);
@@ -322,9 +336,10 @@ export default function LibraryPage({ onOpen, refreshKey, onProgressChange }: Pr
     sessionStorage.setItem("hermes.library.selectedId", selectedLibraryId);
     sessionStorage.setItem("hermes.library.search", search);
     sessionStorage.setItem("hermes.library.format", format);
+    sessionStorage.setItem("hermes.library.language", language);
     sessionStorage.setItem("hermes.library.status", status);
     sessionStorage.setItem("hermes.library.page", String(page));
-  }, [view, search, format, status, page, selectedLibraryId, selectedSeriesId]);
+  }, [view, search, format, language, status, page, selectedLibraryId, selectedSeriesId]);
 
   /**
    * Returns to the home dashboard and resets library navigation filters.
@@ -335,6 +350,7 @@ export default function LibraryPage({ onOpen, refreshKey, onProgressChange }: Pr
     setView("home");
     setSearch("");
     setFormat("");
+    setLanguage("");
     setStatus("");
     setPage(0);
     window.scrollTo(0, 0);
@@ -352,15 +368,17 @@ export default function LibraryPage({ onOpen, refreshKey, onProgressChange }: Pr
     setView("library");
     setSearch("");
     setFormat("");
+    setLanguage("");
     setStatus("");
     setPage(0);
 
     const cached = bookCache.current.get(
-      libraryCacheKey(libraryId, "", "", "", 0)
+      libraryCacheKey(libraryId, "", "", "", "", 0)
     );
 
     setBooks(cached?.books ?? []);
     setAvailableFormats(cached?.formats ?? []);
+    setAvailableLanguages(cached?.languages ?? []);
     setTotal(cached?.total ?? 0);
     setError("");
     setLoading(!cached);
@@ -644,7 +662,7 @@ export default function LibraryPage({ onOpen, refreshKey, onProgressChange }: Pr
 
         <div className="sidebar-bottom">
           <SidebarAccount onOpen={() => { setAccountNavigation(value => value + 1); goSettings(); }} />
-          Hermes v0.11.0
+          Hermes v0.12.0
         </div>
       </aside>
 
@@ -772,6 +790,25 @@ export default function LibraryPage({ onOpen, refreshKey, onProgressChange }: Pr
               </button>
             ))}
           </div>
+
+          {availableLanguages.length > 0 && (
+            <div className="format-filters">
+              {["", ...availableLanguages].map(item => (
+                <button
+                  key={item}
+                  className={language === item ? "filter-active" : ""}
+                  onClick={() => {
+                    if (language === item) return;
+                    setLoading(true);
+                    setLanguage(item);
+                    setPage(0);
+                  }}
+                >
+                  {item === "de" ? "German" : item === "en" ? "English" : "All languages"}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="reading-status-filters format-filters">

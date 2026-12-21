@@ -190,3 +190,35 @@ func TestUnknownLibraryFilter(t *testing.T) {
 		t.Fatal("Unknown library returned books")
 	}
 }
+
+func TestFilterBooksByLanguage(t *testing.T) {
+	db, comic, manga := newFilterTestDB(t)
+
+	if _, err := db.Exec(`
+INSERT INTO book_metadata (book_id, title, language, source, source_modified, source_size)
+SELECT id, title, CASE id WHEN ? THEN 'de' WHEN ? THEN 'en-US' ELSE '' END, 'filename', modified, size
+FROM books`, comic.ID, manga.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	for language, want := range map[string]string{"de": comic.ID, "en": manga.ID} {
+		result, err := ListBooks(db, "", "", 100, 0, "", "", language)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if result.Total != 1 || result.Books[0].ID != want || len(result.Languages) != 2 {
+			t.Fatalf("%s: %+v", language, result)
+		}
+	}
+
+	// Manual metadata wins.
+	if _, err := db.Exec(`INSERT INTO book_metadata_overrides (book_id, language) VALUES (?, 'Deutsch')`, manga.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := ListBooks(db, "", "", 100, 0, "", "", "de")
+	if err != nil || result.Total != 2 || len(result.Languages) != 1 {
+		t.Fatalf("%+v, %v", result, err)
+	}
+}

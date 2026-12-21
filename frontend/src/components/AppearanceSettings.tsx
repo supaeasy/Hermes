@@ -1,4 +1,7 @@
 
+import { useState } from "react";
+import { currentLanguage, saveLanguage, type Language } from "../i18n/language";
+import { flushPreferences } from "../lib/authSession";
 import {
   THEMES,
   DEFAULT_THEME,
@@ -91,6 +94,54 @@ function ThemePreview({ theme }: PreviewProps) {
   );
 }
 
+/** Changes the language of the interface and reloads Hermes. */
+function LanguageSetting() {
+  const [error, setError] = useState("");
+
+  async function change(language: Language) {
+    saveLanguage(language);
+
+    try {
+      await flushPreferences();
+      window.location.reload();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  return (
+    <section className="settings-section" aria-labelledby="language-heading">
+      <div className="settings-section-heading">
+        <div>
+          <h2 id="language-heading">Interface language</h2>
+          <p>
+            Hermes reloads to change the language.
+            It applies to your account on all devices.
+          </p>
+        </div>
+
+        <div className="format-filters" translate="no">
+          {([["de", "Deutsch"], ["en", "English"]] as const).map(([id, name]) => (
+            <button
+              key={id}
+              type="button"
+              lang={id}
+              translate="no"
+              className={currentLanguage() === id ? "filter-active" : ""}
+              aria-pressed={currentLanguage() === id}
+              onClick={() => void change(id)}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {error && <p role="alert">{error}</p>}
+    </section>
+  );
+}
+
 /**
  * Displays available application themes and allows instant
  * appearance changes through a controlled selection callback.
@@ -102,6 +153,8 @@ export default function AppearanceSettings({
   onThemeChange,
 }: Props) {
   return (
+    <>
+    <LanguageSetting />
     <section
       className="settings-section"
       aria-labelledby="appearance-heading"
@@ -170,5 +223,6 @@ export default function AppearanceSettings({
         or the immersive reader background.
       </p>
     </section>
+    </>
   );
 }

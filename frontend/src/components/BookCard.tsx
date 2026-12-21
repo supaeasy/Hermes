@@ -193,7 +193,7 @@ export default function BookCard({
         </div>
 
         <div className="book-info">
-          <h3>{book.title}</h3>
+          <h3 translate="no">{book.title}</h3>
           <span>
             {formatSize(book.size)}
             {book.completed

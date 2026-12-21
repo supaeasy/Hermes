@@ -31,7 +31,7 @@ export default function CollectionIssueNavigator({book,onOpen,onClose}: {book:Bo
     </div>
     <div className="collection-edition-information">
       <span className="collection-edition-kicker">PHYSICAL EDITION</span>
-      <h2>{book.title}</h2>
+      <h2 translate="no">{book.title}</h2>
       <div className="collection-edition-metadata">
         <span>{book.pageCount || "Unknown"} pages</span>
         <span>Original archive preserved</span>

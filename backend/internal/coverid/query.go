@@ -68,6 +68,24 @@ func cleanName(relativePath string) string {
 	return strings.ReplaceAll(stem, "_", " ")
 }
 
+// edition returns the German publisher and the language a name
+// gives away, if any.
+func edition(stem string) (publisher, language string) {
+	for _, word := range wordPattern.FindAllString(strings.ToLower(stem), -1) {
+		if name := germanPublishers[word]; name != "" && publisher == "" {
+			publisher, language = name, "de"
+		} else if germanWords[word] {
+			language = "de"
+		}
+	}
+
+	if language == "" && englishPattern.MatchString(stem) {
+		language = "en"
+	}
+
+	return publisher, language
+}
+
 // parseName returns a reason when the name cannot be looked up.
 // A query without a number stands for a one-shot.
 func parseName(relativePath string) (query, string) {
@@ -84,17 +102,7 @@ func parseName(relativePath string) (query, string) {
 		q.year, _ = strconv.Atoi(match[1])
 	}
 
-	for _, word := range wordPattern.FindAllString(strings.ToLower(stem), -1) {
-		if name := germanPublishers[word]; name != "" && q.publisher == "" {
-			q.publisher, q.language = name, "de"
-		} else if germanWords[word] {
-			q.language = "de"
-		}
-	}
-
-	if q.language == "" && englishPattern.MatchString(stem) {
-		q.language = "en"
-	}
+	q.publisher, q.language = edition(stem)
 
 	body := annotationPattern.ReplaceAllString(stem, " ")
 	body = releasePattern.ReplaceAllString(body, "")

@@ -10,7 +10,7 @@ import (
 )
 
 // Raise detailsAlgorithm to describe all comics again.
-const detailsAlgorithm = "1"
+const detailsAlgorithm = "2"
 
 // describe adds credits, characters and summaries from the catalog
 // to all identified comics. It needs no requests and takes seconds.
@@ -40,6 +40,12 @@ func (w *Worker) describe(ctx context.Context) error {
 		// Names such as "15 (Panini 2013)" fill gaps in the catalog.
 		if q, _ := parseName(book.RelativePath); details.Year == nil && issueID > 0 && q.year > 0 {
 			details.Year = &q.year
+		}
+
+		// Unidentified comics have no language from the catalog. A
+		// collection of original issues without a German hint is English.
+		if _, details.Language = edition(cleanName(book.RelativePath)); details.Language == "" && len(originals) > 0 {
+			details.Language = "en"
 		}
 
 		if err := database.SaveBookDetails(ctx, w.db, book, version, details); err != nil {

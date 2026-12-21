@@ -4,6 +4,7 @@ import LibraryPage from "./pages/LibraryPage";
 import ReaderPage from "./pages/ReaderPage";
 import AuthGate from "./components/AuthGate";
 import { isReadable, type Book } from "./lib/api";
+import { loadLanguage, translate } from "./i18n/language";
 import "./style.css";
 import "./library.css";
 import "./themes.css";
@@ -22,7 +23,7 @@ function App() {
    */
   function openBook(book: Book) {
     if (!isReadable(book.format)) {
-      alert("Support for this format is coming soon.");
+      alert(translate("Support for this format is coming soon."));
       return;
     }
 
@@ -66,5 +67,7 @@ function App() {
     </>
   );
 }
+
+loadLanguage();
 
 createRoot(document.getElementById("root")!).render(<AuthGate><App /></AuthGate>);

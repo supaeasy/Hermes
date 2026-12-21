@@ -316,7 +316,7 @@ export default function BatchArtworkEditor({
                 />
               </div>
 
-              <strong title={book.title}>
+              <strong title={book.title} translate="no">
                 {book.title}
               </strong>
 

@@ -193,7 +193,7 @@ function ReadingOrderDetail({
             </span>
 
             <div className="reading-order-entry-title">
-              <strong>{entry.title}</strong>
+              <strong translate="no">{entry.title}</strong>
 
               <small>
                 {entry.missing

@@ -28,7 +28,7 @@ type Field = {
 /** Primary descriptive metadata fields. */
 const GENERAL_FIELDS: Field[] = [
   { key: "title", label: "Title" },
-  { key: "series", label: "Series" },
+  { key: "series", label: "Series name" },
   { key: "number", label: "Number" },
   { key: "numberKind", label: "Numbering type", type: "select" },
   { key: "volume", label: "Volume", type: "number" },
@@ -287,7 +287,7 @@ export default function MetadataEditor({
       <div className="metadata-header">
         <div>
           <h2 id="metadata-heading">Edit metadata</h2>
-          <p>{book.title}</p>
+          <p translate="no">{book.title}</p>
         </div>
 
         <button

@@ -219,7 +219,7 @@ export default function SettingsPage({
               className="settings-library-card"
             >
               <div className="settings-library-info">
-                <h3>{library.name}</h3>
+                <h3 translate="no">{library.name}</h3>
 
                 <p className="settings-library-path">
                   {library.rootPath || "Directory not configured"}

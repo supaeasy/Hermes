@@ -1,3 +1,4 @@
+import { translate } from "../i18n/language";
 import React, { useEffect, useRef, useState } from "react";
 import type { Book } from "../lib/api";
 import TimelineEntryEditor from "../components/TimelineEntryEditor";
@@ -279,9 +280,9 @@ export default function ManualTimelinePage({
   async function removeTimeline() {
     if (!detail || mutationLock.current) return;
 
-    if (!window.confirm(
+    if (!window.confirm(translate(
       `Delete "${detail.name}"? Your comics and reading progress will remain untouched.`
-    )) return;
+    ))) return;
 
     mutationLock.current = true;
     setBusy(true);
@@ -433,7 +434,7 @@ export default function ManualTimelinePage({
               {KIND_LABELS[detail.kind]}
             </span>
 
-            <h2>{detail.name}</h2>
+            <h2 translate="no">{detail.name}</h2>
 
             <p className="universe-muted">
               {detail.publisher || "Personal collection"} · {detail.source}

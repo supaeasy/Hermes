@@ -3,6 +3,7 @@ import { Account, clearSession, startSession } from "../lib/authSession";
 import { forgetBackground, rememberedCovers, rememberBackground, backgroundNeedsRefresh, requestBackgroundRefresh } from "../lib/loginBackground";
 import { loadTheme, saveTheme, THEMES, ThemeId } from "../lib/themes";
 
+import { loadLanguage } from "../i18n/language";
 import HermesLogo from "./HermesLogo";
 import LoginMosaic from "./LoginMosaic";
 import "../auth.css";
@@ -55,7 +56,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
               if (sessionStorage.getItem("hermes.session.account") !== session.user.id) clearSession();
               sessionStorage.setItem("hermes.session.account", session.user.id);
             } catch { clearSession(); }
-            startSession(session.user, session.csrf, values); setUser(session.user);
+            startSession(session.user, session.csrf, values); loadLanguage(); setUser(session.user);
           }
         } else if (response.status === 401) {
           const status = await fetch("/api/auth/status", { cache: "no-store" });
@@ -116,7 +117,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
         </div>
         <p className="auth-privacy">This browser can remember comic thumbnails after sign-in. They remain visible after logout. Disable and forget here or in My Account.</p>
       </details>
-      <p className="auth-footer">Hermes v0.11.0 · Your collection. Your private escape.</p>
+      <p className="auth-footer">Hermes v0.12.0 · Your collection. Your private escape.</p>
     </section>
   </main>;
 }

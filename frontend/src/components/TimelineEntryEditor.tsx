@@ -1,3 +1,4 @@
+import { translate } from "../i18n/language";
 import React, { useEffect, useRef, useState } from "react";
 import { getBooks, type Book } from "../lib/api";
 import {
@@ -150,7 +151,7 @@ function BookPicker({
               className="universe-picker-result"
               onClick={() => onSelect(book)}
             >
-              <strong>{book.title}</strong>
+              <strong translate="no">{book.title}</strong>
               <span className="universe-muted">
                 {book.relativePath}
               </span>
@@ -295,9 +296,9 @@ export default function TimelineEntryEditor({
   async function remove(entry: TimelineEntry) {
     if (disabled || lock.current) return;
 
-    if (!window.confirm(
+    if (!window.confirm(translate(
       `Remove "${entry.title}" from this timeline? Its timeline connections will also be removed. Your comic and reading progress will remain untouched.`
-    )) return;
+    ))) return;
 
     lock.current = true;
     setBusy(true);
@@ -395,7 +396,7 @@ export default function TimelineEntryEditor({
 
             <div className="universe-editor-grid">
               <label>
-                Series
+                Series name
                 <input
                   maxLength={500}
                   value={draft.seriesName}
@@ -499,7 +500,7 @@ export default function TimelineEntryEditor({
               </span>
 
               <div className="universe-order-title">
-                <strong>{entry.title}</strong>
+                <strong translate="no">{entry.title}</strong>
                 <span className={
                   entry.missing ? "universe-missing" : "universe-muted"
                 }>
