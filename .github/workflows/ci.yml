@@ -17,12 +17,13 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
-      - name: Format
-        run: test -z "$(gofmt -d backend/internal/coverid backend/internal/offline/cover_candidates.go backend/internal/database/cover_matches.go | tee /dev/stderr)"
       - run: go vet ./...
         working-directory: backend
       - run: go test ./...
         working-directory: backend
+      - name: Format
+        if: always()
+        run: test -z "$(gofmt -d backend/internal/coverid backend/internal/offline/cover_candidates.go backend/internal/database/cover_matches.go | tee /dev/stderr)"
 
   build:
     runs-on: ubuntu-latest

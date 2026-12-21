@@ -28,16 +28,16 @@ import (
 func TestParseName(t *testing.T) {
 	for name, want := range map[string]string{
 		`DC Comics\Green Lantern\Green_Lantern_Sonderband_02_-_Monster_(Panini))(2006)(c2c).cbr`: "green lantern sonderband|2|2006|panini|de",
-		"JLA - Die neue Gerechtigkeitsliga  Dino  01.cbr":                                         "jla neue gerechtigkeitsliga|1|0|dino|de",
-		"JLA_Sonderband_(Dino_1997)_21.cbr":                                                       "jla sonderband|21|1997|dino|de",
-		"JLA_Sonderband_11_-_Syndikat_(Panini2006).cbr":                                           "jla sonderband|11|2006|panini|de",
-		"Lobo.040.(1997).(digital-Empire).Comic.eBook-BettyBoop.cbr":                              "lobo|40|1997||en",
-		"Superman 23.1 - Bizarro (2013) (Digital).cbr":                                            "superman|23.1|2013||en",
-		"Superman 00 (2012) (Two Covers).cbr":                                                     "superman|0|2012||",
-		"LOBO#001.cbr":                                                                            "lobo|1|0||",
-		"Die Rächer 5.cbz":                                                                        "raecher|5|0||",
-		"JLA 11-15 (1997) (Digital) (TPB).cbz":                                                    "",
-		"Lobo - Lobo vs. Superman.cbz":                                                            "",
+		"JLA - Die neue Gerechtigkeitsliga  Dino  01.cbr":                                        "jla neue gerechtigkeitsliga|1|0|dino|de",
+		"JLA_Sonderband_(Dino_1997)_21.cbr":                                                      "jla sonderband|21|1997|dino|de",
+		"JLA_Sonderband_11_-_Syndikat_(Panini2006).cbr":                                          "jla sonderband|11|2006|panini|de",
+		"Lobo.040.(1997).(digital-Empire).Comic.eBook-BettyBoop.cbr":                             "lobo|40|1997||en",
+		"Superman 23.1 - Bizarro (2013) (Digital).cbr":                                           "superman|23.1|2013||en",
+		"Superman 00 (2012) (Two Covers).cbr":                                                    "superman|0|2012||",
+		"LOBO#001.cbr":                                                                           "lobo|1|0||",
+		"Die Rächer 5.cbz":                                                                       "raecher|5|0||",
+		"JLA 11-15 (1997) (Digital) (TPB).cbz":                                                   "",
+		"Lobo - Lobo vs. Superman.cbz":                                                           "",
 	} {
 		got := ""
 		if q, ok := parseName(name); ok {
