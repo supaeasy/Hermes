@@ -74,13 +74,13 @@ func loadIssueEditions(ctx context.Context, db *sql.DB, ids []string) (map[strin
 		e.IdentityEvidence = "catalog_match"
 		e.StartEvidence = "standalone_archive"
 		e.EndEvidence = "standalone_archive"
-		e.Status = "unresolved"
+		start := 1
+		e.PageStart = &start
+		e.Status = "verified"
+		// Pages are only counted when a comic is first opened.
 		if e.PageCount > 0 {
-			start := 1
 			end := e.PageCount
-			e.PageStart = &start
 			e.PageEnd = &end
-			e.Status = "verified"
 		}
 		result[id] = append(result[id], e)
 	}
@@ -158,6 +158,48 @@ func loadIssueEditions(ctx context.Context, db *sql.DB, ids []string) (map[strin
 	}
 	rows.Close()
 	return result, err
+}
+
+// journeyEditions adds the comics that contain an issue, such as its translation.
+// They open at their first page as long as the page the issue starts on is unknown.
+func journeyEditions(ctx context.Context, db *sql.DB, ids []string) (map[string][]IssueEdition, error) {
+	result, err := loadIssueEditions(ctx, db, ids)
+	if err != nil || len(ids) == 0 {
+		return result, err
+	}
+	args := make([]any, len(ids))
+	for i, id := range ids {
+		args[i] = id
+	}
+	marks := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
+	rows, err := db.QueryContext(ctx, `SELECT c.identity_hash,b.id,b.title,b.modified,b.size,b.page_count FROM catalog_comics c JOIN catalog_comic_matches m ON m.comic_id=c.id AND m.status='matched' AND m.evidence LIKE '%collected%' JOIN books b ON b.id=m.book_id AND b.available=1 CROSS JOIN catalog_matching_state state WHERE state.id=1 AND state.dirty=0 AND c.identity_hash IN (`+marks+`) ORDER BY b.id`, args...)
+	if err != nil {
+		return result, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		start := 1
+		e := IssueEdition{Segment: 1, PageStart: &start, IdentityEvidence: "collected_edition", StartEvidence: "archive_start", Status: "verified"}
+		if err = rows.Scan(&id, &e.BookID, &e.Title, &e.Modified, &e.Size, &e.PageCount); err != nil {
+			return result, err
+		}
+		known := false
+		for i, existing := range result[id] {
+			if existing.BookID != e.BookID {
+				continue
+			}
+			known = true
+			if existing.Status == "unresolved" && existing.IdentityEvidence == "collected_edition" {
+				e.Segment, e.CoverPage, e.CoverEvidence = existing.Segment, existing.CoverPage, existing.CoverEvidence
+				result[id][i] = e
+			}
+		}
+		if !known {
+			result[id] = append(result[id], e)
+		}
+	}
+	return result, rows.Err()
 }
 
 // SaveIssueSegment validates a deliberate administrator correction against the

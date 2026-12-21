@@ -40,5 +40,5 @@ export async function journeyBook(journey: Journey, step: JourneyStep, chosen?: 
  const page=resume && saved && saved.bookId===book.id && saved.modified===book.modified && saved.size===book.size && saved.page>=edition.pageStart && saved.page<=(edition.pageEnd??book.pageCount) ? saved.page : edition.pageStart;
  await saveJourneyResume(journey.id,step.id,book.id,page,book.modified,book.size,signal);
  return {...book, readerEntry: {page, sourceModified: book.modified, sourceSize: book.size,
-  journey: {id: journey.id, stepId: step.id, issueId: step.issueId, name: journey.name, position: step.position, total: journey.total, start:edition.pageStart, end: edition.pageEnd}}};
+  journey: {id: journey.id, stepId: step.id, issueId: step.issueId, name: journey.name, position: step.position, total: journey.total, start:edition.pageStart, end: edition.pageEnd ?? (edition.endEvidence === "standalone_archive" ? book.pageCount : null)}}};
 }

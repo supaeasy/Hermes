@@ -149,12 +149,12 @@ func SaveJourneyResume(ctx context.Context, db *sql.DB, user, id, step string, r
 	if err := db.QueryRowContext(ctx, `SELECT s.issue_id FROM journey_steps s JOIN user_journeys u ON u.journey_id=s.journey_id AND u.user_id=? WHERE s.journey_id=? AND s.id=? AND s.active=1`, user, id, step).Scan(&issue); err != nil {
 		return err
 	}
-	editions, err := GetIssueEditions(ctx, db, issue)
+	editions, err := journeyEditions(ctx, db, []string{issue})
 	if err != nil {
 		return err
 	}
 	valid := false
-	for _, e := range editions {
+	for _, e := range editions[issue] {
 		if e.BookID == resume.BookID && e.Status == "verified" && e.PageStart != nil && resume.Page >= *e.PageStart && resume.Page <= e.PageCount && (e.PageEnd == nil || resume.Page <= *e.PageEnd) && resume.Modified == e.Modified && resume.Size == e.Size {
 			valid = true
 			break
@@ -229,7 +229,7 @@ func GetJourney(ctx context.Context, db *sql.DB, user, id string, offset, limit 
 	for i, s := range result.Steps {
 		ids[i] = s.IssueID
 	}
-	editions, err := loadIssueEditions(ctx, db, ids)
+	editions, err := journeyEditions(ctx, db, ids)
 	if err != nil {
 		return result, err
 	}
