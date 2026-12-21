@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import BookCard from "../components/BookCard";
 import BatchArtworkEditor from "../components/BatchArtworkEditor";
+import MissingIssues from "../components/MissingIssues";
 import { useCover } from "../hooks/useCover";
 import {
   getSeriesDetail,
@@ -290,6 +291,8 @@ export default function SeriesDetailPage({
               />
             ))}
           </div>
+
+          <MissingIssues seriesId={current.id} refreshKey={refreshKey} />
         </>
       )}
     </>

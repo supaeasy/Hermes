@@ -10,6 +10,7 @@ import { useCover } from "../hooks/useCover";
 import BookCard from "../components/BookCard";
 import CollectionIssueNavigator from "../components/CollectionIssueNavigator";
 import ChronologyViewer from "../components/ChronologyViewer";
+import ChronologyGrid from "../components/ChronologyGrid";
 import RealityExplorer, { type RealityExplorerHandle } from "../components/RealityExplorer";
 
 import ReadingOrdersPanel from "../components/ReadingOrdersPanel";
@@ -28,7 +29,7 @@ type Props = {
   refreshKey: number;
 };
 
-const PAGE_SIZE = 48;
+const PAGE_SIZE = 200;
 
 /** Visual accents identify franchises without requiring remote artwork. */
 const UNIVERSE_COLORS: Record<string, string> = {
@@ -184,6 +185,13 @@ function ContinuityPanel({
   }, [universeId, selected]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [layout, setLayout] = useState(
+    () => readUniversePreference("layout") === "map" ? "map" : "grid",
+  );
+
+  useEffect(() => {
+    writeUniversePreference("layout", layout);
+  }, [layout]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -250,6 +258,15 @@ function ContinuityPanel({
               </select>
             </label>
 
+            <div className="chronology-layout-toggle" role="group" aria-label="Timeline layout">
+              <button type="button" aria-pressed={layout === "grid"} onClick={() => setLayout("grid")}>
+                Grid
+              </button>
+              <button type="button" aria-pressed={layout === "map"} onClick={() => setLayout("map")}>
+                Map
+              </button>
+            </div>
+
             {continuity && (
               <span className="cosmic-continuity-coverage">
                 {continuity.placementCount} stories
@@ -261,12 +278,21 @@ function ContinuityPanel({
 
           {continuity && (
             <div className="cosmic-continuity-detail">
-              <ChronologyViewer
-                key={continuity.id}
-                continuityId={continuity.id}
-                refreshKey={refreshKey}
-                onOpen={onOpen}
-              />
+              {layout === "grid" ? (
+                <ChronologyGrid
+                  key={continuity.id}
+                  continuityId={continuity.id}
+                  refreshKey={refreshKey}
+                  onOpen={onOpen}
+                />
+              ) : (
+                <ChronologyViewer
+                  key={continuity.id}
+                  continuityId={continuity.id}
+                  refreshKey={refreshKey}
+                  onOpen={onOpen}
+                />
+              )}
             </div>
           )}
         </>
@@ -325,8 +351,14 @@ function UniverseCollection({
   ]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const sentinel = useRef<HTMLDivElement>(null);
 
   const color = UNIVERSE_COLORS[universe.id] || "#9d9ac4";
+
+  // A changed reading state reloads from the start.
+  useEffect(() => {
+    setPage(0);
+  }, [revision, refreshKey]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -348,7 +380,7 @@ function UniverseCollection({
 
     const controller = new AbortController();
 
-    setLoading(true);
+    setLoading(page === 0);
     setError("");
 
     getUniverseBooks(
@@ -361,12 +393,10 @@ function UniverseCollection({
       .then(data => {
         if (controller.signal.aborted) return;
 
-        if (data.books.length === 0 && page > 0) {
-          setPage(previous => previous - 1);
-        } else {
-          loadedCollectionKey.current = collectionKey;
-          setResult(data);
-        }
+        loadedCollectionKey.current = collectionKey;
+        setResult(previous => page === 0 || !previous
+          ? data
+          : { ...data, books: [...previous.books, ...data.books] });
       })
       .catch(error => {
         if (!controller.signal.aborted) {
@@ -381,6 +411,21 @@ function UniverseCollection({
 
     return () => controller.abort();
   }, [universe.id, query, page, revision, refreshKey, view, collectionKey]);
+
+  const more = Boolean(result) && (result?.books.length ?? 0) < (result?.total ?? 0);
+
+  useEffect(() => {
+    if (!more || loading || view !== "books" || !sentinel.current) return;
+
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        setPage(value => value + 1);
+      }
+    }, { rootMargin: "800px" });
+
+    observer.observe(sentinel.current);
+    return () => observer.disconnect();
+  }, [more, loading, view, result]);
 
   return (
     <section className={`cosmic-collection cosmic-workspace ${
@@ -569,27 +614,10 @@ function UniverseCollection({
                 ))}
               </div>
 
-
-<div className="pagination">
-                <button
-                  disabled={page === 0}
-                  onClick={() => setPage(value => value - 1)}
-                >
-                  Previous
-                </button>
-
-                <span>
-                  Page {page + 1} of {
-                    Math.max(1, Math.ceil(result.total / PAGE_SIZE))
-                  }
-                </span>
-
-                <button
-                  disabled={(page + 1) * PAGE_SIZE >= result.total}
-                  onClick={() => setPage(value => value + 1)}
-                >
-                  Next
-                </button>
+              <div ref={sentinel} className="chronology-grid-footer" role="status">
+                <span>{result.books.length}</span>
+                {" / "}
+                <span>{result.total}</span>
               </div>
             </>
           ) : (

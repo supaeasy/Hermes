@@ -1,0 +1,147 @@
+/* Whole continuity as a wrapping grid, grouped by year or series. */
+
+.chronology-grid-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.chronology-grid-body.has-inspector {
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+}
+
+.chronology-grid-body.has-inspector .timeline-inspector-dock {
+  position: sticky;
+  top: 16px;
+}
+
+.chronology-grid-group h3 {
+  margin: 22px 0 10px;
+  font-size: 0.95rem;
+  color: var(--text-muted, #a7a3c2);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding-bottom: 6px;
+}
+
+.chronology-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 14px;
+}
+
+.chronology-grid-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chronology-grid-card[aria-pressed="true"] .chronology-grid-cover {
+  outline: 2px solid var(--accent, #f5c344);
+  outline-offset: 2px;
+}
+
+.chronology-grid-cover {
+  position: relative;
+  display: block;
+  aspect-ratio: 2 / 3;
+  border-radius: 8px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.chronology-grid-cover > img,
+.catalog-cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.catalog-cover img {
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.catalog-cover img.catalog-cover-loaded {
+  opacity: 1;
+}
+
+/* Issues that are not in the library. */
+.catalog-cover-missing img.catalog-cover-loaded {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+.chronology-grid-missing .chronology-grid-placeholder {
+  opacity: 0.55;
+}
+
+.chronology-grid-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  padding: 8px;
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--text-muted, #a7a3c2);
+}
+
+.chronology-grid-placeholder strong {
+  font-size: 1.1rem;
+  color: var(--text, #fff);
+}
+
+.chronology-grid-status {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 0.68rem;
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+}
+
+.chronology-grid-absent {
+  color: #c9c6d9;
+}
+
+.chronology-grid-title {
+  font-size: 0.8rem;
+  line-height: 1.25;
+}
+
+.chronology-grid-footer {
+  margin: 24px 0;
+  text-align: center;
+  color: var(--text-muted, #a7a3c2);
+  font-size: 0.85rem;
+}
+
+.catalog-cover-toggle[aria-pressed="true"] {
+  border-color: var(--accent, #f5c344);
+  color: var(--accent, #f5c344);
+}
+
+.chronology-layout-toggle {
+  display: inline-flex;
+  gap: 4px;
+}
+
+@media (max-width: 900px) {
+  .chronology-grid-body.has-inspector {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

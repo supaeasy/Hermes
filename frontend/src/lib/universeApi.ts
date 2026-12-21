@@ -70,6 +70,8 @@ export type ChronologyNode = {
   completed: boolean;
   currentPage: number;
   notes: string;
+  /** Grand Comics Database issue, when it is certain. */
+  catalogIssueId?: number;
 };
 
 /** Bounded fictional chronology response. */
