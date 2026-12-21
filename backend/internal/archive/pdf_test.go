@@ -24,6 +24,7 @@ func TestPDF(t *testing.T) {
 	}
 
 	root := t.TempDir()
+	t.Setenv("HERMES_ALLOWED_ROOTS", root)
 	filename := filepath.Join(root, "comic.pdf")
 	if err := os.WriteFile(filename, []byte(twoPagePDF), 0o600); err != nil {
 		t.Fatal(err)
