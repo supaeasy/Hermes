@@ -54,6 +54,9 @@ header {
   overflow: auto;
   text-align: center;
   background: #050505;
+  /* Two quick taps turn two pages instead of zooming. */
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .comic {

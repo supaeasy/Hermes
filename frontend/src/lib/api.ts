@@ -681,6 +681,47 @@ export function getCoverRecognitionResults(
   );
 }
 
+/** A catalog issue that could be a comic; the likeliest come first. */
+export type MatchCandidate = {
+  issueId: number;
+  series: string;
+  startYear: number | null;
+  number: string;
+  title: string;
+  publisher: string;
+  date: string;
+  language: string;
+};
+
+export type MatchSimilarity = "same" | "similar" | "different";
+
+/** Lists issues similar to a search or, without one, to the file name. */
+export function getMatchCandidates(id: string, search: string, signal?: AbortSignal) {
+  return libraryRequest<MatchCandidate[]>(
+    `/api/books/${encodeURIComponent(id)}/candidates?search=${encodeURIComponent(search)}`,
+    { signal, cache: "no-store" }
+  );
+}
+
+/** Compares a comic with a published cover that was loaded before. */
+export function getMatchSimilarity(id: string, issueId: number) {
+  return libraryRequest<{ similarity: MatchSimilarity }>(
+    `/api/books/${encodeURIComponent(id)}/candidates/${issueId}/similarity`
+  );
+}
+
+/** Identifies a comic as the given catalog issue. */
+export function assignMatch(id: string, issueId: number) {
+  return libraryRequest<{ ok: boolean }>(
+    `/api/books/${encodeURIComponent(id)}/match`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ issueId }),
+    }
+  );
+}
+
 /** Pauses or resumes recognition, or repeats failed comics. */
 export function controlCoverRecognition(
   action: "pause" | "resume" | "retry"

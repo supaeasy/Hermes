@@ -80,6 +80,23 @@ export function previousSpread(
 }
 
 /**
+ * Decides what a tap on the page does: the outer thirds turn the page,
+ * the middle shows or hides the controls.
+ * @param position - Horizontal position from 0 (left) to 1 (right).
+ * @param preferences - Reading direction.
+ */
+export function tapAction(
+  position: number,
+  preferences: ReaderPreferences
+): "forward" | "backward" | "controls" {
+  if (position >= 1 / 3 && position <= 2 / 3) return "controls";
+
+  return (position > 0.5) === (preferences.direction !== "rtl")
+    ? "forward"
+    : "backward";
+}
+
+/**
  * Copies the logical spread and reverses it for RTL display.
  * @param pages - Logical page numbers.
  * @param preferences - Reading direction.

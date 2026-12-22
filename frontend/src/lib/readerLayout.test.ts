@@ -4,6 +4,7 @@ import {
   getSpread,
   nextSpread,
   previousSpread,
+  tapAction,
   visualOrder,
 } from "./readerLayout";
 
@@ -153,5 +154,17 @@ describe("Automatic landscape detection", () => {
   it("handles unknown image dimensions", () => {
     expect(resolveSpread(2, 6, new Map(), true))
       .toEqual([2]);
+  });
+});
+
+describe("tapAction", () => {
+  it("turns pages at the sides and keeps the middle for the controls", () => {
+    const at = (position: number, direction: "ltr" | "rtl") =>
+      tapAction(position, { ...single, direction });
+
+    expect([0.1, 0.5, 0.9].map(position => at(position, "ltr")))
+      .toEqual(["backward", "controls", "forward"]);
+    expect([0.1, 0.5, 0.9].map(position => at(position, "rtl")))
+      .toEqual(["forward", "controls", "backward"]);
   });
 });

@@ -96,7 +96,7 @@ The screenshots were taken with v0.6.0 and show a development library. Comic art
 - Read CBZ and CBR archives directly, including multi-gigabyte omnibuses.
 - Use Hermes in English or German (Settings → Appearance) and filter the library by the language of the comics. Texts of new components need an entry in `frontend/src/i18n/german.ts`; a test finds missing ones.
 - Read PDF files like comics: covers, progress, cover recognition and reading orders included. Needs `pdfinfo` and `pdftoppm` from [Poppler](https://poppler.freedesktop.org/) on the `PATH` (included in the Docker image).
-- Single-page, double-page and vertical layouts, with manga reading direction, zoom and fullscreen.
+- Single-page, double-page and vertical layouts, with manga reading direction, zoom and fullscreen. In fullscreen, tap the left or right side to turn the page and the middle to show the controls.
 - Smooth page transitions, nearby-page prefetching and saved progress.
 - Continue Reading, with buttons to mark comics in progress as read or unread.
 - Several files of the same issue form a stack: choose the version to read, and delete the ones you do not need.

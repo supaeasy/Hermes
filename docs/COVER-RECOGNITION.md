@@ -14,6 +14,15 @@ How it works:
 4. Translated comics join the DC or Marvel universe through the originals they reprint according
    to the catalog, or through an original series with the same title.
 
+## Assigning an issue by hand
+
+Administrators can choose the issue of any comic: under Settings → Cover Recognition, or with
+"Assign an issue" in the menu of a comic. Hermes lists catalog issues with a similar title and the
+same number and shows their published covers next to the first page. The search field finds other
+titles, such as `Batman 20`. The choice also replaces embedded series data and is never overwritten by
+recognition; corrections under "Edit metadata" still win. Each cover shown for the first time costs
+one GCD request.
+
 ## Original issues
 
 Translated comics and collections are then linked to the original issues inside, so that reading
@@ -38,4 +47,4 @@ Progress, results, pause and start are under Settings → Cover Recognition.
 - Names without a number are only compared with one-shots.
 - Issues without a fitting cover at GCD, such as other editions, are identified by their name if the
   issues next to them in the folder all belong to one series, or if title and year fit only one
-  catalog entry without a cover. All others stay unmatched and are checked again with a newer catalog.
+  catalog entry without a cover. All others stay unmatched until you assign an issue, and are checked again with a newer catalog.

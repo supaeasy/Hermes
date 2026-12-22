@@ -1657,6 +1657,11 @@ button.library-brand:focus-visible {
   overflow-wrap: anywhere;
 }
 
+.recognition-results button {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+
 .recognition-results span {
   color: var(--theme-muted);
 }
@@ -3548,4 +3553,60 @@ button.library-brand:focus-visible {
 
 .version-loading {
   padding: 0 24px 24px;
+}
+
+/* Assigning a catalog issue by hand. */
+
+.match-dialog {
+  width: min(680px, calc(100vw - 32px));
+}
+
+.match-dialog .version-loading,
+.match-done {
+  padding: 18px 24px 24px;
+}
+
+.match-own {
+  background: color-mix(in srgb, var(--theme-text) 5%, transparent);
+}
+
+.match-search {
+  display: flex;
+  gap: 8px;
+  padding: 18px 24px;
+  border-top: 1px solid var(--theme-border);
+}
+
+.match-search input {
+  flex: 1;
+  min-width: 0;
+}
+
+.match-details {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.match-details > span {
+  font-size: 13px;
+  color: var(--theme-muted);
+}
+
+.match-details > .match-similarity[data-kind="same"] {
+  color: #4ade80;
+  font-weight: 600;
+}
+
+.match-cover-missing {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 2 / 3;
+  padding: 8px;
+  font-size: 12px;
+  text-align: center;
+  color: var(--theme-muted);
+  border: 1px dashed var(--theme-border);
+  border-radius: 6px;
 }

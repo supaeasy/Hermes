@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import MatchDialog from "./MatchDialog";
 import {
   controlCoverRecognition,
   getCoverRecognition,
@@ -48,6 +49,8 @@ export default function CoverRecognitionSettings() {
   const [status, setStatus] = useState<CoverRecognitionStatus | null>(null);
   const [view, setView] = useState<"unmatched" | "matched">("unmatched");
   const [results, setResults] = useState<CoverRecognitionResult[] | null>(null);
+  const [matching, setMatching] = useState<CoverRecognitionResult | null>(null);
+  const [reload, setReload] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -97,7 +100,7 @@ export default function CoverRecognitionSettings() {
       });
 
     return () => controller.abort();
-  }, [view, count]);
+  }, [view, count, reload]);
 
   async function control(action: "pause" | "resume" | "retry") {
     setBusy(true);
@@ -255,7 +258,7 @@ export default function CoverRecognitionSettings() {
                 <p>
                   {view === "matched"
                     ? "The least similar covers come first."
-                    : "Use Edit metadata in a comic to enter its details by hand."}
+                    : "Choose the right issue from similar ones, or search the catalog."}
                 </p>
                 <ul className="recognition-results">
                   {results.map(result => (
@@ -269,7 +272,11 @@ export default function CoverRecognitionSettings() {
                       {result.reason === "name" && (
                         <span>Identified by name, because this cover is not published</span>
                       )}
+                      {result.reason === "manual" && <span>Assigned by hand</span>}
                       {result.contents && <span>Contains {result.contents}</span>}
+                      <button type="button" onClick={() => setMatching(result)}>
+                        {view === "matched" ? "Change issue" : "Assign an issue"}
+                      </button>
                     </li>
                   ))}
                 </ul>
@@ -277,6 +284,15 @@ export default function CoverRecognitionSettings() {
             )}
           </div>
         </>
+      )}
+
+      {matching && (
+        <MatchDialog
+          bookId={matching.bookId}
+          file={matching.file}
+          onClose={() => setMatching(null)}
+          onSaved={() => setReload(value => value + 1)}
+        />
       )}
     </section>
   );

@@ -14,6 +14,7 @@ import {
   getSpread,
   nextSpread,
   previousSpread,
+  tapAction,
   visualOrder,
 } from "../lib/readerLayout";
 import {
@@ -81,7 +82,7 @@ export default function ReaderPage({
     function syncFullscreen() {
       const active = !!document.fullscreenElement;
       setFullscreen(active);
-      setImmersive(active);
+      setImmersive(false);
     }
 
     document.addEventListener("fullscreenchange", syncFullscreen);
@@ -98,13 +99,25 @@ export default function ReaderPage({
   useEffect(() => {
     if (!fullscreen || settingsOpen) return;
 
+    if (immersive) {
+      /**
+       * Shows the controls for a moving mouse; fingers tap the middle instead.
+       */
+      function revealControls(event: PointerEvent) {
+        if (event.pointerType === "mouse") setImmersive(false);
+      }
+
+      window.addEventListener("pointermove", revealControls);
+
+      return () => window.removeEventListener("pointermove", revealControls);
+    }
+
     let timer: number;
 
     /**
-     * Shows reader controls and restarts the three-second immersive timeout.
+     * Hides the controls three seconds after they were last used.
      */
-    function revealControls() {
-      setImmersive(false);
+    function hideLater() {
       window.clearTimeout(timer);
 
       timer = window.setTimeout(() => {
@@ -112,17 +125,17 @@ export default function ReaderPage({
       }, 3000);
     }
 
-    revealControls();
+    hideLater();
 
-    window.addEventListener("pointermove", revealControls);
-    window.addEventListener("pointerdown", revealControls);
+    window.addEventListener("pointermove", hideLater);
+    window.addEventListener("pointerdown", hideLater);
 
     return () => {
       window.clearTimeout(timer);
-      window.removeEventListener("pointermove", revealControls);
-      window.removeEventListener("pointerdown", revealControls);
+      window.removeEventListener("pointermove", hideLater);
+      window.removeEventListener("pointerdown", hideLater);
     };
-  }, [fullscreen, settingsOpen]);
+  }, [fullscreen, settingsOpen, immersive]);
 
   const vertical = preferences.layout === "vertical";
   const [verticalStart, setVerticalStart] = useState<number | null>(null);
@@ -614,6 +627,22 @@ export default function ReaderPage({
   }, [book, page, preferences, settingsOpen, spreadKey, dimensionsReady]);
 
   /**
+   * Turns the page or toggles the controls while reading without distraction.
+   */
+  function onTap(event: React.MouseEvent<HTMLElement>) {
+    if (!(fullscreen || immersive) || settingsOpen) return;
+    // Buttons inside the page, such as "Retry page", keep their function.
+    if (event.target instanceof Element && event.target.closest("button")) return;
+
+    const area = event.currentTarget.getBoundingClientRect();
+    const action = tapAction((event.clientX - area.left) / area.width, preferences);
+
+    if (action === "controls") setImmersive(value => !value);
+    else if (action === "forward") navigateForward();
+    else navigateBackward();
+  }
+
+  /**
    * Requests fullscreen for the application container or exits existing fullscreen.
    */
   function toggleFullscreen() {
@@ -706,7 +735,7 @@ export default function ReaderPage({
         />
       )}
 
-      <main className={`reader ${vertical ? "reader-vertical" : ""}`}>
+      <main className={`reader ${vertical ? "reader-vertical" : ""}`} onClick={onTap}>
         {error ? (
           <div className="loading">{error}</div>
         ) : vertical && book ? (

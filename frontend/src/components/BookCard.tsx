@@ -1,4 +1,5 @@
 import { getBookTimelines, showInTimeline, type BookTimeline } from "../lib/timelineFocus";
+import MatchDialog from "./MatchDialog";
 import MetadataEditor from "./MetadataEditor";
 import { isAdministrator } from "../lib/authSession";
 import { useArchivePreparation } from "../hooks/useArchivePreparation";
@@ -34,6 +35,7 @@ export default function BookCard({
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [metadataOpen, setMetadataOpen] = useState(false);
+  const [matchOpen, setMatchOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [timelines, setTimelines] = useState<BookTimeline[] | null>(null);
@@ -317,11 +319,32 @@ export default function BookCard({
                 &#9998; Edit metadata
               </button>
 
+              <button
+                type="button"
+                hidden={!isAdministrator()}
+                disabled={busy}
+                onClick={() => {
+                  setMenuOpen(false);
+                  setMatchOpen(true);
+                }}
+              >
+                &#8981; Assign an issue
+              </button>
+
               {busy && <small>Saving...</small>}
               {error && <small role="alert">{error}</small>}
             </div>
           )}
         </div>
+      )}
+
+      {matchOpen && (
+        <MatchDialog
+          bookId={book.id}
+          file={book.relativePath}
+          onClose={() => setMatchOpen(false)}
+          onSaved={onProgressChange}
+        />
       )}
 
       {metadataOpen && (
