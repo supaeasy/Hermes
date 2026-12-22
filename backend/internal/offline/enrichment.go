@@ -140,7 +140,7 @@ func (p *Provider) EnrichCollectedEdition(
 
 	input := database.CollectedEdition{
 		BookID: bookID,
-		Source: "Grand Comics Database " + p.Snapshot + " (whole issues or complete indexed stories)",
+		Source: "Grand Comics Database " + p.Snapshot + " (whole issues or most of their stories)",
 		Reference: fmt.Sprintf(
 			"https://www.comics.org/issue/%d/",
 			edition.ID,
@@ -259,24 +259,16 @@ func (p *Provider) ReprintedIssues(
 		return nil, 0, err
 	}
 
-	coverage, err := p.ListStoryCoverage(ctx, editionID)
+	reprinted, err := p.listMostlyReprinted(ctx, editionID)
 	if err != nil {
 		return nil, 0, err
-	}
-
-	completeStories := make(map[int64]bool)
-
-	for _, item := range coverage {
-		if item.Complete() {
-			completeStories[item.IssueID] = true
-		}
 	}
 
 	issues = make([]database.CollectedIssue, 0)
 	seen := make(map[int64]bool)
 
 	for _, link := range links {
-		if (!link.WholeIssue && !completeStories[link.OriginIssueID]) ||
+		if (!link.WholeIssue && !reprinted[link.OriginIssueID]) ||
 			link.StartYearUncertain ||
 			link.OriginalVariant ||
 			strings.EqualFold(

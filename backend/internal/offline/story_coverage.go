@@ -1,107 +1,56 @@
 package offline
 
-import (
-	"context"
-	"fmt"
-)
+import "context"
 
-// StoryCoverage describes documented reproduction of
-// original comic stories, excluding covers and supplements.
-type StoryCoverage struct {
-	IssueID    int64
-	Reproduced int
-	Required   int
-}
-
-// Complete reports whether all indexed comic stories
-// have qualifying reproduction evidence.
-func (s StoryCoverage) Complete() bool {
-	return s.Required > 0 &&
-		s.Reproduced == s.Required
-}
-
-// ListStoryCoverage identifies complete and incomplete
-// story reproduction within a catalog collected edition.
-//
-// Equal, certain page counts and explicit story links
-// are required. This does not establish page offsets,
-// original cover availability or physical archive contents.
-func (p *Provider) ListStoryCoverage(
-	ctx context.Context,
-	editionID int64,
-) ([]StoryCoverage, error) {
-	if editionID <= 0 {
-		return nil, fmt.Errorf("invalid edition ID")
-	}
-
+// listMostlyReprinted returns the original issues whose stories an
+// edition reprints for the most part. Translations drop or add single
+// pages and leave out backup stories; a story split between two
+// editions does not count.
+func (p *Provider) listMostlyReprinted(ctx context.Context, editionID int64) (map[int64]bool, error) {
+	// A story of unknown length may be the main one.
 	rows, err := p.db.QueryContext(ctx, `
-WITH linked AS (
-    SELECT DISTINCT
-        origin.issue_id AS issue_id,
-        origin.id AS story_id
+WITH reprinted AS (
+    SELECT DISTINCT origin.issue_id, origin.id, origin.page_count
     FROM stories target
     JOIN reprints r ON r.target_id = target.id
     JOIN stories origin ON origin.id = r.origin_id
+    JOIN issues oi ON oi.id = origin.issue_id
+    JOIN series os ON os.id = oi.series_id
+    JOIN issues ti ON ti.id = target.issue_id
+    JOIN series ts ON ts.id = ti.series_id
     WHERE target.issue_id = ?
       AND origin.issue_id != target.issue_id
       AND origin.type_id = 19
       AND target.type_id = 19
       AND TRIM(COALESCE(r.notes, '')) = ''
       AND origin.page_count > 0
-      AND origin.page_count = target.page_count
-      AND COALESCE(origin.page_count_uncertain, 0) = 0
-      AND COALESCE(target.page_count_uncertain, 0) = 0
-),
-coverage AS (
-    SELECT
-        l.issue_id,
-        COUNT(DISTINCT l.story_id) AS reproduced,
-        (
-            SELECT COUNT(*)
-            FROM stories st
-            WHERE st.issue_id = l.issue_id
-              AND st.type_id = 19
-        ) AS required
-    FROM linked l
-    GROUP BY l.issue_id
+      AND target.page_count >= 0.9 * origin.page_count
+      -- An earlier translation is not the original.
+      AND (os.language_id = 25 OR os.language_id IS NOT ts.language_id)
 )
-SELECT
-    c.issue_id,
-    c.reproduced,
-    c.required
-FROM coverage c
-JOIN issues i ON i.id = c.issue_id
-WHERE i.variant_of_id IS NULL
-ORDER BY c.issue_id
-LIMIT 10001
-`, editionID)
-
+SELECT issue_id
+FROM reprinted
+GROUP BY issue_id
+HAVING 2 * SUM(page_count) > (
+    SELECT SUM(COALESCE(st.page_count, 1000))
+    FROM stories st
+    WHERE st.issue_id = reprinted.issue_id AND st.type_id = 19
+)`, editionID)
 	if err != nil {
 		return nil, err
 	}
 
 	defer rows.Close()
 
-	result := make([]StoryCoverage, 0)
+	result := make(map[int64]bool)
 
 	for rows.Next() {
-		var item StoryCoverage
-
-		if err := rows.Scan(
-			&item.IssueID,
-			&item.Reproduced,
-			&item.Required,
-		); err != nil {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
 
-		result = append(result, item)
-
-		if len(result) > 10000 {
-			return nil, fmt.Errorf(
-				"story coverage limit exceeded",
-			)
-		}
+		result[id] = true
 	}
 
 	return result, rows.Err()

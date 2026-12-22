@@ -147,6 +147,19 @@ INSERT INTO issues VALUES (1101, 110, '151', '', '1965-03-00', '', NULL, 151),
     (1151, 111, '151', '', '1999-08-00', '', NULL, 151), (1152, 111, '152', '', '1999-09-00', '', NULL, 152),
     (1237, 120, '37', '', '2000-04-00', '', NULL, 37), (1213, 120, '13', '', '1997-12-00', '', NULL, 13),
     (1309, 130, '9', '', '1997-06-00', '', NULL, 9);
+INSERT INTO series VALUES (140, 'Secret Origins', 1, 2014, 0, 25, ''), (141, 'Secret Origins', 1, 2015, 0, 25, 'collected edition'),
+    (142, 'Justice League of America', 1, 2015, 0, 25, ''), (143, 'Convergence Justice League of America', 1, 2015, 0, 25, ''),
+    (144, 'DC Comics Presents', 1, 1978, 0, 25, ''), (145, 'The Kingdom', 1, 1999, 0, 25, ''),
+    (146, 'The Kingdom: Offspring', 1, 1999, 0, 25, ''), (147, 'Gog (Villains)', 1, 1998, 0, 25, ''),
+    (148, 'Superboy / Risk Double-Shot', 1, 1998, 0, 25, ''), (149, 'Justice League of America', 1, 2013, 0, 25, ''),
+    (150, 'Teen Titans', 1, 2011, 0, 25, ''), (151, 'Justice League of America', 1, 2017, 0, 25, '');
+INSERT INTO issues VALUES (1401, 140, '1', '', '2014-06-00', '', NULL, 1), (1411, 141, '1', '', '2015-06-00', '', NULL, 1),
+    (1421, 142, '1', '', '2015-08-00', '', NULL, 1), (1431, 143, '1', '', '2015-06-00', '', NULL, 1),
+    (1432, 143, '2', '', '2015-07-00', '', NULL, 2), (1441, 144, '26', '', '1980-10-00', '', NULL, 26),
+    (1451, 145, '1', '', '1999-02-00', '', NULL, 1), (1452, 145, '2', '', '1999-02-00', '', NULL, 2),
+    (1461, 146, '1', '', '1999-02-00', '', NULL, 1), (1471, 147, '1', '', '1998-02-00', '', NULL, 1),
+    (1481, 148, '1', '', '1998-02-00', '', NULL, 1), (1491, 149, '7.4', '', '2013-11-00', '', NULL, 1),
+    (1501, 150, '22', '', '2013-09-00', '', NULL, 1), (1511, 151, '1', '', '2017-04-00', '', NULL, 1);
 INSERT INTO issues VALUES (801, 80, '1', '', '1999-11-00', '', NULL, 1),
     (802, 80, '2', '', '1999-12-00', '', NULL, 2), (803, 80, '3', '', '2000-01-00', '', NULL, 3);
 CREATE TABLE issue_details (issue_id INTEGER PRIMARY KEY, title TEXT, imprint TEXT, writer TEXT,
@@ -229,9 +242,13 @@ func TestFindOriginals(t *testing.T) {
 		"Hitman 1\nHITMAN2\nApril 1996 Mai 1996 originally published in Hitman #1-2": "Hitman #1, Hitman #2",
 		"Lobo 7\nDezember 1993":                                                      "", // No such issue.
 		"originally published as Batman Beyond #1-3.":                                "Batman Beyond #1, Batman Beyond #2, Batman Beyond #3",
-		"Batman Beyond #1-9 originally published":                                    "", // Incomplete range.
+		"Batman Beyond #1-9 originally published":                                    "",                  // Incomplete range.
+		"Secret Origins 1 (I)\nJuni 2014\nDivergence\nJuni 2015":                     "Secret Origins #1", // Not the collection of 2015.
+		"In DC Comics Presents #26 (Oktober\n1980) präsentierten Autor":              "",                  // An article.
+		// The title starts in the line before.
+		"Convergence\nJustice League of America 1\nJuni 2015\n\nConvergence\nJustice League of America 2\nJuli 2015": "Convergence Justice League of America #1, Convergence Justice League of America #2",
 	} {
-		issues, err := provider.FindOriginals(context.Background(), text)
+		issues, _, err := provider.FindOriginals(context.Background(), text)
 		if got := describeIssues(issues); err != nil || got != want {
 			t.Errorf("%q: got %q, want %q, %v", text, got, want, err)
 		}
@@ -388,7 +405,18 @@ VALUES ('lobo', 7, 5, 2, 'completed');
 		t.Fatalf("universe %q, %v", universe, err)
 	}
 
-	// The German issue contains the original one.
+	// The German issue contains the original one. An earlier, different
+	// lookup in the catalog is replaced.
+	start := 1993
+	if err := database.SaveCollectedEdition(db, database.CollectedEdition{
+		BookID: "lobo", Source: "Grand Comics Database 2026-12-15", Reference: "file:LOBO#001.cbr",
+		SourceModified: 7, SourceSize: 5, Issues: []database.CollectedIssue{
+			{Comic: database.ComicReference{Series: "Lobo", Number: "9", NumberKind: "issue", StartYear: &start}},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
 	if err := worker.linkNext(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -673,7 +701,7 @@ Reserved. Originally published in the US in single magazine form in HITMAN #1-2,
 BATMAN BEYOND #3. Copyright © 1996, 1999 DC.`
 
 	// Read twice, as two passes of text recognition do.
-	issues, err := catalog.FindPublishedIn(context.Background(), notice+"\n"+notice)
+	issues, _, err := catalog.FindPublishedIn(context.Background(), notice+"\n"+notice)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -687,23 +715,54 @@ BATMAN BEYOND #3. Copyright © 1996, 1999 DC.`
 		t.Fatalf("got %v", got)
 	}
 
-	if issues, err := catalog.FindPublishedIn(context.Background(), "Originally published as HITMAN #1."); err != nil || len(issues) != 0 {
+	if issues, _, err := catalog.FindPublishedIn(context.Background(), "Originally published as HITMAN #1."); err != nil || len(issues) != 0 {
 		t.Fatalf("without a year: %v, %v", issues, err)
 	}
 
 	// The imprint of Dino comics, with story titles after the numbers.
-	issues, err = catalog.FindPublishedIn(context.Background(), dinoImprint)
+	issues, _, err = catalog.FindPublishedIn(context.Background(), dinoImprint)
 	if err != nil || describeIssues(issues) != "The Flash #151, The Flash #152" || *issues[0].Comic.StartYear != 1987 {
 		t.Fatalf("Dino imprint: %v, %v", describeIssues(issues), err)
 	}
 
 	// Tesseract reads the J of the italic "US-JLA" as a slash.
-	issues, err = catalog.FindPublishedIn(context.Background(), `Published under license from DC Comics, Reprints
+	issues, _, err = catalog.FindPublishedIn(context.Background(), `Published under license from DC Comics, Reprints
 US-/LA #13 “Rock Of Ages, Part 4 (of 6): Wasteland” (1997) and US-Teen Titans #9 “The Lost World of
 Skartaris, Part ı (of 3)” (1997).
 Copyright © 1998 DC Comics., All Rights reserved.`)
 	if err != nil || describeIssues(issues) != "JLA #13, Teen Titans #9" {
 		t.Fatalf("misread JLA: %v, %v", describeIssues(issues), err)
+	}
+
+	// Panini names the American publisher, and the title goes on in the
+	// next line.
+	issues, _, err = catalog.FindPublishedIn(context.Background(), `Originally published by DC Comics in the U.S. as CONVERGENCE
+JUSTICE LEAGUE OF AMERICA #1-2. Original U.S. editors: Brittany Holzherr, Marie Javins. Copyright © 2015, 2016 DC Comics.`)
+	if err != nil || describeIssues(issues) != "Convergence Justice League of America #1, Convergence Justice League of America #2" {
+		t.Fatalf("Panini notice: %v, %v", describeIssues(issues), err)
+	}
+
+	// The series of the named year goes before the one of the year after,
+	// and the FSC label is not part of a title.
+	issues, complete, err := catalog.FindPublishedIn(context.Background(), `Originally published by DC Comics in theU.S. as JUSTICE LEAGUE MIX OF
+AMERICA #1. Copyright © 2015, 2016 DC Comics.`)
+	if err != nil || !complete || describeIssues(issues) != "Justice League of America #1" || *issues[0].Comic.StartYear != 2015 {
+		t.Fatalf("named year: %v, %v, %v", describeIssues(issues), complete, err)
+	}
+
+	// Text recognition may lose a comma.
+	issues, complete, err = catalog.FindPublishedIn(context.Background(), `Originally published by DC Comics in the U.S. as JUSTICE LEAGUE OF
+AMERICA #7.4 TEEN TITANS #22. Copyright © 2013, 2014 DC Comics.`)
+	if err != nil || !complete || describeIssues(issues) != "Justice League of America #7.4, Teen Titans #22" {
+		t.Fatalf("lost comma: %v, %v, %v", describeIssues(issues), complete, err)
+	}
+
+	// One-shots have no number, and "The Kingdo" is a misprint.
+	issues, _, err = catalog.FindPublishedIn(context.Background(), `Reprints US-New Year´s Evil: Gog „The road to hell“ (1998),
+The Kingdo #1 „Never Ending, Never Slaughter“, The Kingdom: Offspring „Flexibility“, The Kingdom: Planet Krypton
+„Haunted“ & The Kingdom #2 „Mighty rivers“ (all 1999), Superboy/Risk Double-Shot ı. Copyright © 2000 DC Comics.`)
+	if err != nil || describeIssues(issues) != "Gog (Villains) #1, The Kingdom #1, The Kingdom: Offspring #1, The Kingdom #2, Superboy / Risk Double-Shot #1" {
+		t.Fatalf("one-shots: %v, %v", describeIssues(issues), err)
 	}
 }
 
@@ -722,7 +781,7 @@ func TestPrintedOriginals(t *testing.T) {
 	catalog := testCatalog(t)
 
 	// The advertisement alone would name JLA #37.
-	if issues, err := catalog.FindOriginals(context.Background(), dinoChecklist); err != nil || describeIssues(issues) != "JLA #37" {
+	if issues, dated, err := catalog.FindOriginals(context.Background(), dinoChecklist); err != nil || len(dated) != 0 || describeIssues(issues) != "JLA #37" {
 		t.Fatalf("checklist: %v, %v", describeIssues(issues), err)
 	}
 
@@ -745,6 +804,99 @@ func TestPrintedOriginals(t *testing.T) {
 		if err != nil || describeIssues(issues) != tc.want {
 			t.Errorf("%s: got %q, want %q, %v", name, describeIssues(issues), tc.want, err)
 		}
+	}
+}
+
+// A table of contents ends the reading, and an unreadable page does
+// not keep the others from being read.
+func TestPrintedOriginalsPages(t *testing.T) {
+	catalog := testCatalog(t)
+	unreadable := errors.New("signal: killed")
+
+	for name, tc := range map[string]struct {
+		texts map[int]string
+		want  string
+		read  int
+		err   error
+	}{
+		"contents":       {map[int]string{1: "Lobo 1\nDezember 1993"}, "Lobo #1", 1, nil},
+		"date elsewhere": {map[int]string{1: "Lobo 1\nTitel\nDezember 1993"}, "Lobo #1", 4, nil},
+		"incomplete notice": {map[int]string{1: "Teen Titans 22\nSeptember 2013\nLobo 1\nOriginally published in the U.S. as " +
+			"JUSTICE LEAGUE OF AMERICA #7.4, TEFN TITAMS #22. Copyright © 2013"}, "Justice League of America #7.4, Teen Titans #22", 1, nil},
+		"unreadable, imprint": {map[int]string{1: "unreadable", 3: dinoImprint}, "The Flash #151, The Flash #152", 3, nil},
+		"unreadable":          {map[int]string{1: "unreadable"}, "", 4, unreadable},
+	} {
+		read := 0
+
+		issues, err := printedOriginals(context.Background(), catalog, []int{1, 2, 3, 50}, func(page int) (string, error) {
+			read++
+			if tc.texts[page] == "unreadable" {
+				return "", unreadable
+			}
+
+			return tc.texts[page], nil
+		})
+
+		if err != tc.err || describeIssues(issues) != tc.want || read != tc.read {
+			t.Errorf("%s: got %q after %d pages, want %q after %d, %v", name, describeIssues(issues), read, tc.want, tc.read, err)
+		}
+	}
+}
+
+// Translations differ from the original by single pages and leave out
+// backup stories.
+func TestReprintedIssues(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "catalog.db")
+
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := db.Exec(`
+CREATE TABLE metadata_info (key TEXT PRIMARY KEY, value TEXT);
+INSERT INTO metadata_info VALUES ('schema_version', '1'),
+    ('snapshot_date', '2026-12-15'), ('source', 'Grand Comics Database');
+CREATE TABLE publishers (id INTEGER PRIMARY KEY, name TEXT);
+CREATE TABLE series (id INTEGER PRIMARY KEY, name TEXT, publisher_id INTEGER,
+    year_began INTEGER, year_began_uncertain INTEGER, language_id INTEGER, publishing_format TEXT);
+INSERT INTO series VALUES (1, 'JLA', NULL, 1997, 0, 25, ''), (2, 'JLA', NULL, 1997, 0, 22, ''),
+    (3, 'JLA Album', NULL, 1996, 0, 22, '');
+CREATE TABLE issues (id INTEGER PRIMARY KEY, series_id INTEGER, number TEXT, title TEXT,
+    key_date TEXT, valid_isbn TEXT, variant_of_id INTEGER, sort_code INTEGER);
+INSERT INTO issues VALUES (10, 1, '10', '', '1997-10-00', '', NULL, 1), (11, 1, '11', '', '1997-11-00', '', NULL, 2),
+    (12, 1, '12', '', '1997-12-00', '', NULL, 3), (13, 1, '13', '', '1998-01-00', '', NULL, 4),
+    (14, 1, '14', '', '1998-02-00', '', NULL, 5), (30, 3, '1', '', '1996-01-00', '', NULL, 1),
+    (20, 2, '1', '', '1999-01-00', '', NULL, 1);
+CREATE TABLE stories (id INTEGER PRIMARY KEY, issue_id INTEGER, type_id INTEGER, page_count NUMERIC, page_count_uncertain INTEGER);
+INSERT INTO stories VALUES (100, 10, 19, 22, 0), (110, 11, 19, 28, 0), (111, 11, 19, 6, 0), (120, 12, 19, 48, 0),
+    (130, 13, 19, 6, 0), (131, 13, 19, 22, 0), (140, 14, 19, 22, 0), (141, 14, 19, NULL, 0), (300, 30, 19, 22, 0),
+    (200, 20, 19, 21, 0), (201, 20, 19, 28, 0), (202, 20, 19, 24, 0), (203, 20, 19, 6, 0), (204, 20, 19, 22, 0),
+    (205, 20, 19, 22, 0);
+CREATE TABLE reprints (id INTEGER PRIMARY KEY, origin_id INTEGER, target_id INTEGER,
+    origin_issue_id INTEGER, target_issue_id INTEGER, notes TEXT);
+INSERT INTO reprints VALUES
+    (1, 100, 200, 10, 20, ''), -- One page less.
+    (2, 110, 201, 11, 20, ''), -- Without the backup story.
+    (3, 120, 202, 12, 20, ''), -- The first half only.
+    (4, 130, 203, 13, 20, ''), -- The backup story only.
+    (5, 140, 204, 14, 20, ''), -- Another story of unknown length.
+    (6, 300, 205, 30, 20, ''); -- An earlier German edition.
+`); err != nil {
+		t.Fatal(err)
+	}
+
+	db.Close()
+
+	provider, err := offline.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer provider.Close()
+
+	issues, _, err := provider.ReprintedIssues(context.Background(), 20)
+	if err != nil || describeIssues(issues) != "JLA #10, JLA #11" {
+		t.Fatalf("got %q, %v", describeIssues(issues), err)
 	}
 }
 

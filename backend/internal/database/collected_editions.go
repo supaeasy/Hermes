@@ -388,7 +388,8 @@ VALUES (?, ?, ?, ?, ?)
 // ForgetCollectedEdition removes the stored originals of a book if
 // they came from source and differ from current, so that a new
 // reading replaces an earlier, wrong one. It reports whether they
-// were removed. Originals from other sources stay.
+// were removed. Originals from other sources stay, as do those whose
+// pages were set by hand.
 func ForgetCollectedEdition(
 	ctx context.Context,
 	db *sql.DB,
@@ -400,6 +401,10 @@ SELECT i.reference_json
 FROM collected_editions e
 JOIN collected_edition_issues i ON i.book_id = e.book_id
 WHERE e.book_id = ? AND e.source = ?
+  AND NOT EXISTS (
+      SELECT 1 FROM collected_issue_locations l
+      WHERE l.book_id = e.book_id AND l.evidence = 'manual'
+  )
 ORDER BY i.position
 `, bookID, source)
 	if err != nil {

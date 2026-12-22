@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -26,7 +27,7 @@ import (
 
 const (
 	// Raise contentsAlgorithm to read all contents again.
-	contentsAlgorithm = "4"
+	contentsAlgorithm = "5"
 
 	// printedSource marks originals read from the pages of a comic.
 	printedSource = "Printed contents page"
@@ -55,20 +56,28 @@ func newTextReader() textReader {
 		return nil
 	}
 
-	return func(ctx context.Context, page []byte) (string, error) {
-		ctx, cancel := context.WithTimeout(ctx, pageTimeout)
+	return func(parent context.Context, page []byte) (string, error) {
+		ctx, cancel := context.WithTimeout(parent, pageTimeout)
 		defer cancel()
 
 		var result strings.Builder
 
 		// Mode 3 keeps lines together, mode 11 finds scattered text.
-		for _, mode := range []string{"3", "11"} {
-			command := exec.CommandContext(ctx, program, "stdin", "stdout", "-l", "deu", "--psm", mode)
+		// A local threshold (Sauvola) reads dark print on coloured ground,
+		// but light pages worse.
+		for _, mode := range [][]string{{"3"}, {"11"}, {"11", "-c", "thresholding_method=2"}} {
+			args := append([]string{"stdin", "stdout", "-l", "deu", "--psm"}, mode...)
+			command := exec.CommandContext(ctx, program, args...)
 			command.Env = append(os.Environ(), "OMP_THREAD_LIMIT=1")
 			command.Stdin = bytes.NewReader(page)
 
 			output, err := command.Output()
 			if err != nil {
+				// The time may be up after an earlier mode.
+				if result.Len() > 0 && parent.Err() == nil {
+					break
+				}
+
 				return "", fmt.Errorf("read page text: %w", err)
 			}
 
@@ -106,9 +115,15 @@ func (w *Worker) linkNext(ctx context.Context) error {
 		// A damaged archive must not stop the others.
 		log.Printf("Original issues of %q: %v", book.RelativePath, err)
 	} else {
-		// An earlier reading of the pages may have been wrong.
-		if forgotten, err = database.ForgetCollectedEdition(ctx, w.db, book.ID, printedSource, issues); err != nil {
-			return err
+		// An earlier reading of the pages may have been wrong, and one
+		// of the catalog incomplete.
+		for _, earlier := range slices.Compact([]string{printedSource, source}) {
+			removed, err := database.ForgetCollectedEdition(ctx, w.db, book.ID, earlier, issues)
+			if err != nil {
+				return err
+			}
+
+			forgotten = forgotten || removed
 		}
 
 		if forgotten {
@@ -237,42 +252,80 @@ func (w *Worker) printedIssues(ctx context.Context, book database.BookRecord) ([
 	})
 }
 
+// addMissing appends the issues that are not in the list yet.
+func addMissing(issues, more []database.CollectedIssue) []database.CollectedIssue {
+	for _, issue := range more {
+		if !slices.ContainsFunc(issues, func(known database.CollectedIssue) bool {
+			return known.Comic.Series == issue.Comic.Series &&
+				known.Comic.Number == issue.Comic.Number &&
+				*known.Comic.StartYear == *issue.Comic.StartYear
+		}) {
+			issues = append(issues, issue)
+		}
+	}
+
+	return issues
+}
+
 // printedOriginals finds the originals in the text of the pages in
 // order. The copyright notice lists all originals, so it decides,
 // wherever it is printed. Contents are read only on the first pages,
-// since the last pages advertise other issues.
+// since the last pages advertise other issues. A table of contents with
+// the date of each issue saves reading the remaining pages.
 func printedOriginals(
 	ctx context.Context,
 	provider *offline.Provider,
 	pages []int,
 	read func(page int) (string, error),
 ) ([]database.CollectedIssue, error) {
-	var contents []string
+	var contents []database.CollectedIssue
+	var failed error
 
 	for _, i := range pages {
 		text, err := read(i)
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+
 		if err != nil {
-			return nil, err
+			// The other pages may still name the originals.
+			failed = err
+			continue
 		}
 
-		issues, err := provider.FindPublishedIn(ctx, text)
-		if err != nil || len(issues) > 0 {
+		issues, complete, err := provider.FindPublishedIn(ctx, text)
+		if err != nil || complete {
 			return issues, err
 		}
 
-		if i <= contentsPages {
-			contents = append(contents, text)
+		if i <= contentsPages && (len(issues) > 0 || len(contents) == 0) {
+			all, dated, err := provider.FindOriginals(ctx, text)
+			if err != nil {
+				return nil, err
+			}
+
+			// The contents fill the gaps of a misread notice.
+			if len(issues) > 0 {
+				return addMissing(issues, dated), nil
+			}
+
+			if len(all) > 0 && len(all) == len(dated) {
+				return all, nil
+			}
+
+			contents = all
+		}
+
+		if len(issues) > 0 {
+			return issues, nil
 		}
 	}
 
-	for _, text := range contents {
-		issues, err := provider.FindOriginals(ctx, text)
-		if err != nil || len(issues) > 0 {
-			return issues, err
-		}
+	if len(contents) > 0 {
+		return contents, nil
 	}
 
-	return nil, nil
+	return nil, failed
 }
 
 // grayPage prepares a page for text recognition, which misses

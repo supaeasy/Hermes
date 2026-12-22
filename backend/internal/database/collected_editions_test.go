@@ -74,6 +74,19 @@ VALUES ('flash', 'Flash 3', '/Flash 3.cbr', 'Flash 3.cbr', 'cbr', 5, 7, 52, 'def
 		}
 	}
 
+	// Pages set by hand must not get lost.
+	save("Printed contents page", jla)
+
+	if _, err := db.Exec(`
+INSERT INTO collected_issue_locations (book_id, position, page_start, evidence, source_modified, source_size)
+VALUES ('flash', 1, 4, 'manual', 7, 5)`); err != nil {
+		t.Fatal(err)
+	}
+
+	if forgotten, err := ForgetCollectedEdition(ctx, db, "flash", "Printed contents page", flash); err != nil || forgotten || stored() != 1 {
+		t.Fatalf("pages set by hand removed: %v, %v", forgotten, err)
+	}
+
 	// Contents from the catalog or entered by hand stay.
 	save("Grand Comics Database 2026-12-15", jla)
 
