@@ -21,15 +21,20 @@ import (
 	"hermes/internal/archive"
 	"hermes/internal/database"
 	"hermes/internal/librarysecurity"
+	"hermes/internal/offline"
 )
 
 const (
 	// Raise contentsAlgorithm to read all contents again.
-	contentsAlgorithm = "2"
+	contentsAlgorithm = "3"
+
+	// printedSource marks originals read from the pages of a comic.
+	printedSource = "Printed contents page"
 
 	// The contents page follows the cover, sometimes after an
 	// alternate cover or an advertisement. Translations often print
-	// the US copyright notice later or on the last pages.
+	// the US copyright notice later or on the last pages, where they
+	// also advertise other issues.
 	contentsPages     = 8
 	contentsLastPages = 4
 
@@ -95,9 +100,26 @@ func (w *Worker) linkNext(ctx context.Context) error {
 		return ctx.Err()
 	}
 
+	forgotten := false
+
 	if err != nil {
 		// A damaged archive must not stop the others.
 		log.Printf("Original issues of %q: %v", book.RelativePath, err)
+	} else {
+		// An earlier reading of the pages may have been wrong.
+		if forgotten, err = database.ForgetCollectedEdition(ctx, w.db, book.ID, printedSource, issues); err != nil {
+			return err
+		}
+
+		if forgotten {
+			log.Printf("Original issues of %q read again", book.RelativePath)
+		}
+	}
+
+	if forgotten {
+		if err := database.ForgetBookDetails(ctx, w.db, book.ID); err != nil {
+			return err
+		}
 	}
 
 	if len(issues) > 0 {
@@ -146,7 +168,7 @@ func (w *Worker) originalIssues(
 
 	issues, err = w.printedIssues(ctx, book)
 
-	return issues, "Printed contents page", err
+	return issues, printedSource, err
 }
 
 // namedIssues reads names such as "JLA 11-15 (1997) (TPB)", where
@@ -172,8 +194,8 @@ func (w *Worker) namedIssues(ctx context.Context, name string) ([]database.Colle
 	return w.provider.IssueRange(ctx, title, start, first, last)
 }
 
-// printedIssues reads the first pages until one of them names
-// original issues.
+// printedIssues reads the original issues from the first and the last
+// pages of a comic.
 func (w *Worker) printedIssues(ctx context.Context, book database.BookRecord) ([]database.CollectedIssue, error) {
 	book, err := database.GetBook(w.db, book.ID)
 	if err != nil {
@@ -204,25 +226,47 @@ func (w *Worker) printedIssues(ctx context.Context, book database.BookRecord) ([
 		order = append(order, i)
 	}
 
-	for _, i := range order {
+	return printedOriginals(ctx, w.provider, order, func(i int) (string, error) {
 		// A damaged page does not rule out the next one.
 		page, err := grayPage(comic, i)
 		if err != nil {
-			continue
+			return "", nil
 		}
 
-		text, err := w.read(ctx, page)
+		return w.read(ctx, page)
+	})
+}
+
+// printedOriginals finds the originals in the text of the pages in
+// order. The copyright notice lists all originals, so it decides,
+// wherever it is printed. Contents are read only on the first pages,
+// since the last pages advertise other issues.
+func printedOriginals(
+	ctx context.Context,
+	provider *offline.Provider,
+	pages []int,
+	read func(page int) (string, error),
+) ([]database.CollectedIssue, error) {
+	var contents []string
+
+	for _, i := range pages {
+		text, err := read(i)
 		if err != nil {
 			return nil, err
 		}
 
-		// The copyright notice lists all originals, so it goes first.
-		issues, err := w.provider.FindPublishedIn(ctx, text)
+		issues, err := provider.FindPublishedIn(ctx, text)
 		if err != nil || len(issues) > 0 {
 			return issues, err
 		}
 
-		issues, err = w.provider.FindOriginals(ctx, text)
+		if i <= contentsPages {
+			contents = append(contents, text)
+		}
+	}
+
+	for _, text := range contents {
+		issues, err := provider.FindOriginals(ctx, text)
 		if err != nil || len(issues) > 0 {
 			return issues, err
 		}

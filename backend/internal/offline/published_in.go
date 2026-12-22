@@ -2,6 +2,7 @@ package offline
 
 import (
 	"context"
+	"maps"
 	"regexp"
 	"strconv"
 	"strings"
@@ -11,12 +12,15 @@ import (
 
 var (
 	// "Originally published in the US in single magazine form in
-	// BATMAN #21-22, THE FLASH #21-22." as US and translated editions print it.
+	// BATMAN #21-22, THE FLASH #21-22." as US and translated editions print
+	// it, and "Reprints US-Flash #151 „Territorealis“ & #152 (all 1999)."
+	// in the imprint of Dino comics.
 	publishedIn = regexp.MustCompile(
-		`(?i)originally\s+published\s+(?:in\s+the\s+u\.?\s?s\.?\s+)?(?:in\s+)?(?:single\s+magazine\s+form\s+)?(?:in|as)\s+(.{1,400}?)(?:\.\s|\.$|\s+copyright|$)`)
+		`(?i)(?:originally\s+published\s+(?:in\s+the\s+u\.?\s?s\.?\s+)?(?:in\s+)?(?:single\s+magazine\s+form\s+)?(?:in|as)|\breprints?(?:\s+(?:of|from))?)\s+(.{1,400}?)(?:\.\s|\.$|\s+copyright|$)`)
 	copyrightYears = regexp.MustCompile(`(?i)(?:copyright|©)\s*©?\s*((?:(?:19|20)\d\d\s*[,–-]?\s*)+)`)
 	yearPattern    = regexp.MustCompile(`(?:19|20)\d\d`)
-	publishedItem = regexp.MustCompile(`^(.*?)\s*#\s*(\d{1,4})(?:\s*[-–]\s*#?\s*(\d{1,4}))?$`)
+	// A story title may follow the number.
+	publishedItem = regexp.MustCompile(`^(.*?)\s*#\s*(\d{1,4})(?:\s*[-–]\s*#?\s*(\d{1,4}))?(?:\s.*)?$`)
 	publishedList = regexp.MustCompile(`(?i)\s*(?:,|;|\band\b|&)\s*`)
 )
 
@@ -26,21 +30,9 @@ var (
 func (p *Provider) FindPublishedIn(ctx context.Context, text string) ([]database.CollectedIssue, error) {
 	text = strings.Join(strings.Fields(text), " ")
 
-	years := make(map[int]bool)
+	copyright := make(map[int]bool)
 	for _, match := range copyrightYears.FindAllStringSubmatch(text, -1) {
-		for _, value := range yearPattern.FindAllString(match[1], -1) {
-			year, _ := strconv.Atoi(value)
-			years[year], years[year+1] = true, true
-		}
-	}
-
-	if len(years) == 0 {
-		return nil, nil
-	}
-
-	titles, err := p.titles(ctx)
-	if err != nil {
-		return nil, err
+		addYears(copyright, match[1])
 	}
 
 	var result []database.CollectedIssue
@@ -48,6 +40,19 @@ func (p *Provider) FindPublishedIn(ctx context.Context, text string) ([]database
 
 	// Text recognition may read the same notice twice.
 	for _, notice := range publishedIn.FindAllStringSubmatch(text, -1) {
+		// "(all 1999)" dates the originals of this notice.
+		years := maps.Clone(copyright)
+		addYears(years, notice[1])
+
+		if len(years) == 0 {
+			continue
+		}
+
+		titles, err := p.titles(ctx)
+		if err != nil {
+			return nil, err
+		}
+
 		title := ""
 
 		for _, item := range publishedList.Split(notice[1], -1) {
@@ -71,7 +76,13 @@ func (p *Provider) FindPublishedIn(ctx context.Context, text string) ([]database
 				continue
 			}
 
-			issues, err := p.publishedRun(ctx, titles[strings.Join(TitleTokens(title), " ")], first, last, years)
+			// "US-Flash" names the American series.
+			tokens := TitleTokens(title)
+			if len(tokens) > 1 && tokens[0] == "us" {
+				tokens = tokens[1:]
+			}
+
+			issues, err := p.publishedRun(ctx, titles[strings.Join(tokens, " ")], first, last, years)
 			if err != nil {
 				return nil, err
 			}
@@ -87,6 +98,14 @@ func (p *Provider) FindPublishedIn(ctx context.Context, text string) ([]database
 	}
 
 	return result, nil
+}
+
+// addYears adds the years named in text and the years after them.
+func addYears(years map[int]bool, text string) {
+	for _, value := range yearPattern.FindAllString(text, -1) {
+		year, _ := strconv.Atoi(value)
+		years[year], years[year+1] = true, true
+	}
 }
 
 // publishedRun returns the issues of the only series that has all of

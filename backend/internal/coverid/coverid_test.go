@@ -141,6 +141,11 @@ INSERT INTO series VALUES (80, 'Batman Beyond', 1, 1999, 0, 25, ''),
     (90, 'Hitman', 1, 1960, 0, 25, ''), (91, 'Hitman', 1, 1996, 0, 25, '');
 INSERT INTO issues VALUES (901, 90, '1', '', '1960-01-00', '', NULL, 1), (902, 90, '2', '', '1960-02-00', '', NULL, 2),
     (911, 91, '1', '', '1996-04-00', '', NULL, 1), (912, 91, '2', '', '1996-05-00', '', NULL, 2);
+INSERT INTO series VALUES (110, 'The Flash', 1, 1959, 0, 25, ''), (111, 'The Flash', 1, 1987, 0, 25, ''),
+    (120, 'JLA', 1, 1997, 0, 25, '');
+INSERT INTO issues VALUES (1101, 110, '151', '', '1965-03-00', '', NULL, 151),
+    (1151, 111, '151', '', '1999-08-00', '', NULL, 151), (1152, 111, '152', '', '1999-09-00', '', NULL, 152),
+    (1237, 120, '37', '', '2000-04-00', '', NULL, 37);
 INSERT INTO issues VALUES (801, 80, '1', '', '1999-11-00', '', NULL, 1),
     (802, 80, '2', '', '1999-12-00', '', NULL, 2), (803, 80, '3', '', '2000-01-00', '', NULL, 3);
 CREATE TABLE issue_details (issue_id INTEGER PRIMARY KEY, title TEXT, imprint TEXT, writer TEXT,
@@ -683,6 +688,53 @@ BATMAN BEYOND #3. Copyright © 1996, 1999 DC.`
 
 	if issues, err := catalog.FindPublishedIn(context.Background(), "Originally published as HITMAN #1."); err != nil || len(issues) != 0 {
 		t.Fatalf("without a year: %v, %v", issues, err)
+	}
+
+	// The imprint of Dino comics, with story titles after the numbers.
+	issues, err = catalog.FindPublishedIn(context.Background(), dinoImprint)
+	if err != nil || describeIssues(issues) != "The Flash #151, The Flash #152" || *issues[0].Comic.StartYear != 1987 {
+		t.Fatalf("Dino imprint: %v, %v", describeIssues(issues), err)
+	}
+}
+
+const dinoImprint = `Impressum: Die deutsche Ausgabe von FLASH wird alle zwei Monate von der Dino
+entertainment AG herausgegeben. Published under license from DC Comics. Reprints US-Flash #151
+„Territorealis“ & #152 „New Kid In Town“ (all 1999). Copyright © 2000 DC Comics.
+All Rights reserved.`
+
+// The checklist on the last pages advertises other German issues,
+// whose numbers also exist in the US.
+const dinoChecklist = `CHECKLISTE April 2000
+JLA #37
+Der Titan der Gerechtigkeit ist zurück!`
+
+func TestPrintedOriginals(t *testing.T) {
+	catalog := testCatalog(t)
+
+	// The advertisement alone would name JLA #37.
+	if issues, err := catalog.FindOriginals(context.Background(), dinoChecklist); err != nil || describeIssues(issues) != "JLA #37" {
+		t.Fatalf("checklist: %v, %v", describeIssues(issues), err)
+	}
+
+	read := func(texts map[int]string) func(int) (string, error) {
+		return func(page int) (string, error) { return texts[page], nil }
+	}
+
+	pages := []int{1, 2, 3, 49, 50, 51}
+
+	for name, tc := range map[string]struct {
+		texts map[int]string
+		want  string
+	}{
+		"imprint and checklist":      {map[int]string{2: dinoImprint, 50: dinoChecklist}, "The Flash #151, The Flash #152"},
+		"checklist only":             {map[int]string{50: dinoChecklist}, ""},
+		"imprint after a front page": {map[int]string{1: dinoChecklist, 51: dinoImprint}, "The Flash #151, The Flash #152"},
+		"contents on a front page":   {map[int]string{3: dinoChecklist}, "JLA #37"},
+	} {
+		issues, err := printedOriginals(context.Background(), catalog, pages, read(tc.texts))
+		if err != nil || describeIssues(issues) != tc.want {
+			t.Errorf("%s: got %q, want %q, %v", name, describeIssues(issues), tc.want, err)
+		}
 	}
 }
 
