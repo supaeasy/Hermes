@@ -79,11 +79,16 @@ func NameIssue(comic database.ComicReference) string {
 		name += fmt.Sprintf(" (%d)", *comic.StartYear)
 	}
 
-	if strings.EqualFold(comic.Number, "[nn]") {
+	number := comic.Number
+	if strings.EqualFold(number, "[nn]") {
 		return name
 	}
 
-	return name + " #" + strings.Trim(comic.Number, "[]")
+	if strings.HasPrefix(number, "[") && strings.HasSuffix(number, "]") {
+		number = strings.Trim(number, "[]")
+	}
+
+	return name + " #" + number
 }
 
 func (p *Provider) namedLine(ctx context.Context, line string) ([]database.CollectedIssue, error) {
