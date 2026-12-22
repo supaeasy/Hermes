@@ -113,7 +113,8 @@ func applyCoverMatch(
 	result *ExtractionResult,
 	match database.CoverMatch,
 ) {
-	if result.Metadata.Source != database.MetadataSourceFilename {
+	// Embedded metadata only gives way to a choice made by hand.
+	if result.Metadata.Source != database.MetadataSourceFilename && match.Reason != database.ManualMatch {
 		return
 	}
 

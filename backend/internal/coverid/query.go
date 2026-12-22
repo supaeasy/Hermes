@@ -9,14 +9,17 @@ import (
 	"strconv"
 	"strings"
 
+	"hermes/internal/database"
 	"hermes/internal/offline"
 )
 
 // query holds what an archive name says about its contents.
 // It only orders candidates; the cover decides.
 type query struct {
-	tokens    []string
-	number    string
+	tokens []string
+	number string
+	// decimal is the other reading of a number such as 0231: 23.1.
+	decimal   string
 	year      int
 	publisher string
 	language  string
@@ -32,7 +35,11 @@ var (
 	releasePattern    = regexp.MustCompile(`(?i)\s+comic\s+ebook\b.*$`)
 	hashNumberPattern = regexp.MustCompile(`#\s*(\d{1,4}(?:\.\d)?)`)
 	houseNamePattern  = regexp.MustCompile(`(?i)^(?:dc|marvel|image) comics\s+-\s+`)
-	numberPattern     = regexp.MustCompile(`(?i)(?:\sn[or]\.?)?\s(\d{1,3}(?:\.\d)?)(?:[\s,:-]|$)`)
+	numberPattern     = regexp.MustCompile(`(?i)(?:\sn[or]\.?)?\s(\d{1,3}(?:\.\d)?|0\d{3})(?:[\s,:-]|v\d|$)`)
+	decimalPattern    = regexp.MustCompile(`^0(\d[1-9]|[1-9]\d)[1-9]$`)
+	issueRangePattern = regexp.MustCompile(`\d+\s*-\s*#?\d+`)
+	volumeToken       = regexp.MustCompile(`^v0*(\d{1,3})$`)
+	yearToken         = regexp.MustCompile(`^(?:19[3-9]|20[0-4])\d$`)
 	englishPattern    = regexp.MustCompile(`(?i)digital|empire|dcp|novus|webrip|bettyboop|minutemen`)
 
 	// Name in the archive -> part of the publisher name at GCD.
@@ -46,7 +53,7 @@ var (
 		"mai": true, "okt": true, "dez": true, "januar": true, "februar": true,
 		"märz": true, "juni": true, "juli": true, "oktober": true,
 		"dezember": true, "sonderband": true, "teil": true,
-		"das": true, "der": true, "und": true,
+		"das": true, "der": true, "und": true, "deutsch": true, "german": true,
 	}
 )
 
@@ -57,6 +64,8 @@ const (
 	reasonCover = "cover"
 	// Identified, but without comparing covers.
 	reasonName = "name"
+	// Chosen by an administrator.
+	reasonManual = database.ManualMatch
 )
 
 // cleanName returns the file name with ordinary spaces.
@@ -125,7 +134,12 @@ func parseName(relativePath string) (query, string) {
 
 	if match != nil {
 		title = body[:match[0]]
-		q.number = strings.TrimLeft(body[match[2]:match[3]], "0")
+		number := body[match[2]:match[3]]
+		if decimalPattern.MatchString(number) {
+			q.decimal = strings.TrimLeft(number[:3], "0") + "." + number[3:]
+		}
+
+		q.number = strings.TrimLeft(number, "0")
 		if q.number == "" || q.number[0] == '.' {
 			q.number = "0" + q.number
 		}
@@ -171,7 +185,7 @@ func (q query) rank(
 	result := make([]scored, 0, len(candidates))
 
 	for _, c := range candidates {
-		score := -3 * min(c.ExtraTokens, 3)
+		score := -3*min(c.ExtraTokens, 3) - 4*c.MissingTokens
 
 		if known[c.SeriesID] {
 			score += 8

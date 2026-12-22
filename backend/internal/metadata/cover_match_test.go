@@ -37,4 +37,11 @@ func TestApplyCoverMatch(t *testing.T) {
 	if embedded.Metadata.Series != "Own" {
 		t.Fatal("embedded metadata was replaced")
 	}
+
+	match.Reason = database.ManualMatch
+	applyCoverMatch(&embedded, match)
+
+	if embedded.Metadata.Series != "Lobo" {
+		t.Fatal("choice by hand was ignored")
+	}
 }

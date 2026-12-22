@@ -43,6 +43,8 @@ func TestParseName(t *testing.T) {
 		"The.Flash.-.Road.To.Rebirth.Omnibus.(2026).Comic.eBook-BettyBoop.cbr":                   "flash road to rebirth omnibus||2026||en",
 		"DC Comics - JLA No 59 2001 HYBRID COMIC eBook-21A1.pdf":                                 "jla|59|0||",
 		"Spawn Nr. 12.pdf":                                                                       "spawn|12|0||",
+		"Action Comics 0231 (2013) (digital-Empire).cbr":                                         "action comics|231|2013||en",
+		"Batman.und.Superman.Identity.Crisis.1v7.(Deutsch).pdf":                                  "batman superman identity crisis|1|0||de",
 		"(Panini) 2012.cbr":                                                                      "2012||0|panini|de",
 	} {
 		q, got := parseName(name)
@@ -162,6 +164,13 @@ INSERT INTO issues VALUES (1401, 140, '1', '', '2014-06-00', '', NULL, 1), (1411
     (1501, 150, '22', '', '2013-09-00', '', NULL, 1), (1511, 151, '1', '', '2017-04-00', '', NULL, 1);
 INSERT INTO issues VALUES (801, 80, '1', '', '1999-11-00', '', NULL, 1),
     (802, 80, '2', '', '1999-12-00', '', NULL, 2), (803, 80, '3', '', '2000-01-00', '', NULL, 3);
+INSERT INTO series VALUES (160, 'Batman / Superman: World''s Finest', 1, 2022, 0, 25, ''),
+    (161, 'Wonder Woman', 1, 2012, 0, 25, 'collected edition'), (162, 'Wonder Woman', 1, 2011, 0, 25, ''),
+    (163, 'Action Comics', 1, 1938, 0, 25, ''), (164, 'Action Comics', 1, 2011, 0, 25, '');
+INSERT INTO issues VALUES (1601, 160, '1', '', '2022-05-00', '', NULL, 1), (1602, 160, '2', '', '2022-06-00', '', NULL, 2),
+    (1611, 161, '1', 'Blood', '2012-07-00', '', NULL, 1), (1612, 161, '2', 'Guts', '2013-01-00', '', NULL, 2),
+    (1621, 162, '1', '', '2011-11-00', '', NULL, 1), (1631, 163, '231', '', '1957-08-00', '', NULL, 231),
+    (1641, 164, '23.1', '', '2013-11-00', '', NULL, 1);
 CREATE TABLE issue_details (issue_id INTEGER PRIMARY KEY, title TEXT, imprint TEXT, writer TEXT,
     penciller TEXT, inker TEXT, colorist TEXT, letterer TEXT, cover_artist TEXT, editor TEXT, genre TEXT,
     characters TEXT, teams TEXT, story_arc TEXT, summary TEXT, age_rating TEXT);
@@ -196,6 +205,15 @@ func TestFindCoverCandidatesUmlauts(t *testing.T) {
 		if err != nil || len(found) != 1 || found[0].IssueID != 300 {
 			t.Errorf("%s: %+v, %v", title, found, err)
 		}
+	}
+}
+
+func TestFindCoverCandidatesApostrophe(t *testing.T) {
+	q, _ := parseName("Batman & Superman - Worlds Finest 01.cbr")
+
+	found, err := testCatalog(t).FindCoverCandidates(context.Background(), q.tokens, q.number)
+	if err != nil || len(found) != 1 || found[0].IssueID != 1601 {
+		t.Fatalf("%+v, %v", found, err)
 	}
 }
 

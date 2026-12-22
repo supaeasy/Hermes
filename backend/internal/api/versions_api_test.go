@@ -114,6 +114,9 @@ VALUES (?, ?, ?, ?, 'cbz', ?, ?, 1, 'default')`, []any{id, id, file, id + ".cbz"
 
 	request("reader", "GET", "/api/books/small/versions", 200, `"relativePath":"large.cbz"`)
 	request("reader", "DELETE", "/api/books/small", 403, "Administrator required")
+	request("reader", "GET", "/api/books/small/candidates", 403, "Administrator required")
+	request("reader", "PUT", "/api/books/small/match", 403, "Administrator required")
+	request("owner", "GET", "/api/books/small/candidates", 409, "not enabled")
 	request("owner", "DELETE", "/api/books/six", 409, "only version")
 	request("owner", "DELETE", "/api/books/unknown", 404, "not found")
 

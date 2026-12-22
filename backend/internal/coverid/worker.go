@@ -171,7 +171,7 @@ func (w *Worker) step(ctx context.Context, after string) (string, error) {
 
 	w.control.set(StateWorking, book.RelativePath, "", 0)
 
-	file, err := os.Open(thumbnail.CoverPath(book.ID, book.Modified, book.Size))
+	local, err := localHashes(book)
 	if errors.Is(err, os.ErrNotExist) {
 		return book.RelativePath, nil
 	}
@@ -180,14 +180,7 @@ func (w *Worker) step(ctx context.Context, after string) (string, error) {
 		return book.RelativePath, err
 	}
 
-	defer file.Close()
-
-	cover, _, err := image.Decode(file)
-	if err != nil {
-		return book.RelativePath, err
-	}
-
-	match, err := w.identify(ctx, book.RelativePath, coverHashes(cover))
+	match, err := w.identify(ctx, book.RelativePath, local)
 	if err != nil {
 		return book.RelativePath, err
 	}
@@ -212,6 +205,23 @@ func (w *Worker) step(ctx context.Context, after string) (string, error) {
 	return book.RelativePath, nil
 }
 
+// localHashes reads the generated cover of a comic.
+func localHashes(book database.BookRecord) ([]hash, error) {
+	file, err := os.Open(thumbnail.CoverPath(book.ID, book.Modified, book.Size))
+	if err != nil {
+		return nil, err
+	}
+
+	defer file.Close()
+
+	cover, _, err := image.Decode(file)
+	if err != nil {
+		return nil, err
+	}
+
+	return coverHashes(cover), nil
+}
+
 // identify returns a match without IssueID when no cover fits.
 func (w *Worker) identify(ctx context.Context, name string, local []hash) (database.CoverMatch, error) {
 	var match database.CoverMatch
@@ -225,6 +235,15 @@ func (w *Worker) identify(ctx context.Context, name string, local []hash) (datab
 	candidates, err := w.provider.FindCoverCandidates(ctx, q.tokens, q.number)
 	if err != nil {
 		return match, err
+	}
+
+	if q.decimal != "" {
+		more, err := w.provider.FindCoverCandidates(ctx, q.tokens, q.decimal)
+		if err != nil {
+			return match, err
+		}
+
+		candidates = append(candidates, more...)
 	}
 
 	if len(candidates) == 0 {

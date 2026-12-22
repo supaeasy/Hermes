@@ -28,6 +28,9 @@ type CoverMatch struct {
 	Franchise string
 }
 
+// ManualMatch is the reason of an issue chosen by an administrator.
+const ManualMatch = "manual"
+
 func migrateCoverMatches(db *sql.DB) error {
 	_, err := db.Exec(`
 CREATE TABLE IF NOT EXISTS cover_matches (
@@ -432,12 +435,12 @@ func GetCoverMatch(db *sql.DB, book BookRecord) (CoverMatch, error) {
 
 	err := db.QueryRow(`
 SELECT version, issue_id, series, number, publisher,
-    language, start_year, year, distance
+    language, start_year, year, distance, reason
 FROM cover_matches
 WHERE book_id = ? AND modified = ? AND size = ? AND issue_id > 0
 `, book.ID, book.Modified, book.Size).Scan(
 		&m.Version, &m.IssueID, &m.Series, &m.Number, &m.Publisher,
-		&m.Language, &m.StartYear, &m.Year, &m.Distance,
+		&m.Language, &m.StartYear, &m.Year, &m.Distance, &m.Reason,
 	)
 
 	return m, err
@@ -475,6 +478,28 @@ func SaveCoverMatch(ctx context.Context, db *sql.DB, m CoverMatch) error {
 	}
 
 	defer tx.Rollback()
+
+	var previous int64
+	var reason string
+
+	if err := tx.QueryRow(`
+SELECT issue_id, reason FROM cover_matches WHERE book_id = ? AND modified = ? AND size = ?
+`, m.BookID, m.Modified, m.Size).Scan(&previous, &reason); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+
+	if m.Reason != ManualMatch {
+		// The choice was made while this comic was being checked.
+		if reason == ManualMatch {
+			return nil
+		}
+	} else if previous > 0 && previous != m.IssueID {
+		// The original issues belong to the wrong match.
+		if _, err := tx.Exec(`DELETE FROM collected_editions WHERE book_id = ? AND source != ?`,
+			m.BookID, ManualContents); err != nil {
+			return err
+		}
+	}
 
 	if _, err := tx.Exec(`
 INSERT OR REPLACE INTO cover_matches (
