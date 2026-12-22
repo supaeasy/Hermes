@@ -216,12 +216,13 @@ func (w *Worker) printedIssues(ctx context.Context, book database.BookRecord) ([
 			return nil, err
 		}
 
-		issues, err := w.provider.FindOriginals(ctx, text)
+		// The copyright notice lists all originals, so it goes first.
+		issues, err := w.provider.FindPublishedIn(ctx, text)
 		if err != nil || len(issues) > 0 {
 			return issues, err
 		}
 
-		issues, err = w.provider.FindPublishedIn(ctx, text)
+		issues, err = w.provider.FindOriginals(ctx, text)
 		if err != nil || len(issues) > 0 {
 			return issues, err
 		}
