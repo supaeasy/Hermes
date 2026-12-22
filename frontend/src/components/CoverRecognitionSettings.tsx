@@ -174,6 +174,7 @@ export default function CoverRecognitionSettings() {
             </div>
 
             {status.current && <p>Checking {status.current}</p>}
+            {status.state === "reading" && status.message && <p>{status.message}</p>}
 
             {status.linkPending > 0 && (
               <p>

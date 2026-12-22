@@ -892,6 +892,30 @@ func TestPrintedOriginals(t *testing.T) {
 	}
 }
 
+// The texts keep their order, and a failed mode does not lose the others.
+func TestTextReader(t *testing.T) {
+	for name, tc := range map[string]struct {
+		script, want string
+		fails        bool
+	}{
+		"all":  {"[ $6 = 3 ] && sleep 0.2; echo $6$8", "3\n\n11\n\n11thresholding_method=2\n\n", false},
+		"some": {"[ $6 = 3 ] && exit 1; echo $6$8", "11\n\n11thresholding_method=2\n\n", false},
+		"none": {"exit 1", "", true},
+	} {
+		dir := t.TempDir()
+		script := "#!/bin/sh\ncat > /dev/null\n" + tc.script + "\n"
+		if err := os.WriteFile(filepath.Join(dir, "tesseract"), []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+
+		t.Setenv("PATH", dir+":/usr/bin:/bin")
+
+		if text, err := newTextReader()(context.Background(), []byte("page")); text != tc.want || (err != nil) != tc.fails {
+			t.Errorf("%s: got %q, %v", name, text, err)
+		}
+	}
+}
+
 // A table of contents ends the reading, and an unreadable page does
 // not keep the others from being read.
 func TestPrintedOriginalsPages(t *testing.T) {

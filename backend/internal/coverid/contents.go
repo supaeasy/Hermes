@@ -12,9 +12,11 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/disintegration/imaging"
@@ -46,6 +48,14 @@ const (
 
 var namedRange = regexp.MustCompile(`#?(\d{1,4})\s*-\s*#?(\d{1,4})`)
 
+// Mode 3 keeps lines together, mode 11 finds scattered text.
+// A local threshold (Sauvola) reads dark print on coloured ground,
+// but light pages worse.
+var readingModes = [][]string{{"3"}, {"11"}, {"11", "-c", "thresholding_method=2"}}
+
+// readings leaves half of the processor to other tasks.
+var readings = make(chan struct{}, max(1, runtime.NumCPU()/2))
+
 // textReader turns a page into text. Nil disables reading.
 type textReader func(ctx context.Context, page []byte) (string, error)
 
@@ -60,32 +70,39 @@ func newTextReader() textReader {
 		ctx, cancel := context.WithTimeout(parent, pageTimeout)
 		defer cancel()
 
-		var result strings.Builder
+		texts := make([]string, len(readingModes))
+		failed := make([]error, len(readingModes))
+		var modes sync.WaitGroup
 
-		// Mode 3 keeps lines together, mode 11 finds scattered text.
-		// A local threshold (Sauvola) reads dark print on coloured ground,
-		// but light pages worse.
-		for _, mode := range [][]string{{"3"}, {"11"}, {"11", "-c", "thresholding_method=2"}} {
-			args := append([]string{"stdin", "stdout", "-l", "deu", "--psm"}, mode...)
-			command := exec.CommandContext(ctx, program, args...)
-			command.Env = append(os.Environ(), "OMP_THREAD_LIMIT=1")
-			command.Stdin = bytes.NewReader(page)
+		for i, mode := range readingModes {
+			modes.Go(func() {
+				readings <- struct{}{}
+				defer func() { <-readings }()
 
-			output, err := command.Output()
-			if err != nil {
-				// The time may be up after an earlier mode.
-				if result.Len() > 0 && parent.Err() == nil {
-					break
+				args := append([]string{"stdin", "stdout", "-l", "deu", "--psm"}, mode...)
+				command := exec.CommandContext(ctx, program, args...)
+				command.Env = append(os.Environ(), "OMP_THREAD_LIMIT=1")
+				command.Stdin = bytes.NewReader(page)
+
+				output, err := command.Output()
+				if err != nil {
+					failed[i] = fmt.Errorf("read page text: %w", err)
+					return
 				}
 
-				return "", fmt.Errorf("read page text: %w", err)
-			}
-
-			result.Write(output)
-			result.WriteByte('\n')
+				texts[i] = string(output) + "\n"
+			})
 		}
 
-		return result.String(), nil
+		modes.Wait()
+
+		// The time may be up for some modes only.
+		text := strings.Join(texts, "")
+		if text == "" || parent.Err() != nil {
+			return "", errors.Join(failed...)
+		}
+
+		return text, nil
 	}
 }
 
@@ -110,6 +127,7 @@ func (w *Worker) linkNext(ctx context.Context) error {
 	}
 
 	w.control.set(StateReading, book.RelativePath, "", 0)
+	started := time.Now()
 
 	issues, source, err := w.originalIssues(ctx, book, issueID)
 	if ctx.Err() != nil {
@@ -153,12 +171,15 @@ func (w *Worker) linkNext(ctx context.Context) error {
 		if err != nil && !errors.Is(err, database.ErrCollectedEditionExists) {
 			log.Printf("Original issues of %q: %v", book.RelativePath, err)
 		} else {
-			log.Printf("Original issues of %q: %s", book.RelativePath, describeIssues(issues))
+			log.Printf("Original issues of %q: %s (%s)", book.RelativePath, describeIssues(issues), time.Since(started).Round(time.Second))
 
 			if err := database.ForgetBookDetails(ctx, w.db, book.ID); err != nil {
 				return err
 			}
 		}
+	} else if err == nil {
+		// Reading takes minutes, so the log shows that it went on.
+		log.Printf("Original issues of %q: none found (%s)", book.RelativePath, time.Since(started).Round(time.Second))
 	}
 
 	return database.SetContentsVersion(ctx, w.db, book.ID, w.contentsVersion())
@@ -248,7 +269,12 @@ func (w *Worker) printedIssues(ctx context.Context, book database.BookRecord) ([
 		order = append(order, i)
 	}
 
+	read := 0
+
 	return printedOriginals(ctx, w.provider, order, func(i int) (string, error) {
+		read++
+		w.control.set(StateReading, book.RelativePath, fmt.Sprintf("Reading page %d of at most %d", read, len(order)), 0)
+
 		// A damaged page does not rule out the next one.
 		page, err := grayPage(comic, i)
 		if err != nil {

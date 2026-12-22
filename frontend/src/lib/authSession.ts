@@ -21,13 +21,24 @@ export function clearSession() {
   try { for (const key of Object.keys(sessionStorage)) if (key.startsWith("hermes.")) sessionStorage.removeItem(key); } catch { /* storage may be disabled */ }
 }
 
+// Safari before version 17.4 lacks AbortSignal.any.
+function anySignal(signals: AbortSignal[]) {
+  if (AbortSignal.any) return AbortSignal.any(signals);
+  const either = new AbortController();
+  for (const signal of signals) {
+    if (signal.aborted) either.abort(signal.reason);
+    else signal.addEventListener("abort", () => either.abort(signal.reason), { signal: either.signal });
+  }
+  return either.signal;
+}
+
 export async function authFetch(input: RequestInfo | URL, init: RequestInit = {}) {
   if (!account) throw new DOMException("Session ended", "AbortError");
   const generation = epoch;
   const headers = new Headers(init.headers);
   headers.set("X-Hermes-Account", account.id);
   if (!['GET', 'HEAD'].includes((init.method || 'GET').toUpperCase())) headers.set("X-Hermes-CSRF", csrf);
-  const signal = init.signal ? AbortSignal.any([init.signal, controller.signal]) : controller.signal;
+  const signal = init.signal ? anySignal([init.signal, controller.signal]) : controller.signal;
   const response = await fetch(input, { ...init, headers, signal, credentials: "same-origin" });
   if (generation !== epoch) throw new DOMException("Session changed", "AbortError");
   if (response.status === 401) { clearSession(); window.dispatchEvent(new Event("hermes-session-ended")); }

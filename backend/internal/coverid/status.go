@@ -25,7 +25,8 @@ type Status struct {
 	database.ContentsStats
 	State   State  `json:"state"`
 	Current string `json:"current"`
-	// Message explains why the worker is off or waiting.
+	// Message explains why the worker is off or waiting, or names
+	// the page being read.
 	Message string `json:"message"`
 	// WaitSeconds is the remaining time in the waiting state.
 	WaitSeconds int  `json:"waitSeconds"`

@@ -11,6 +11,23 @@ describe("account isolation", () => {
     clearSession(); expect(options.signal.aborted).toBe(true);
     await expect(authFetch("/api/books")).rejects.toThrow("Session ended");
   });
+  it("aborts requests without AbortSignal.any", async () => {
+    const native = AbortSignal.any;
+    AbortSignal.any = undefined as never;
+    try {
+      const mock = vi.fn().mockImplementation(async () => new Response("{}")); vi.stubGlobal("fetch", mock);
+      startSession(user, "csrf-one", {});
+      const own = new AbortController(); const other = new AbortController();
+      await authFetch("/api/books", { signal: own.signal });
+      await authFetch("/api/books", { signal: other.signal });
+      const [first, second] = mock.mock.calls.map(call => call[1].signal);
+      own.abort(); expect([first.aborted, second.aborted]).toEqual([true, false]);
+      clearSession(); expect(second.aborted).toBe(true);
+      startSession(user, "csrf-one", {});
+      await authFetch("/api/books", { signal: own.signal });
+      expect(mock.mock.calls[2][1].signal.aborted).toBe(true);
+    } finally { AbortSignal.any = native; }
+  });
   it("rejects a response delivered after switching accounts", async () => {
     let resolve!: (response: Response) => void;
     vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(r => { resolve = r; })));

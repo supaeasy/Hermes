@@ -1214,6 +1214,7 @@ export const germanPatterns: ReadonlyArray<readonly [RegExp, string]> = [
   [/^(.+?)(?: known)? reading progress$/, "Lesefortschritt: $1"],
 
   [/^Page (\d+)$/, "Seite $1"],
+  [/^Reading page (\d+) of at most (\d+)$/, "Seite $1 von höchstens $2 wird gelesen"],
   [/^Loading page (\d+)\.\.\.$/, "Seite $1 wird geladen ..."],
   [/^Unable to load page (\d+)$/, "Seite $1 konnte nicht geladen werden"],
   [/^Unable to display page (\d+)$/, "Seite $1 konnte nicht angezeigt werden"],
