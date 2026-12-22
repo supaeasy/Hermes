@@ -337,6 +337,12 @@
   grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
 }
 
+.chronology-station .chronology-selection.story-inspector {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
 .chronology-station-more {
   margin-top: 14px;
 }

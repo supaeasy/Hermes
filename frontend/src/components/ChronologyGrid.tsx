@@ -83,6 +83,10 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen, layou
   const [selectedId, setSelectedId] = useState("");
   const [opening, setOpening] = useState(false);
   const [actionError, setActionError] = useState("");
+  // The line map loads without catalog issues, which take long to look
+  // up. They are added for the entries on show; 0 means none is certain.
+  const [catalogIssues, setCatalogIssues] = useState<ReadonlyMap<string, number>>(new Map());
+  const [stationShown, setStationShown] = useState(0);
   const sentinel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -215,13 +219,50 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen, layou
     else groups.push({ label, nodes: [node] });
   }
 
-  const selected = result?.nodes.find(node => node.id === selectedId);
+  const withCatalogIssue = (node: ChronologyNode): ChronologyNode =>
+    ({ ...node, catalogIssueId: node.catalogIssueId || catalogIssues.get(node.id) });
+
+  const entry = result?.nodes.find(node => node.id === selectedId);
+  const selected = entry && withCatalogIssue(entry);
 
   // Other series open below their line, everything else at the side.
   const station = useMemo(
-    () => (lines && result ? otherSeriesStation(result.nodes, selectedId) : []),
-    [lines, result, selectedId],
+    () => (lines && result ? otherSeriesStation(result.nodes, selectedId).map(withCatalogIssue) : []),
+    [lines, result, selectedId, catalogIssues],
   );
+
+  const firstShown = station[0]?.id ?? selectedId;
+  const shownCount = station.length > 0 ? stationShown : 1;
+
+  useEffect(() => {
+    if (!lines || !result || !firstShown) return;
+
+    const first = result.nodes.findIndex(node => node.id === firstShown);
+    if (first < 0) return;
+
+    const shown = result.nodes.slice(first, first + shownCount);
+    const skip = shown.findIndex(node => !catalogIssues.has(node.id));
+    if (skip < 0) return;
+
+    const wanted = shown.slice(skip, skip + CHUNK);
+    const controller = new AbortController();
+
+    getChronology(continuityId, wanted.length, first + skip, controller.signal, viewMode)
+      .then(data => {
+        if (controller.signal.aborted) return;
+
+        const found = new Map(data.nodes.map(node => [node.id, node.catalogIssueId ?? 0]));
+        setCatalogIssues(previous => new Map([
+          ...previous,
+          ...wanted.map(node => [node.id, found.get(node.id) ?? 0] as const),
+        ]));
+      })
+      .catch(() => {
+        // The issue numbers stay in place of the covers.
+      });
+
+    return () => controller.abort();
+  }, [continuityId, lines, viewMode, result, firstShown, shownCount, catalogIssues]);
 
   const inspector = selected && result && (
     <ChronologyStoryInspector
@@ -331,6 +372,7 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen, layou
                     nodes={station}
                     selectedId={selectedId}
                     onSelect={setSelectedId}
+                    onShown={setStationShown}
                   >
                     {inspector}
                   </ChronologyStation>

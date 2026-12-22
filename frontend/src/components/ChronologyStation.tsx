@@ -12,11 +12,14 @@ export default function ChronologyStation({
   nodes,
   selectedId,
   onSelect,
+  onShown,
   children,
 }: {
   nodes: ChronologyNode[];
   selectedId: string;
   onSelect: (id: string) => void;
+  /** Reports how many issues the list holds so far. */
+  onShown: (count: number) => void;
   /** Details of the selected issue. */
   children: ReactNode;
 }) {
@@ -40,6 +43,8 @@ export default function ChronologyStation({
     shown.push(run);
     count += run.length;
   }
+
+  useEffect(() => onShown(count), [count, onShown]);
 
   const allOpen = shown.every(run => open.has(run[0].id));
 
@@ -108,7 +113,7 @@ export default function ChronologyStation({
                       node={node}
                       selected={node.id === selectedId}
                       onSelect={() => pick(node.id)}
-                      caption={String(node.publicationYear ?? "")}
+                      caption={[node.issueNumber && `#${node.issueNumber}`, node.publicationYear].filter(Boolean).join(" · ")}
                     />
                   ))}
                 </div>
