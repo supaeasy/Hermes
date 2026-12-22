@@ -4,13 +4,16 @@ import {
   Book,
   ContinueReadingBook,
   getContinueReading,
-  } from "../lib/api";
+  markAsRead,
+  markAsUnread,
+} from "../lib/api";
 
 /**
- * Controls resume callbacks, refresh triggers, result limit, empty state and expanded layout.
+ * Controls resume and progress callbacks, refresh triggers, result limit, empty state and expanded layout.
  */
 type Props = {
   onOpen: (book: Book) => void;
+  onProgressChange: () => void;
   refreshKey: number;
   limit?: number;
   showEmpty?: boolean;
@@ -18,17 +21,20 @@ type Props = {
 };
 
 /**
- * Fetches incomplete reading history and renders resumable books with progress indicators. Cancels the request on effect cleanup.
- * @param props - Display options and opening callback.
+ * Fetches incomplete reading history and renders resumable books with progress indicators and buttons to mark them read or unread. Cancels the request on effect cleanup.
+ * @param props - Display options and parent callbacks.
  */
 export default function ContinueReading({
   onOpen,
+  onProgressChange,
   refreshKey,
   limit = 12,
   showEmpty = false,
   expanded = false,
 }: Props) {
   const [books, setBooks] = useState<ContinueReadingBook[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -43,6 +49,25 @@ export default function ContinueReading({
 
     return () => controller.abort();
   }, [refreshKey, limit]);
+
+  /**
+   * Saves the status and refreshes the parent, which removes the book from this list.
+   * @param change - API call that marks a book read or unread.
+   * @param id - Book identifier.
+   */
+  async function changeStatus(change: typeof markAsRead, id: string) {
+    setBusy(true);
+    setError("");
+
+    try {
+      await change(id);
+      onProgressChange();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   if (books.length === 0) {
     if (!showEmpty) return null;
@@ -66,6 +91,8 @@ export default function ContinueReading({
         <span>{books.length} in progress</span>
       </div>
 
+      {error && <div className="library-message" role="alert">{error}</div>}
+
       <div className={expanded ? "continue-grid continue-expanded" : "continue-grid"}>
         {books.map(book => {
           const percent = Math.min(
@@ -74,39 +101,60 @@ export default function ContinueReading({
           );
 
           return (
-            <button
-              key={book.id}
-              className="continue-card"
-              onClick={() => onOpen(book)}
-            >
-              <ReactiveCoverImage
-                bookId={book.id}
-                modified={book.modified}
-                size={book.size}
-                alt={book.title}
-                loading="lazy"
-                decoding="async"
-              />
+            <div key={book.id} className="continue-item">
+              <button
+                className="continue-card"
+                onClick={() => onOpen(book)}
+              >
+                <ReactiveCoverImage
+                  bookId={book.id}
+                  modified={book.modified}
+                  size={book.size}
+                  alt={book.title}
+                  loading="lazy"
+                  decoding="async"
+                />
 
-              <div className="continue-info">
-                <h3 translate="no">{book.title}</h3>
+                <div className="continue-info">
+                  <h3 translate="no">{book.title}</h3>
 
-                <div className="continue-progress">
-                  <div style={{ width: `${percent}%` }} />
-                </div>
+                  <div className="continue-progress">
+                    <div style={{ width: `${percent}%` }} />
+                  </div>
 
-                <div className="continue-details">
-                  <span>
-                    Page {book.currentPage} / {book.pageCount}
+                  <div className="continue-details">
+                    <span>
+                      Page {book.currentPage} / {book.pageCount}
+                    </span>
+                    <strong>{percent}%</strong>
+                  </div>
+
+                  <span className="continue-resume">
+                    Resume reading
                   </span>
-                  <strong>{percent}%</strong>
                 </div>
+              </button>
 
-                <span className="continue-resume">
-                  Resume reading
-                </span>
+              <div className="continue-status">
+                <button
+                  type="button"
+                  disabled={busy}
+                  title="Mark as read"
+                  onClick={() => changeStatus(markAsRead, book.id)}
+                >
+                  &#10003; Read
+                </button>
+
+                <button
+                  type="button"
+                  disabled={busy}
+                  title="Mark as unread"
+                  onClick={() => changeStatus(markAsUnread, book.id)}
+                >
+                  &#8634; Unread
+                </button>
               </div>
-            </button>
+            </div>
           );
         })}
       </div>

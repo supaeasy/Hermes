@@ -669,7 +669,7 @@ export default function LibraryPage({ onOpen, refreshKey, onProgressChange }: Pr
 
         <div className="sidebar-bottom">
           <SidebarAccount onOpen={() => { setAccountNavigation(value => value + 1); goSettings(); }} />
-          Hermes v0.18.1
+          Hermes v0.18.2
         </div>
       </aside>
 
@@ -710,6 +710,7 @@ export default function LibraryPage({ onOpen, refreshKey, onProgressChange }: Pr
 
             <ContinueReading
               onOpen={onOpen}
+              onProgressChange={onProgressChange}
               refreshKey={refreshKey}
               showEmpty
             />
@@ -755,6 +756,7 @@ export default function LibraryPage({ onOpen, refreshKey, onProgressChange }: Pr
         {view === "reading" && (
           <ContinueReading
             onOpen={onOpen}
+            onProgressChange={onProgressChange}
             refreshKey={refreshKey}
             limit={100}
             showEmpty

@@ -261,8 +261,35 @@
   padding-bottom: 14px;
 }
 
-.continue-card {
+.continue-item {
+  display: flex;
   flex: 0 0 210px;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.continue-status {
+  display: flex;
+  gap: 8px;
+}
+
+.continue-status button {
+  flex: 1;
+  padding: 8px 4px;
+  border: 1px solid var(--theme-border);
+  border-radius: 5px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.continue-status button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.continue-card {
+  flex: 1;
   min-width: 0;
   background: var(--theme-surface);
   border: 1px solid var(--theme-border);
@@ -508,10 +535,6 @@ button.library-brand:focus-visible {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
   overflow: visible;
-}
-
-.continue-expanded .continue-card {
-  width: 100%;
 }
 
 /* Recently added dashboard */
