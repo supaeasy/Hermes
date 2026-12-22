@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useDragScroll } from "../hooks/useDragScroll";
 import type { ChronologyArc, ChronologyNode } from "../lib/universeApi";
 import { formatFictionalYear, ownedSeries } from "../lib/chronologyLayout";
 
@@ -42,7 +43,9 @@ export default function ChronologyLines({
 }) {
   const [activeArc, setActiveArc] = useState("");
   const names = useRef<HTMLDivElement>(null);
+  const arcButtons = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  const drag = useDragScroll();
   const panel = useRef<HTMLDivElement>(null);
   // Height of the opened station, which moves the owned series down.
   const [gap, setGap] = useState(0);
@@ -129,10 +132,27 @@ export default function ChronologyLines({
     return `M${a.x},${y(a.lane)} C${middle},${y(a.lane)} ${middle},${y(b.lane)} ${b.x},${y(b.lane)}`;
   };
 
+  const toggleArc = (name: string) => setActiveArc(activeArc === name ? "" : name);
+
+  // Many arcs scroll inside their box, so the chosen one may be hidden.
+  const chooseLine = (name: string, index: number) => {
+    toggleArc(name);
+    const box = arcButtons.current;
+    const button = box?.querySelectorAll("button")[index];
+    if (box && button) box.scrollTop = button.offsetTop - (box.clientHeight - button.offsetHeight) / 2;
+  };
+
+  const arcLines = arcs.map(arc => {
+    const points = arc.placements
+      .map(id => stationOf.get(id))
+      .filter((station): station is Station => Boolean(station));
+    return points.slice(1).map((station, at) => curve(points[at], station)).join(" ");
+  });
+
   return (
     <div className="chronology-lines">
       {arcs.length > 0 && (
-        <div className={`chronology-lines-arcs${activeArc ? " has-active" : ""}`} role="group" aria-label="Story arcs">
+        <div ref={arcButtons} className={`chronology-lines-arcs${activeArc ? " has-active" : ""}`} role="group" aria-label="Story arcs">
           <span>Story arcs</span>
           {arcs.map((arc, index) => (
             <button
@@ -140,7 +160,7 @@ export default function ChronologyLines({
               type="button"
               aria-pressed={activeArc === arc.name}
               style={{ borderColor: ARC_COLORS[index % ARC_COLORS.length] }}
-              onClick={() => setActiveArc(activeArc === arc.name ? "" : arc.name)}
+              onClick={() => toggleArc(arc.name)}
               translate="no"
             >
               {arc.name}
@@ -165,7 +185,7 @@ export default function ChronologyLines({
           ))}
         </div>
 
-        <div className="chronology-lines-scroll" ref={scroller}>
+        <div className="chronology-lines-scroll" ref={scroller} {...drag}>
           <svg width={width} height={height} role="img" aria-label="Story lines">
             {years.map(year => (
               <text key={`${year.x}-${year.label}`} x={year.x} y={16} className="chronology-lines-year">
@@ -201,23 +221,35 @@ export default function ChronologyLines({
               );
             })}
 
+            {/* Wide invisible lines are easier to hit. They lie below all
+                visible ones, so a visible line always gets its own click. */}
+            {arcs.map((arc, index) => (
+              <path
+                key={arc.name}
+                d={arcLines[index]}
+                className="chronology-lines-arc"
+                stroke="transparent"
+                strokeWidth={14}
+                onClick={() => chooseLine(arc.name, index)}
+              >
+                <title translate="no">{arc.name}</title>
+              </path>
+            ))}
+
             {arcs.map((arc, index) => {
-              const points = arc.placements
-                .map(id => stationOf.get(id))
-                .filter((station): station is Station => Boolean(station));
               const active = activeArc === arc.name;
               return (
-                <g key={arc.name} opacity={activeArc && !active ? 0.12 : active ? 1 : 0.5}>
-                  {points.slice(1).map((station, at) => (
-                    <path
-                      key={at}
-                      d={curve(points[at], station)}
-                      fill="none"
-                      stroke={ARC_COLORS[index % ARC_COLORS.length]}
-                      strokeWidth={active ? 4 : 2.5}
-                    />
-                  ))}
-                </g>
+                <path
+                  key={arc.name}
+                  d={arcLines[index]}
+                  className="chronology-lines-arc"
+                  opacity={activeArc && !active ? 0.12 : active ? 1 : 0.5}
+                  stroke={ARC_COLORS[index % ARC_COLORS.length]}
+                  strokeWidth={active ? 4 : 2.5}
+                  onClick={() => chooseLine(arc.name, index)}
+                >
+                  <title translate="no">{arc.name}</title>
+                </path>
               );
             })}
 

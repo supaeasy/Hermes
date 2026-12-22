@@ -195,6 +195,18 @@
 .chronology-lines-scroll {
   overflow-x: auto;
   flex: 1;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.chronology-lines-scroll:active {
+  cursor: grabbing;
+}
+
+.chronology-lines-arc {
+  fill: none;
+  cursor: pointer;
 }
 
 .chronology-lines-year {
