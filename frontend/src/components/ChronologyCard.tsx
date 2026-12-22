@@ -1,0 +1,69 @@
+import type { ChronologyNode } from "../lib/universeApi";
+import { useCover } from "../hooks/useCover";
+import CatalogCover from "./CatalogCover";
+
+/** Cover of a story with a note whether it is in the library. */
+export function ChronologyCover({ node }: { node: ChronologyNode }) {
+  const standalone = Boolean(node.bookId) && !node.collectedEdition;
+  const cover = useCover(node.bookId || "", node.coverModified, node.coverSize, standalone);
+  const owned = Boolean(node.bookId);
+
+  const status = !owned
+    ? "Not owned"
+    : node.completed
+      ? "Completed"
+      : node.currentPage > 0
+        ? "In progress"
+        : node.collectedEdition
+          ? "In collection"
+          : "Owned";
+
+  const placeholder = (
+    <span className="chronology-grid-placeholder">
+      <span translate="no">{node.seriesName || node.title}</span>
+      {node.issueNumber && <strong translate="no">#{node.issueNumber}</strong>}
+    </span>
+  );
+
+  return (
+    <span className="chronology-grid-cover" ref={cover.containerRef}>
+      {standalone && cover.state === "image" ? (
+        <img src={cover.url} alt="" loading="lazy" decoding="async" onError={cover.onImageError} />
+      ) : (
+        <CatalogCover issueId={node.catalogIssueId} missing={!owned}>
+          {placeholder}
+        </CatalogCover>
+      )}
+      <span className={`chronology-grid-status chronology-grid-${owned ? "owned" : "absent"}`}>
+        {status}
+      </span>
+    </span>
+  );
+}
+
+/** One story as a button with its cover. */
+export default function ChronologyCard({
+  node,
+  selected,
+  onSelect,
+  caption = node.issueNumber ? `${node.seriesName} #${node.issueNumber}` : node.title,
+}: {
+  node: ChronologyNode;
+  selected: boolean;
+  onSelect: () => void;
+  caption?: string;
+}) {
+  return (
+    <button
+      type="button"
+      className={`chronology-grid-card${node.bookId ? "" : " chronology-grid-missing"}`}
+      data-node={node.id}
+      aria-pressed={selected}
+      onClick={onSelect}
+      title={node.title}
+    >
+      <ChronologyCover node={node} />
+      <span className="chronology-grid-title" translate="no">{caption}</span>
+    </button>
+  );
+}

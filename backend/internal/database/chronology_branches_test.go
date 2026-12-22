@@ -105,3 +105,39 @@ func TestChronologyBranchEmpty(t *testing.T) {
 		t.Fatal("Unexpected branches on empty page")
 	}
 }
+
+// TestChronologyPublicationYear verifies that entries carry the
+// year they were published, independently of the fictional date.
+func TestChronologyPublicationYear(t *testing.T) {
+	db, _ := chronologyConnectionFixture(t)
+
+	if _, err := db.Exec(`
+UPDATE chronology_placements
+SET publication_year = 1986
+WHERE id = 'first-story'
+`); err != nil {
+		t.Fatal(err)
+	}
+
+	graph, err := GetContinuityChronology(
+		db, "star-wars-canon", 48, 0,
+	)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, node := range graph.Nodes {
+		if node.ID != "first-story" {
+			continue
+		}
+
+		if node.PublicationYear == nil || *node.PublicationYear != 1986 {
+			t.Fatalf("Unexpected publication year: %+v", node)
+		}
+
+		return
+	}
+
+	t.Fatal("Entry not found")
+}

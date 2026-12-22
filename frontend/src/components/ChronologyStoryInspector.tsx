@@ -13,6 +13,7 @@ import type {
 import { formatPlacementDate } from "../lib/chronologyLayout";
 
 import { useIssueSynopsis } from "../hooks/useIssueSynopsis";
+import { ChronologyCover } from "./ChronologyCard";
 import { synopsisExcerpt } from "../lib/synopsisExcerpt";
 
 import { useIssueLocation } from "../hooks/useIssueLocation";
@@ -51,14 +52,13 @@ function ComicPreview({
 
   const target = resolveIssuePreview(node, location);
 
-  if (!node.bookId) return null;
+  // The cover of a comic of its own is already shown above.
+  if (!node.bookId || !node.collectedEdition) return null;
 
   const caption =
     target?.kind === "original_cover"
       ? "Identified original issue cover"
-      : target?.kind === "issue_start"
-        ? "Identified first page of this issue"
-        : "First page of your local comic file";
+      : "Identified first page of this issue";
 
   return (
     <section className="story-inspector-preview">
@@ -158,8 +158,7 @@ export default function ChronologyStoryInspector({
   onOpen,
   onOpenIssue,
 }: Props) {
-  const { issue, loading: synopsisLoading } =
-    useIssueSynopsis(node.id);
+  const { issue } = useIssueSynopsis(node.id);
 
   const {
     location,
@@ -177,8 +176,6 @@ export default function ChronologyStoryInspector({
   );
 
   const [summary, setSummary] = useState("");
-  const [publicationYear, setPublicationYear] =
-    useState<number | null>(null);
 
   useEffect(() => {
     if (!node.bookId || node.collectedEdition) return;
@@ -194,16 +191,7 @@ export default function ChronologyStoryInspector({
           data.extracted?.summary ??
           "";
 
-        const year =
-          data.overrides.year ??
-          data.extracted?.year ??
-          null;
-
         setSummary(text.trim());
-
-        setPublicationYear(
-          year && year > 0 ? year : null,
-        );
       })
       .catch(() => {
         // Missing descriptions must not interrupt reading.
@@ -242,7 +230,12 @@ export default function ChronologyStoryInspector({
   const allNodes = pages.flatMap(item => item.nodes);
 
   const issueYear =
-    issue?.publicationYear ?? publicationYear;
+    issue?.publicationYear ?? node.publicationYear;
+
+  const placementDate = formatPlacementDate(
+    node,
+    page.continuity.calendar,
+  );
 
   const offlineSummary =
     issue?.stories[0]?.synopsis ?? "";
@@ -268,105 +261,79 @@ export default function ChronologyStoryInspector({
         Close
       </button>
 
-      <header className="story-inspector-header">
-        <span className="cosmic-kicker">
-          {page.continuity.name}
-        </span>
+      <div className="story-inspector-header">
+        <ChronologyCover node={node} />
 
-        <h3>{node.title}</h3>
+        <h3 translate="no">{node.title}</h3>
 
-        <p className="story-inspector-issue">
-          {node.seriesName}
-          {node.issueNumber
-            ? ` #${node.issueNumber}`
-            : ""}
-          {issueYear
-            ? ` (${issueYear})`
-            : ""}
-        </p>
+        {/* Many titles are just the series and the number. */}
+        {node.issueNumber && node.title !== `${node.seriesName} #${node.issueNumber}` && (
+          <p className="story-inspector-issue" translate="no">
+            {node.seriesName} #{node.issueNumber}
+          </p>
+        )}
 
-        {issue?.releaseDate && (
+        {(issue?.releaseDate || issueYear) && (
           <p className="story-inspector-release">
-            Released {issue.releaseDate}
+            Released {issue?.releaseDate || issueYear}
           </p>
         )}
 
-        <p className="story-inspector-date">
-          {formatPlacementDate(
-            node,
-            page.continuity.calendar,
+        {placementDate && (
+          <p className="story-inspector-date">{placementDate}</p>
+        )}
+      </div>
+
+      {overview && (
+        <section className="story-inspector-overview">
+          <h4>Story overview</h4>
+
+          <small className="story-inspector-spoiler">
+            Contains story spoilers
+          </small>
+
+          {!summary && issue?.stories[0]?.title && (
+            <h5 className="story-inspector-story-title">
+              {issue.stories[0].title}
+            </h5>
           )}
-        </p>
-      </header>
 
-      <section className="story-inspector-overview">
-        <h4>Story overview</h4>
-
-        {overview ? (
-          <>
-            <small className="story-inspector-spoiler">
-              Contains story spoilers
-            </small>
-
-            {!summary && issue?.stories[0]?.title && (
-              <h5 className="story-inspector-story-title">
-                {issue.stories[0].title}
-              </h5>
-            )}
-
-            <p className="story-inspector-description">
-              {excerpt}
-            </p>
-
-            {hasFullSynopsis && (
-              <details
-                key={node.id}
-                className="story-inspector-full-synopsis"
-              >
-                <summary>Read full synopsis</summary>
-
-                {summary ? (
-                  <p className="story-inspector-description">
-                    {summary}
-                  </p>
-                ) : (
-                  issue?.stories.map(story => (
-                    <article key={story.number}>
-                      {story.title && <h5>{story.title}</h5>}
-
-                      <p className="story-inspector-description">
-                        {story.synopsis}
-                      </p>
-                    </article>
-                  ))
-                )}
-              </details>
-            )}
-
-            <small className="story-inspector-muted">
-              {summary
-                ? "From your local comic metadata"
-                : "Issue synopsis from Marvel Database"}
-            </small>
-          </>
-        ) : (
-          <p className="story-inspector-muted" role="status">
-            {synopsisLoading
-              ? "Finding story information..."
-              : "A story synopsis is not available yet."}
+          <p className="story-inspector-description">
+            {excerpt}
           </p>
-        )}
-      </section>
 
-      <section className="story-inspector-availability">
-        <strong>
-          {node.bookId
-            ? node.collectedEdition
-              ? "Available in your omnibus"
-              : "Available in your library"
-            : "Local issue not matched"}
-        </strong>
-      </section>
+          {hasFullSynopsis && (
+            <details
+              key={node.id}
+              className="story-inspector-full-synopsis"
+            >
+              <summary>Read full synopsis</summary>
+
+              {summary ? (
+                <p className="story-inspector-description">
+                  {summary}
+                </p>
+              ) : (
+                issue?.stories.map(story => (
+                  <article key={story.number}>
+                    {story.title && <h5>{story.title}</h5>}
+
+                    <p className="story-inspector-description">
+                      {story.synopsis}
+                    </p>
+                  </article>
+                ))
+              )}
+            </details>
+          )}
+
+          <small className="story-inspector-muted">
+            {summary
+              ? "From your local comic metadata"
+              : "Issue synopsis from Marvel Database"}
+          </small>
+        </section>
+      )}
 
       {node.bookId && (
         <button

@@ -21,7 +21,7 @@ export function formatFictionalYear(
   return `Year ${year}`;
 }
 
-/** Formats a sourced placement date without inventing missing information. */
+/** Formats a sourced placement date; empty when none is known. */
 export function formatPlacementDate(
   node: ChronologyNode,
   calendar: string,
@@ -38,11 +38,7 @@ export function formatPlacementDate(
       return "Documented era";
     }
 
-    if (node.precision === "relative") {
-      return "Relative chronology";
-    }
-
-    return "Fictional date unknown";
+    return "";
   }
 
   const first = formatFictionalYear(start, calendar);
@@ -56,4 +52,53 @@ export function formatPlacementDate(
   }
 
   return first;
+}
+
+/** Series with at least one issue in the library, in story order. */
+export function ownedSeries(nodes: ChronologyNode[]): Set<string> {
+  return new Set(
+    nodes.filter(node => node.bookId && node.seriesName).map(node => node.seriesName),
+  );
+}
+
+/**
+ * Entries of other series that share one station of the line map with
+ * the given entry. Empty when its series has a line of its own.
+ */
+export function otherSeriesStation(nodes: ChronologyNode[], id: string): ChronologyNode[] {
+  const owned = ownedSeries(nodes);
+  const other = (index: number) => index in nodes && !owned.has(nodes[index].seriesName);
+  let first = nodes.findIndex(node => node.id === id);
+
+  if (!other(first)) return [];
+
+  let last = first;
+  while (other(first - 1)) first--;
+  while (other(last + 1)) last++;
+
+  return nodes.slice(first, last + 1);
+}
+
+/** Splits entries into runs of the same series, keeping their order. */
+export function seriesRuns(nodes: ChronologyNode[]): ChronologyNode[][] {
+  const runs: ChronologyNode[][] = [];
+
+  for (const node of nodes) {
+    const last = runs[runs.length - 1];
+    if (last && last[0].seriesName === node.seriesName) last.push(node);
+    else runs.push([node]);
+  }
+
+  return runs;
+}
+
+/** Issue numbers of a run, such as "#101–106" or "#1, 3, 7". */
+export function issueRange(run: ChronologyNode[]): string {
+  const numbers = run.map(node => node.issueNumber).filter(Boolean);
+  if (numbers.length === 0) return "";
+
+  const consecutive = numbers.length > 1 &&
+    numbers.every((number, index) => Number(number) === Number(numbers[0]) + index);
+
+  return `#${consecutive ? `${numbers[0]}–${numbers[numbers.length - 1]}` : numbers.join(", ")}`;
 }

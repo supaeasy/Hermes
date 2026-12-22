@@ -11,9 +11,12 @@
   grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
 }
 
-.chronology-grid-body.has-inspector .timeline-inspector-dock {
+.chronology-grid-body.has-inspector .timeline-inspector-dock,
+.chronology-station .timeline-inspector-dock {
   position: sticky;
   top: 16px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
 }
 
 .chronology-grid-group h3 {
@@ -162,10 +165,12 @@
 
 /* Line map: one line per series, stations in story order. */
 .chronology-lines-frame {
+  position: relative;
   display: flex;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 10px;
-  overflow: hidden;
+  /* Unlike hidden, clip lets the details of a station stick. */
+  overflow: clip;
 }
 
 .chronology-lines-names {
@@ -263,4 +268,96 @@
   margin: 0 0 10px;
   font-size: 0.85rem;
   color: var(--text-muted, #a7a3c2);
+}
+
+/* All issues of one station, opened below the line of other series. */
+.chronology-lines-panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 2;
+}
+
+.chronology-station {
+  padding: 16px 20px 20px;
+  background: var(--theme-surface, #15131f);
+  border-block: 1px solid var(--theme-border, #8c76d5);
+}
+
+.chronology-station-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.chronology-station-head > div {
+  flex: 1;
+  min-width: 200px;
+}
+
+.chronology-station-head h3,
+.chronology-station-head p {
+  margin: 0;
+}
+
+.chronology-station-head p,
+.chronology-station small {
+  font-size: 0.8rem;
+  color: var(--text-muted, #a7a3c2);
+}
+
+.chronology-station-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+  gap: 24px;
+  align-items: start;
+}
+
+.chronology-station-body details {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.chronology-station-body details[open] {
+  padding-bottom: 16px;
+}
+
+.chronology-station-body summary {
+  padding: 10px 0;
+  cursor: pointer;
+}
+
+.chronology-station-body summary small {
+  float: right;
+  margin-left: 12px;
+}
+
+.chronology-station .chronology-grid {
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+}
+
+.chronology-station-more {
+  margin-top: 14px;
+}
+
+.chronology-station-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+@media (max-width: 900px) {
+  .chronology-station-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .chronology-station .timeline-inspector-dock {
+    position: static;
+    order: -1;
+    max-height: none;
+    scroll-margin-top: 70px;
+  }
 }

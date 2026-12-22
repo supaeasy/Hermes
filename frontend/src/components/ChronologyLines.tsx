@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ChronologyArc, ChronologyNode } from "../lib/universeApi";
-import { formatFictionalYear } from "../lib/chronologyLayout";
+import { formatFictionalYear, ownedSeries } from "../lib/chronologyLayout";
 
 /** Horizontal distance between stations and vertical between lines. */
 const STEP = 26;
@@ -21,7 +21,8 @@ type Station = {
  * Shows a continuity like a transit map: every owned series is a line,
  * its issues are stations in story order, and branches show where the
  * story continues in another series. Series without owned issues share
- * one grey line. Story arcs link their issues across series.
+ * one grey line, and the chosen station opens right below that line.
+ * Story arcs link their issues across series.
  */
 export default function ChronologyLines({
   nodes,
@@ -29,25 +30,41 @@ export default function ChronologyLines({
   calendar,
   selectedId,
   onSelect,
+  children,
 }: {
   nodes: ChronologyNode[];
   arcs: ChronologyArc[];
   calendar: string;
   selectedId: string;
   onSelect: (node: ChronologyNode) => void;
+  /** Shown between the line of other series and the owned series. */
+  children?: ReactNode;
 }) {
   const [activeArc, setActiveArc] = useState("");
   const names = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  // Height of the opened station, which moves the owned series down.
+  const [gap, setGap] = useState(0);
+  const opened = Boolean(children);
+
+  useLayoutEffect(() => {
+    const element = panel.current;
+    if (!element) {
+      setGap(0);
+      return;
+    }
+
+    const measure = () => setGap(element.offsetHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [opened]);
 
   const layout = useMemo(() => {
     // Other series share the top line, so branches to them stay short.
-    const owned = new Map<string, number>();
-    for (const node of nodes) {
-      if (node.bookId && node.seriesName && !owned.has(node.seriesName)) {
-        owned.set(node.seriesName, owned.size + 1);
-      }
-    }
+    const owned = new Map([...ownedSeries(nodes)].map((name, index) => [name, index + 1]));
 
     const lanes = [OTHER, ...owned.keys()];
     const stations: Station[] = [];
@@ -86,9 +103,9 @@ export default function ChronologyLines({
   }, [nodes, calendar]);
 
   const { lanes, stations, years, stationOf } = layout;
-  const y = (lane: number) => TOP + lane * LANE + LANE / 2;
+  const y = (lane: number) => TOP + lane * LANE + LANE / 2 + (lane > 0 ? gap : 0);
   const width = stations.length * STEP + STEP * 2;
-  const height = TOP + lanes.length * LANE;
+  const height = TOP + lanes.length * LANE + gap;
 
   const start = arcs
     .find(arc => arc.name === activeArc)
@@ -135,7 +152,14 @@ export default function ChronologyLines({
       <div className="chronology-lines-frame">
         <div className="chronology-lines-names" ref={names} style={{ paddingTop: TOP, height }}>
           {lanes.map((lane, index) => (
-            <div key={lane || "other"} style={{ height: LANE, color: lane ? COLORS[index % COLORS.length] : undefined }}>
+            <div
+              key={lane || "other"}
+              style={{
+                height: LANE,
+                marginBottom: lane ? 0 : gap,
+                color: lane ? COLORS[index % COLORS.length] : undefined,
+              }}
+            >
               {lane ? <span translate="no">{lane}</span> : <span>Other series</span>}
             </div>
           ))}
@@ -234,6 +258,12 @@ export default function ChronologyLines({
             })}
           </svg>
         </div>
+
+        {opened && (
+          <div className="chronology-lines-panel" ref={panel} style={{ top: TOP + LANE }}>
+            {children}
+          </div>
+        )}
       </div>
     </div>
   );

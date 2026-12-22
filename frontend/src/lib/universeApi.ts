@@ -72,6 +72,7 @@ export type ChronologyNode = {
   notes: string;
   /** Grand Comics Database issue, when it is certain. */
   catalogIssueId?: number;
+  publicationYear?: number | null;
 };
 
 /** Bounded fictional chronology response. */

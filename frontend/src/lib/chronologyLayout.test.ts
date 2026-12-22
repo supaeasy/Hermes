@@ -4,6 +4,9 @@ import type { ChronologyNode } from "./universeApi";
 import {
   formatFictionalYear,
   formatPlacementDate,
+  issueRange,
+  otherSeriesStation,
+  seriesRuns,
 } from "./chronologyLayout";
 
 /** Constructs a synthetic chronology fixture for layout tests. */
@@ -65,7 +68,7 @@ describe("fictional chronology layout", () => {
 
   it("does not invent a date for undated stories", () => {
     expect(formatPlacementDate(node("unknown", null), "relative"))
-      .toBe("Fictional date unknown");
+      .toBe("");
   });
 
   it("labels approximate dates", () => {
@@ -74,5 +77,28 @@ describe("fictional chronology layout", () => {
 
     expect(formatPlacementDate(entry, "bby_aby"))
       .toBe("Approx. 10 BBY");
+  });
+
+  it("lists the issues behind a station of other series", () => {
+    const entry = (id: string, seriesName: string, issueNumber: string, bookId: string | null = null) =>
+      ({ ...node(id, null), seriesName, issueNumber, bookId });
+    const nodes = [
+      entry("a", "Other", "1"),
+      entry("b", "Owned", "1", "book"),
+      entry("c", "Nightwing", "101"),
+      entry("d", "Nightwing", "102"),
+      entry("e", "Booster Gold", "8"),
+      entry("f", "Nightwing", "105"),
+      entry("g", "Owned", "2"),
+    ];
+
+    const station = otherSeriesStation(nodes, "d");
+    expect(station.map(item => item.id)).toEqual(["c", "d", "e", "f"]);
+    expect(seriesRuns(station).map(issueRange)).toEqual(["#101–102", "#8", "#105"]);
+    expect(issueRange([nodes[2], nodes[5]])).toBe("#101, 105");
+
+    // A missing issue of an owned series belongs to its own line.
+    expect(otherSeriesStation(nodes, "g")).toEqual([]);
+    expect(otherSeriesStation(nodes, "unknown")).toEqual([]);
   });
 });

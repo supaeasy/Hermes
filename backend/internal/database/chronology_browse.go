@@ -45,6 +45,7 @@ type ChronologyNode struct {
 	Notes              string  `json:"notes"`
 	// CatalogIssueID is the Grand Comics Database issue, when known.
 	CatalogIssueID  int64 `json:"catalogIssueId,omitempty"`
+	PublicationYear *int  `json:"publicationYear"`
 	SeriesStartYear *int  `json:"-"`
 }
 
@@ -422,6 +423,7 @@ SELECT
     COALESCE(rp.current_page, 0),
 
     p.notes,
+    p.publication_year,
     p.series_start_year
 
 FROM chronology_placements p
@@ -520,6 +522,7 @@ LIMIT ? OFFSET ?
 			&node.Completed,
 			&node.CurrentPage,
 			&node.Notes,
+			&node.PublicationYear,
 			&node.SeriesStartYear,
 		); err != nil {
 			return result, err

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getBook, type Book } from "../lib/api";
 import { createIssueReaderEntry } from "../lib/readerEntry";
 import {
@@ -13,14 +13,15 @@ import {
   type ChronologyNode,
   type ChronologyResult,
 } from "../lib/universeApi";
-import { formatFictionalYear } from "../lib/chronologyLayout";
+import { formatFictionalYear, otherSeriesStation } from "../lib/chronologyLayout";
 import { readChronologyMode, writeUniversePreference } from "../lib/universePreferences";
 import { takeTimelineFocus } from "../lib/timelineFocus";
 import { isAdministrator } from "../lib/authSession";
-import { useCover } from "../hooks/useCover";
-import CatalogCover, { CatalogCoverToggle } from "./CatalogCover";
+import { CatalogCoverToggle } from "./CatalogCover";
+import ChronologyCard from "./ChronologyCard";
 import ChronologyStoryInspector from "./ChronologyStoryInspector";
 import ChronologyLines from "./ChronologyLines";
+import ChronologyStation from "./ChronologyStation";
 import "../chronology.css";
 import "../chronology-map.css";
 import "../timeline-cinematic.css";
@@ -55,65 +56,6 @@ function groupOf(node: ChronologyNode, mode: ChronologyMode, calendar: string): 
   }
 
   return node.dateLabel.trim();
-}
-
-/** One story with its cover and whether it is in the library. */
-function GridCard({
-  node,
-  selected,
-  onSelect,
-}: {
-  node: ChronologyNode;
-  selected: boolean;
-  onSelect: () => void;
-}) {
-  const standalone = Boolean(node.bookId) && !node.collectedEdition;
-  const cover = useCover(node.bookId || "", node.coverModified, node.coverSize, standalone);
-  const owned = Boolean(node.bookId);
-
-  const status = !owned
-    ? "Not owned"
-    : node.completed
-      ? "Completed"
-      : node.currentPage > 0
-        ? "In progress"
-        : node.collectedEdition
-          ? "In collection"
-          : "Owned";
-
-  const placeholder = (
-    <span className="chronology-grid-placeholder">
-      <span translate="no">{node.seriesName || node.title}</span>
-      {node.issueNumber && <strong translate="no">#{node.issueNumber}</strong>}
-    </span>
-  );
-
-  return (
-    <button
-      type="button"
-      className={`chronology-grid-card${owned ? "" : " chronology-grid-missing"}`}
-      data-node={node.id}
-      aria-pressed={selected}
-      onClick={onSelect}
-      title={node.title}
-    >
-      <span className="chronology-grid-cover" ref={cover.containerRef}>
-        {standalone && cover.state === "image" ? (
-          <img src={cover.url} alt="" loading="lazy" decoding="async" onError={cover.onImageError} />
-        ) : (
-          <CatalogCover issueId={node.catalogIssueId} missing={!owned}>
-            {placeholder}
-          </CatalogCover>
-        )}
-        <span className={`chronology-grid-status chronology-grid-${owned ? "owned" : "absent"}`}>
-          {status}
-        </span>
-      </span>
-      <span className="chronology-grid-title" translate="no">
-        {node.issueNumber ? `${node.seriesName} #${node.issueNumber}` : node.title}
-      </span>
-    </button>
-  );
 }
 
 /**
@@ -275,6 +217,26 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen, layou
 
   const selected = result?.nodes.find(node => node.id === selectedId);
 
+  // Other series open below their line, everything else at the side.
+  const station = useMemo(
+    () => (lines && result ? otherSeriesStation(result.nodes, selectedId) : []),
+    [lines, result, selectedId],
+  );
+
+  const inspector = selected && result && (
+    <ChronologyStoryInspector
+      key={selected.id}
+      node={selected}
+      page={result}
+      pages={[result]}
+      opening={opening}
+      onClose={() => setSelectedId("")}
+      onSelect={setSelectedId}
+      onOpen={() => void openComic(selected)}
+      onOpenIssue={() => void openComic(selected, true)}
+    />
+  );
+
   return (
     <div className="chronology-grid-view">
       <header className="chronology-viewer-header">
@@ -353,7 +315,7 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen, layou
           </h3>
         </div>
       ) : (
-        <div className={`chronology-grid-body${selected ? " has-inspector" : ""}`}>
+        <div className={`chronology-grid-body${selected && station.length === 0 ? " has-inspector" : ""}`}>
           {lines ? (
             <div className="chronology-grid-groups">
               <ChronologyLines
@@ -362,7 +324,18 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen, layou
                 calendar={result.continuity.calendar}
                 selectedId={selectedId}
                 onSelect={node => setSelectedId(node.id)}
-              />
+              >
+                {station.length > 0 && (
+                  <ChronologyStation
+                    key={station[0].id}
+                    nodes={station}
+                    selectedId={selectedId}
+                    onSelect={setSelectedId}
+                  >
+                    {inspector}
+                  </ChronologyStation>
+                )}
+              </ChronologyLines>
               <div className="chronology-grid-footer" role="status">
                 {loading ? "Loading more..." : null}
                 <span>{loaded}</span>
@@ -384,7 +357,7 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen, layou
                 )}
                 <div className="chronology-grid">
                   {group.nodes.map(node => (
-                    <GridCard
+                    <ChronologyCard
                       key={node.id}
                       node={node}
                       selected={node.id === selectedId}
@@ -404,20 +377,8 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen, layou
           </div>
           )}
 
-          {selected && (
-            <div className="timeline-inspector-dock">
-              <ChronologyStoryInspector
-                key={selected.id}
-                node={selected}
-                page={result}
-                pages={[result]}
-                opening={opening}
-                onClose={() => setSelectedId("")}
-                onSelect={setSelectedId}
-                onOpen={() => void openComic(selected)}
-                onOpenIssue={() => void openComic(selected, true)}
-              />
-            </div>
+          {inspector && station.length === 0 && (
+            <div className="timeline-inspector-dock">{inspector}</div>
           )}
         </div>
       )}
