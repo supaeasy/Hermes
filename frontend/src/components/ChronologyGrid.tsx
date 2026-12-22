@@ -284,7 +284,6 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen, layou
         {!lines && <div className="map-view-modes" role="group" aria-label="Chronology browsing mode">
           {([
             ["chronology", "Chronology"],
-            ["sequence", "Issues"],
             ["collection", "Owned"],
           ] as const).map(([mode, label]) => (
             <button

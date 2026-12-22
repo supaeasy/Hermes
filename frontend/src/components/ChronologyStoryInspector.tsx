@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
 
 import {
+  getBook,
   getBookMetadata,
   pageUrl,
+  type Book,
 } from "../lib/api";
+import FileDetails from "./FileDetails";
 
 import type {
   ChronologyNode,
@@ -176,6 +179,21 @@ export default function ChronologyStoryInspector({
   );
 
   const [summary, setSummary] = useState("");
+  const [book, setBook] = useState<Book | null>(null);
+
+  useEffect(() => {
+    if (!node.bookId) return;
+
+    const controller = new AbortController();
+
+    getBook(node.bookId, controller.signal)
+      .then(setBook)
+      .catch(() => {
+        // Missing file details must not interrupt reading.
+      });
+
+    return () => controller.abort();
+  }, [node.bookId]);
 
   useEffect(() => {
     if (!node.bookId || node.collectedEdition) return;
@@ -422,6 +440,8 @@ export default function ChronologyStoryInspector({
 
       <details className="story-inspector-sources">
         <summary>Sources and technical information</summary>
+
+        {book && <FileDetails book={book} />}
 
         <p>
           Source: {node.sourceName}

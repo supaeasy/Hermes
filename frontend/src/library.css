@@ -3464,3 +3464,88 @@ button.library-brand:focus-visible {
     padding-left: 44px;
   }
 }
+/* Several files of one issue. */
+
+.book-stack .book-cover,
+.book-stack .book-card:hover .book-cover {
+  box-shadow:
+    inset 0 0 0 1px #ffffff12,
+    4px -4px 0 -1px var(--theme-raised),
+    4px -4px 0 0 var(--theme-muted),
+    8px -8px 0 -1px var(--theme-raised),
+    8px -8px 0 0 var(--theme-muted);
+}
+
+.book-stack-count {
+  position: absolute;
+  bottom: 10px;
+  left: 7px;
+  padding: 4px 7px;
+  background: #111e;
+  border-radius: 4px;
+  font-size: 10px;
+  color: #ffffff;
+}
+
+.book-card:hover .book-stack-count {
+  opacity: 0;
+}
+
+.file-details {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.file-details dt {
+  color: var(--theme-muted);
+  font-size: 11px;
+}
+
+.file-details dd {
+  margin: 0 0 6px;
+  overflow-wrap: anywhere;
+}
+
+.versions-dialog {
+  width: min(620px, calc(100vw - 32px));
+}
+
+.version-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.version-row {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+  padding: 18px 24px;
+  border-top: 1px solid var(--theme-border);
+}
+
+.version-row img {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: contain;
+  border-radius: 6px;
+}
+
+.version-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.library-shell .version-delete {
+  color: #f87171;
+}
+
+.version-loading {
+  padding: 0 24px 24px;
+}

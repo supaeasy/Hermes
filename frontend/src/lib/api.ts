@@ -27,6 +27,8 @@ export type Book = {
   pageCount: number;
   currentPage: number;
   completed: boolean;
+  /** Number of files of this issue, if there are several. */
+  versions?: number;
 };
 
 /**
@@ -280,6 +282,19 @@ export async function markAsUnread(id: string): Promise<ReadingProgress> {
   return response.json();
 }
 
+
+/** Retrieves all files of the issue a book holds, itself included. */
+export function getBookVersions(id: string, signal?: AbortSignal) {
+  return request<Book[]>(`/api/books/${encodeURIComponent(id)}/versions`, signal);
+}
+
+/** Deletes the file of a book for good, if the issue has another one. */
+export function deleteBook(id: string) {
+  return libraryRequest<{ ok: boolean }>(
+    `/api/books/${encodeURIComponent(id)}`,
+    { method: "DELETE" },
+  );
+}
 
 /**
  * Retrieves recently added books.

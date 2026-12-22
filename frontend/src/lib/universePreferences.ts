@@ -27,12 +27,8 @@ export function writeUniversePreference(
 
 /** Restores the last selected timeline browsing mode. */
 export function readChronologyMode():
-  "chronology" | "sequence" | "collection" {
-  const value = readUniversePreference("mode");
-
-  if (value === "sequence" || value === "collection") {
-    return value;
-  }
-
-  return "chronology";
+  "chronology" | "collection" {
+  return readUniversePreference("mode") === "collection"
+    ? "collection"
+    : "chronology";
 }

@@ -148,7 +148,6 @@ export function getContinuities(
 /** Server-side chronology browsing filter. */
 export type ChronologyMode =
   | "chronology"
-  | "sequence"
   | "collection";
 
 export function getChronology(

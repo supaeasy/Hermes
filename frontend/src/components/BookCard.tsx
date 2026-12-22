@@ -41,6 +41,7 @@ export default function BookCard({
   const dropdown = useDropdownPosition(menuOpen);
 
   const readable = isReadable(book.format);
+  const stacked = (book.versions ?? 1) > 1;
 
   const archivePreparation = useArchivePreparation(
     book.id,
@@ -123,7 +124,7 @@ export default function BookCard({
   }
 
   return (
-    <div className="book-card-wrapper">
+    <div className={stacked ? "book-card-wrapper book-stack" : "book-card-wrapper"}>
       <button
         className="book-card"
         onPointerEnter={event => {
@@ -183,9 +184,15 @@ export default function BookCard({
             </div>
           ) : null}
 
+          {stacked && (
+            <span className="book-stack-count">{book.versions} versions</span>
+          )}
+
           <div className="cover-overlay">
             {!readable
               ? "Coming soon"
+              : stacked
+                ? "Choose a version"
               : book.completed
                 ? "Read again"
                 : book.currentPage > 0
@@ -238,7 +245,9 @@ export default function BookCard({
                   onOpen(book);
                 }}
               >
-                {book.completed
+                {stacked
+                  ? "Choose a version"
+                  : book.completed
                   ? "Read again"
                   : book.currentPage > 0
                     ? "Resume reading"

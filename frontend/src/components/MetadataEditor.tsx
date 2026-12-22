@@ -1,6 +1,7 @@
 import { useArtworkUrl } from "../hooks/useArtworkRevision";
 import { useEffect, useRef, useState } from "react";
 import { ArtworkEditor } from "./ArtworkEditor";
+import FileDetails from "./FileDetails";
 import OriginalsEditor from "./OriginalsEditor";
 import {
 
@@ -367,6 +368,8 @@ export default function MetadataEditor({
           </small>
 
           <small>Original archive preserved</small>
+
+          <FileDetails book={book} />
         </aside>
 
         <section className="metadata-fields">

@@ -155,6 +155,8 @@ ON CONFLICT(user_id, book_id) DO UPDATE SET
     completed = MAX(user_reading_progress.completed, excluded.completed)
 `, []any{kept, id}},
 		{`UPDATE reading_timeline_entries SET book_id = ? WHERE book_id = ?`, []any{kept, id}},
+		{`UPDATE chronology_placements SET book_id = ? WHERE book_id = ?`, []any{kept, id}},
+		{`UPDATE catalog_comic_matches SET book_id = ? WHERE book_id = ?`, []any{kept, id}},
 		{`UPDATE user_journey_steps SET book_id = ? WHERE book_id = ?`, []any{kept, id}},
 		{`UPDATE OR IGNORE book_metadata_overrides SET book_id = ? WHERE book_id = ?`, []any{kept, id}},
 		{`UPDATE OR IGNORE comic_universe_memberships SET book_id = ? WHERE book_id = ? AND source = 'manual'`,

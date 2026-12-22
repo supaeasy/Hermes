@@ -7,6 +7,7 @@ import {
 
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import BookCard from "../components/BookCard";
+import VersionsDialog from "../components/VersionsDialog";
 import HermesLogo from "../components/HermesLogo";
 import ContinueReading from "../components/ContinueReading";
 import RecentlyAdded from "../components/RecentlyAdded";
@@ -75,7 +76,13 @@ function libraryCacheKey(
  * Coordinates home, full library and reading-history views, persisted navigation, debounced search, filters and pagination.
  * @param props - Parent callbacks and refresh trigger.
  */
-export default function LibraryPage({ onOpen, refreshKey, onProgressChange }: Props) {
+export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressChange }: Props) {
+  const [stack, setStack] = useState<Book | null>(null);
+
+  // A stack asks for the version, unless the entry names one.
+  const onOpen = (book: Book) =>
+    (book.versions ?? 1) > 1 && !book.readerEntry ? setStack(book) : openBook(book);
+
   const [books, setBooks] = useState<Book[]>([]);
   const [availableFormats, setAvailableFormats] = useState<string[]>([]);
   const [availableLanguages, setAvailableLanguages] = useState<string[]>([]);
@@ -504,6 +511,18 @@ export default function LibraryPage({ onOpen, refreshKey, onProgressChange }: Pr
 
   return (
     <div className="library-shell" data-theme={theme}>
+      {stack && (
+        <VersionsDialog
+          book={stack}
+          onOpen={book => {
+            setStack(null);
+            openBook(book);
+          }}
+          onClose={() => setStack(null)}
+          onChanged={onProgressChange}
+        />
+      )}
+
       <div
         className="mobile-library-toolbar"
         inert={mobileNavOpen}
