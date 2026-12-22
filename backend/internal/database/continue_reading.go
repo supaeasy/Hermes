@@ -44,6 +44,7 @@ JOIN books b ON b.id = p.book_id
 WHERE b.available = 1
 AND p.completed = 0
 AND b.page_count > 0
+AND b.id NOT IN `+hiddenVersions(progressSource(userID))+`
 ORDER BY p.updated_at DESC, b.id
 LIMIT ?
 `, limit)

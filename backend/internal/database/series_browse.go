@@ -84,7 +84,7 @@ func ListSeriesForUser(userID string,
 
 	result.Languages = languages
 
-	filter := ""
+	filter := " AND b.id NOT IN " + hiddenVersions(progressSource(userID))
 	args := make([]any, 0, 4)
 
 	if libraryID != "" {

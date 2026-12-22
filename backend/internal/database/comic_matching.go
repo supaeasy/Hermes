@@ -310,7 +310,7 @@ SELECT
     SELECT 1 FROM libraries l
     WHERE l.id = b.library_id
       AND l.type = 'comics'
-)`,
+) AND b.id NOT IN `+hiddenVersions(anyProgress),
 		1,
 	) + `
 ORDER BY b.id

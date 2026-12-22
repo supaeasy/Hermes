@@ -1,0 +1,161 @@
+package api
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"hermes/internal/auth"
+	"hermes/internal/database"
+)
+
+// Only an administrator can delete a file, only that one file goes, and
+// the last version of an issue stays.
+func TestDeleteVersion(t *testing.T) {
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("HERMES_ALLOWED_ROOTS", root)
+	t.Setenv("HERMES_PUBLIC_ORIGIN", "https://hermes.test")
+	t.Setenv("HERMES_DEV_HTTP", "")
+
+	db, err := database.Open(filepath.Join(t.TempDir(), "hermes.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+
+	if err := database.CreateFirstAdministrator(db, "owner", "owner", "fixture"); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := db.Exec(`
+INSERT INTO users (id, username, password_hash, role) VALUES ('reader', 'reader', 'fixture', 'reader');
+INSERT INTO series (id, library_id, name) VALUES ('flash', 'default', 'Flash');
+UPDATE libraries SET root_path = '` + root + `' WHERE id = 'default';
+`); err != nil {
+		t.Fatal(err)
+	}
+
+	add := func(id, number, content string) string {
+		t.Helper()
+
+		file := filepath.Join(root, id+".cbz")
+		if err := os.WriteFile(file, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		info, err := os.Stat(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		modified, size := info.ModTime().UnixNano(), info.Size()
+
+		for _, statement := range []struct {
+			query string
+			args  []any
+		}{
+			{`INSERT INTO books (id, title, path, relative_path, format, size, modified, page_count, library_id)
+VALUES (?, ?, ?, ?, 'cbz', ?, ?, 1, 'default')`, []any{id, id, file, id + ".cbz", size, modified}},
+			{`INSERT INTO book_metadata (book_id, series, number, source_modified, source_size) VALUES (?, 'Flash', ?, ?, ?)`,
+				[]any{id, number, modified, size}},
+			{`INSERT INTO book_series_context (book_id, number_kind, source_modified, source_size) VALUES (?, 'issue', ?, ?)`,
+				[]any{id, modified, size}},
+			{`INSERT INTO series_books (book_id, series_id, source_modified, source_size) VALUES (?, 'flash', ?, ?)`,
+				[]any{id, modified, size}},
+		} {
+			if _, err := db.Exec(statement.query, statement.args...); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		return file
+	}
+
+	small := add("small", "5", "small")
+	large := add("large", "5", "larger file")
+	six := add("six", "6", "another issue")
+
+	mux := http.NewServeMux()
+	New(db).Register(mux)
+
+	request := func(user, method, path string, status int, want string) {
+		t.Helper()
+
+		token, csrf, err := auth.NewSession(db, user, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		r := httptest.NewRequest(method, path, nil)
+		r.AddCookie(&http.Cookie{Name: "__Host-hermes", Value: token})
+		r.Header.Set("Origin", "https://hermes.test")
+		r.Header.Set("X-Hermes-CSRF", csrf)
+
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+
+		if w.Code != status || !strings.Contains(w.Body.String(), want) {
+			t.Fatalf("%s %s %s: %d %s", user, method, path, w.Code, w.Body.String())
+		}
+	}
+
+	exists := func(file string) bool {
+		_, err := os.Stat(file)
+		return err == nil
+	}
+
+	request("reader", "GET", "/api/books/small/versions", 200, `"relativePath":"large.cbz"`)
+	request("reader", "DELETE", "/api/books/small", 403, "Administrator required")
+	request("owner", "DELETE", "/api/books/six", 409, "only version")
+	request("owner", "DELETE", "/api/books/unknown", 404, "not found")
+
+	// Without the other file this one is the last.
+	if err := os.Rename(large, large+".away"); err != nil {
+		t.Fatal(err)
+	}
+	request("owner", "DELETE", "/api/books/small", 409, "only version")
+	if err := os.Rename(large+".away", large); err != nil {
+		t.Fatal(err)
+	}
+
+	// A file replaced since the last scan is not the one on screen.
+	info, err := os.Stat(small)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(small, []byte("replaced"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	request("owner", "DELETE", "/api/books/small", 409, "changed")
+
+	if !exists(small) || !exists(large) || !exists(six) {
+		t.Fatal("a refused request deleted a file")
+	}
+
+	// Nor does it count as the version that stays.
+	request("owner", "DELETE", "/api/books/large", 409, "only version")
+
+	if err := os.WriteFile(small, []byte("small"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(small, info.ModTime(), info.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+
+	request("owner", "DELETE", "/api/books/small", 200, "ok")
+
+	if exists(small) || !exists(large) || !exists(six) {
+		t.Fatal("not exactly the chosen file was deleted")
+	}
+
+	request("owner", "GET", "/api/books/small/versions", 404, "not found")
+	request("owner", "DELETE", "/api/books/large", 409, "only version")
+}

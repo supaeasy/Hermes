@@ -17,6 +17,8 @@ type BookRecord struct {
 	PageCount    int    `json:"pageCount"`
 	CurrentPage  int    `json:"currentPage"`
 	Completed    bool   `json:"completed"`
+	// Versions counts the files of the same issue if there are several.
+	Versions int `json:"versions,omitempty"`
 }
 
 // LibraryResult contains a page of book records, total matching count and applied pagination values.
@@ -57,7 +59,14 @@ func ListBooksForUser(userID string,
 		Offset: offset,
 	}
 
-	conditions := []string{"available = 1"}
+	versions, err := versionCounts(db)
+	if err != nil {
+		return result, err
+	}
+
+	// shortcut: filters see only the version that stands for the others,
+	// relevant once versions of one issue differ in format.
+	conditions := []string{"available = 1", "id NOT IN " + hiddenVersions(progressSource(userID))}
 	args := make([]any, 0)
 
 	// Restrict results to the selected library when provided.
@@ -185,6 +194,7 @@ LIMIT ? OFFSET ?
 			return result, err
 		}
 
+		book.Versions = versions[book.ID]
 		result.Books = append(result.Books, book)
 	}
 

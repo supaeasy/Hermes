@@ -96,6 +96,8 @@ func (a *API) registerPrivate(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/continue-reading", a.continueReading)
 	mux.HandleFunc("GET /api/recently-added", a.recentlyAdded)
 	mux.HandleFunc("GET /api/books/{id}", a.getBook)
+	mux.HandleFunc("DELETE /api/books/{id}", a.deleteVersion)
+	mux.HandleFunc("GET /api/books/{id}/versions", a.bookVersions)
 	mux.HandleFunc("GET /api/books/{id}/metadata", a.getMetadata)
 	mux.HandleFunc("PUT /api/books/{id}/metadata", a.saveMetadata)
 	mux.HandleFunc("DELETE /api/books/{id}/metadata", a.resetMetadata)
@@ -234,6 +236,13 @@ func (a *API) getBook(w http.ResponseWriter, r *http.Request) {
 		); err != nil {
 			log.Printf("Update page count: %v", err)
 		}
+	}
+
+	versions, err := database.BookVersionsForUser(userID(r), a.db, book.ID)
+	if err != nil {
+		log.Printf("Book versions: %v", err)
+	} else if len(versions) > 1 {
+		book.Versions = len(versions)
 	}
 
 	writeJSON(w, 200, book)

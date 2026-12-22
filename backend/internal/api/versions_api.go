@@ -1,0 +1,105 @@
+package api
+
+import (
+	"errors"
+	"io/fs"
+	"log"
+	"net/http"
+	"os"
+	"syscall"
+
+	"hermes/internal/database"
+	"hermes/internal/librarysecurity"
+	"hermes/internal/thumbnail"
+)
+
+// bookVersions lists all files of the issue a book holds.
+func (a *API) bookVersions(w http.ResponseWriter, r *http.Request) {
+	book, ok := a.findBook(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+
+	versions, err := database.BookVersionsForUser(userID(r), a.db, book.ID)
+	if err != nil {
+		log.Printf("Book versions: %v", err)
+		writeError(w, 500, "Unable to retrieve the versions")
+		return
+	}
+
+	writeJSON(w, 200, versions)
+}
+
+// deleteVersion deletes the file of a book for good. It refuses the only
+// file of an issue. Only administrators get here, see auth_http.go.
+func (a *API) deleteVersion(w http.ResponseWriter, r *http.Request) {
+	// A scan must not see the file and the database apart, and two
+	// requests must not delete both versions.
+	_ = database.WithScanLock(func() error {
+		book, ok := a.findBook(w, r, r.PathValue("id"))
+		if !ok {
+			return nil
+		}
+
+		versions, err := database.BookVersionsForUser(userID(r), a.db, book.ID)
+		if err != nil {
+			log.Printf("Book versions: %v", err)
+			writeError(w, 500, "Unable to retrieve the versions")
+			return nil
+		}
+
+		var kept database.BookRecord
+
+		for _, version := range versions {
+			if version.ID == book.ID {
+				continue
+			}
+
+			// The version that stays must really be there.
+			if librarysecurity.ValidateArchiveSource(version.Path, version.Modified, version.Size) == nil {
+				kept = version
+				break
+			}
+		}
+
+		if kept.ID == "" {
+			writeError(w, 409, "The only version of a comic cannot be deleted")
+			return nil
+		}
+
+		source, ok := a.authorizeReaderArchive(w, book)
+		if !ok {
+			return nil
+		}
+
+		// Behind a link lies a file that something else may need.
+		if info, err := os.Lstat(book.Path); err != nil || !info.Mode().IsRegular() {
+			writeError(w, 409, "Only regular files can be deleted")
+			return nil
+		}
+
+		if err := os.Remove(source.Path); err != nil {
+			log.Printf("Delete version: %v", err)
+
+			if errors.Is(err, fs.ErrPermission) || errors.Is(err, syscall.EROFS) {
+				writeError(w, 403, "Hermes has no write access to the comics folder")
+			} else {
+				writeError(w, 500, "Unable to delete the file")
+			}
+
+			return nil
+		}
+
+		log.Printf("Deleted %s, kept %s", book.RelativePath, kept.RelativePath)
+		_ = os.Remove(thumbnail.CoverPath(book.ID, book.Modified, book.Size))
+
+		if err := database.DeleteVersion(r.Context(), a.db, book.ID, kept.ID); err != nil {
+			log.Printf("Delete version: %v", err)
+			writeError(w, 500, "The file is deleted, but the library was not updated. Scan the library.")
+			return nil
+		}
+
+		writeJSON(w, 200, map[string]bool{"ok": true})
+		return nil
+	})
+}

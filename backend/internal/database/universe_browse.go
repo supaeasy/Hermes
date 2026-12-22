@@ -79,9 +79,11 @@ func ListUniversesForUser(userID string, db *sql.DB) ([]UniverseSummary, error) 
 WITH effective AS (
 `+effectiveUniverseMembership+`
 ),
+hidden AS MATERIALIZED `+hiddenVersions(progressSource(userID))+`,
 members AS (
     SELECT DISTINCT universe_id, book_id
     FROM effective
+    WHERE book_id NOT IN (SELECT book_id FROM hidden)
 
     UNION ALL
 
@@ -93,6 +95,7 @@ members AS (
           FROM effective e
           WHERE e.book_id = b.id
       )
+      AND b.id NOT IN (SELECT book_id FROM hidden)
 ),
 universes AS (
     SELECT id, name, description, kind
@@ -310,6 +313,11 @@ SELECT EXISTS (
 		}
 	}
 
+	versions, err := versionCounts(tx)
+	if err != nil {
+		return result, err
+	}
+
 	membership := `
 JOIN effective e
     ON e.book_id = b.id
@@ -334,7 +342,8 @@ LEFT JOIN effective e
 		evidence = "''"
 	}
 
-	filter := " WHERE b.available = 1 AND EXISTS (SELECT 1 FROM libraries l WHERE l.id = b.library_id AND l.type = 'comics') "
+	filter := " WHERE b.available = 1 AND EXISTS (SELECT 1 FROM libraries l WHERE l.id = b.library_id AND l.type = 'comics') " +
+		" AND b.id NOT IN " + hiddenVersions(progressSource(userID))
 
 	if universeID == UnclassifiedUniverseID {
 		filter += " AND e.book_id IS NULL "
@@ -418,6 +427,7 @@ LIMIT ? OFFSET ?
 			return result, err
 		}
 
+		book.Versions = versions[book.ID]
 		result.Books = append(result.Books, book)
 	}
 

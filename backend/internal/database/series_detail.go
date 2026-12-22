@@ -37,6 +37,11 @@ func GetSeriesDetailForUser(userID string,
 		Books: make([]SeriesBook, 0),
 	}
 
+	versions, err := versionCounts(db)
+	if err != nil {
+		return result, err
+	}
+
 	query := `
 SELECT
     s.id,
@@ -66,7 +71,7 @@ WHERE b.available = 1`,
 		1,
 	) + `
 AND s.id = ?
-`
+AND b.id NOT IN ` + hiddenVersions(progressSource(userID))
 
 	rows, err := db.Query(query, seriesID)
 	if err != nil {
@@ -102,6 +107,7 @@ AND s.id = ?
 			return result, err
 		}
 
+		book.Versions = versions[book.ID]
 		result.Books = append(result.Books, book)
 
 		if book.Completed {

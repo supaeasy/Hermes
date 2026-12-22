@@ -42,6 +42,14 @@ func SaveProgressForUser(userID string, db *sql.DB, bookID string, page int, com
 	}
 	_, err = db.Exec(`INSERT INTO user_reading_progress(user_id,book_id,current_page,completed,updated_at) VALUES(?,?,?,?,unixepoch())
  ON CONFLICT(user_id,book_id) DO UPDATE SET current_page=excluded.current_page,completed=MAX(user_reading_progress.completed,excluded.completed),updated_at=unixepoch()`, userID, bookID, page, completed)
+	if err != nil || !completed {
+		return err
+	}
+
+	// An issue is read, whichever version was open.
+	_, err = db.Exec(`INSERT INTO user_reading_progress(user_id,book_id,current_page,completed,updated_at)
+ SELECT ?,id,1,1,unixepoch() FROM books WHERE id<>? AND id IN `+sameVersions()+`
+ ON CONFLICT(user_id,book_id) DO UPDATE SET completed=1`, userID, bookID, bookID)
 	return err
 }
 func MarkCompletedForUser(userID string, db *sql.DB, bookID string) error {
@@ -56,6 +64,6 @@ func MarkCompletedForUser(userID string, db *sql.DB, bookID string) error {
 	return SaveProgressForUser(userID, db, bookID, page, true)
 }
 func ResetProgressForUser(userID string, db *sql.DB, bookID string) error {
-	_, err := db.Exec(`DELETE FROM user_reading_progress WHERE user_id=? AND book_id=?`, userID, bookID)
+	_, err := db.Exec(`DELETE FROM user_reading_progress WHERE user_id=? AND (book_id=? OR book_id IN `+sameVersions()+`)`, userID, bookID, bookID)
 	return err
 }

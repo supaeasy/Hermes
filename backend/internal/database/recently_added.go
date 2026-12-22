@@ -14,6 +14,11 @@ func RecentlyAddedForUser(userID string, db *sql.DB, limit int) ([]BookRecord, e
 
 	books := make([]BookRecord, 0)
 
+	versions, err := versionCounts(db)
+	if err != nil {
+		return nil, err
+	}
+
 	rows, err := db.Query(`
 SELECT id, `+bookDisplayTitle("books")+` AS display_title, path, relative_path,
        format, size, modified, page_count,
@@ -23,6 +28,7 @@ SELECT id, `+bookDisplayTitle("books")+` AS display_title, path, relative_path,
                  WHERE book_id = books.id), 0)
 FROM books
 WHERE available = 1
+  AND id NOT IN `+hiddenVersions(progressSource(userID))+`
 ORDER BY created_at DESC, id
 LIMIT ?
 `, limit)
@@ -53,6 +59,7 @@ LIMIT ?
 			return nil, err
 		}
 
+		book.Versions = versions[book.ID]
 		books = append(books, book)
 	}
 

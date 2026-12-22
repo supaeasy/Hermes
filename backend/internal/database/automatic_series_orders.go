@@ -251,7 +251,7 @@ WHERE b.available = 1 AND EXISTS (
     SELECT 1 FROM libraries l
     WHERE l.id = b.library_id
       AND l.type = 'comics'
-)`,
+) AND b.id NOT IN `+hiddenVersions(progressSource(userID)),
 		1,
 	) + `
 ORDER BY s.id, b.id
