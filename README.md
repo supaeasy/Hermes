@@ -99,12 +99,13 @@ The screenshots were taken with v0.6.0 and show a development library. Comic art
 - Single-page, double-page and vertical layouts, with manga reading direction, zoom and fullscreen.
 - Smooth page transitions, nearby-page prefetching and saved progress.
 - Continue Reading, with buttons to mark comics in progress as read or unread.
+- Several files of the same issue form a stack: choose the version to read, and delete the ones you do not need.
 - Series pages list the issues that are still missing.
 
 ### 🌌 Multiverse & timelines
 
 - Interactive planetary atlas for franchises and alternate realities.
-- Timelines in story order, as a grid of covers or as a line map: one line per owned series, with branches where the story continues in another series. The points of the shared line for all other series open a list of their issues.
+- Timelines in story order, as a grid of covers or as a line map: one line per owned series, with branches where the story continues in another series. The points of the shared line for all other series open a list of their issues. Drag the line map with the mouse; a click on the line of a story arc highlights it.
 - Story arcs across series (needs Metron). Selecting an arc jumps to its start.
 - **Show in timeline** in the menu of a comic opens the timeline at its entry.
 - Published covers for issues you do not own, loaded on request.
@@ -375,7 +376,7 @@ For Turbo JPEG decoding, `djpeg` must be available on the backend machine's `PAT
 
 **Hermes requires authentication and supports administrator/reader accounts.** Follow [local administrator setup and HTTPS configuration](docs/AUTHENTICATION.md) before using it. Keep access restricted; HTTPS reverse-proxy configurations require independent validation. Explicitly configure the backend listen address and protect it behind the intended HTTPS boundary.
 
-Run the backend as an unprivileged user. Give it read access to your media and write access only to the database and cache locations it needs. Only [organizing](docs/ORGANIZING.md) needs write access to the media. Library root validation is an additional safeguard, not a substitute for operating-system permissions or trusted filesystem ownership.
+Run the backend as an unprivileged user. Give it read access to your media and write access only to the database and cache locations it needs. Only [organizing](docs/ORGANIZING.md) and deleting a duplicate file need write access to the media. Library root validation is an additional safeguard, not a substitute for operating-system permissions or trusted filesystem ownership.
 
 Keep the database on persistent storage. It contains reading progress, registered libraries and generation jobs. Use a consistent SQLite backup before upgrading, and do not run multiple server instances against the same database. Cover files can be regenerated from the source archives if needed. Persistent RAR indexes and retry records are disposable cache metadata; interrupted writes may require rebuilding them. Do not treat them as database backups.
 
