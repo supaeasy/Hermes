@@ -5,6 +5,7 @@ import {
   setCatalogCovers,
   useCatalogCovers,
 } from "../lib/catalogCovers";
+import { isAdministrator } from "../lib/authSession";
 
 /** How long a cover must stay in view before it is requested. */
 const SETTLE_MS = 400;
@@ -81,6 +82,9 @@ export default function CatalogCover({
 /** Switches published covers on, shows how many load, and cancels them. */
 export function CatalogCoverToggle() {
   const { enabled, pending } = useCatalogCovers();
+
+  // New covers use the owner's limited GCD requests.
+  if (!isAdministrator()) return null;
 
   if (!enabled) {
     return (

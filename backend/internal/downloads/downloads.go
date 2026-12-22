@@ -214,6 +214,11 @@ func (m *Manager) get(ctx context.Context, address string) (io.ReadCloser, int64
 
 	request.Header.Set("User-Agent", "Hermes")
 
+	// Without a token GitHub allows 60 API requests an hour per address.
+	if token := os.Getenv("HERMES_GITHUB_TOKEN"); token != "" && strings.HasPrefix(address, "https://api.github.com/") {
+		request.Header.Set("Authorization", "Bearer "+token)
+	}
+
 	response, err := m.client.Do(request)
 	if err != nil {
 		return nil, 0, err

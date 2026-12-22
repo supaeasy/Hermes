@@ -1,17 +1,5 @@
 import type { ChronologyNode } from "./universeApi";
 
-/** Groups placements sharing the same documented fictional start year. */
-export type ChronologyColumn = {
-  year: number;
-  nodes: ChronologyNode[];
-};
-
-/** Separates dated placements from stories without numeric fictional dates. */
-export type ChronologyLayout = {
-  columns: ChronologyColumn[];
-  undated: ChronologyNode[];
-};
-
 /** Formats fictional calendar years independently of publication dates. */
 export function formatFictionalYear(
   year: number,
@@ -68,42 +56,4 @@ export function formatPlacementDate(
   }
 
   return first;
-}
-
-/**
- * Builds ordered fictional-year columns.
- *
- * Columns use equal visual spacing rather than proportional
- * time intervals, allowing distant eras to remain readable.
- * No story relationships or fictional dates are inferred.
- */
-export function buildChronologyLayout(
-  nodes: readonly ChronologyNode[],
-): ChronologyLayout {
-  const groups = new Map<number, ChronologyNode[]>();
-  const undated: ChronologyNode[] = [];
-
-  for (const node of nodes) {
-    const year = node.fictionalStartYear;
-
-    if (year === null || !Number.isSafeInteger(year)) {
-      undated.push(node);
-      continue;
-    }
-
-    const group = groups.get(year);
-
-    if (group) {
-      group.push(node);
-    } else {
-      groups.set(year, [node]);
-    }
-  }
-
-  const columns = Array.from(groups, ([year, entries]) => ({
-    year,
-    nodes: entries,
-  })).sort((a, b) => a.year - b.year);
-
-  return { columns, undated };
 }

@@ -26,6 +26,10 @@ func (a *API) catalogCover(w http.ResponseWriter, r *http.Request) {
 	// Covers loaded before cost no request and are always shown.
 	if r.URL.Query().Get("cached") == "1" {
 		data, err = coverid.CachedCatalogCover(id)
+	} else if identity(r).Role != "admin" {
+		// New covers use the owner's limited GCD requests.
+		writeError(w, 403, "Administrator required")
+		return
 	} else if a.coverRecognition == nil {
 		writeError(w, 409, "Cover recognition is not enabled")
 		return

@@ -33,14 +33,15 @@ type OrganizeCandidate struct {
 }
 
 // NextOrganizeCandidate returns the first identified comic of the
-// library, in the inbox or the Library folder, that want accepts and
-// whose extraction is finished. Comics recognized only by their file
-// name are left out.
+// library after the relative path after, in the inbox or the Library
+// folder, that want accepts and whose extraction is finished. Comics
+// recognized only by their file name are left out.
 func NextOrganizeCandidate(
 	ctx context.Context,
 	db *sql.DB,
 	libraryID string,
 	parserVersion int,
+	after string,
 	want func(OrganizeCandidate) bool,
 ) (OrganizeCandidate, error) {
 	rows, err := db.QueryContext(ctx, `
@@ -60,7 +61,7 @@ LEFT JOIN series_books sb ON sb.book_id = b.id
 LEFT JOIN series s ON s.id = sb.series_id
 LEFT JOIN cover_matches c ON c.book_id = b.id
     AND c.modified = b.modified AND c.size = b.size
-WHERE b.available = 1 AND b.library_id = ?
+WHERE b.available = 1 AND b.library_id = ? AND b.relative_path > ?
   AND substr(b.relative_path, 1, length(?) + 1) != ? || '/'
   AND EXISTS (
       SELECT 1 FROM metadata_jobs j
@@ -72,7 +73,7 @@ WHERE b.available = 1 AND b.library_id = ?
           SELECT 1 FROM collected_editions e WHERE e.book_id = b.id
             AND e.source_modified = b.modified AND e.source_size = b.size)))
 ORDER BY b.relative_path
-`, libraryID, ProcessedFolder, ProcessedFolder, parserVersion,
+`, libraryID, after, ProcessedFolder, ProcessedFolder, parserVersion,
 	)
 
 	if err != nil {
@@ -213,12 +214,30 @@ WHERE book_id = ? AND status = 'completed'
 	return tx.Commit()
 }
 
-// RetireBook hides a book whose file was a copy of another one.
-func RetireBook(ctx context.Context, db *sql.DB, id string) error {
-	_, err := db.ExecContext(ctx,
-		`UPDATE books SET available = 0, updated_at = unixepoch() WHERE id = ?`, id)
+// RetireBook hides a book whose file was a copy of the book kept. Its
+// reading progress moves to the kept book unless that has its own.
+func RetireBook(ctx context.Context, db *sql.DB, id, kept string) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
 
-	return err
+	defer tx.Rollback()
+
+	if _, err := tx.ExecContext(ctx, `
+INSERT OR IGNORE INTO user_reading_progress (user_id, book_id, current_page, completed, updated_at)
+SELECT user_id, ?, current_page, completed, updated_at
+FROM user_reading_progress WHERE book_id = ?
+`, kept, id); err != nil {
+		return err
+	}
+
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE books SET available = 0, updated_at = unixepoch() WHERE id = ?`, id); err != nil {
+		return err
+	}
+
+	return tx.Commit()
 }
 
 // SeriesCatalogIssues returns a catalog issue identified in a series,

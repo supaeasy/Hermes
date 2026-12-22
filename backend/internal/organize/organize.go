@@ -56,8 +56,9 @@ func Run(ctx context.Context, db *sql.DB) {
 				continue
 			}
 
-			for ctx.Err() == nil {
-				moved, err := next(ctx, db, library.ID, library.RootPath, failed)
+			// Each comic is visited once per pass, not the whole list per comic.
+			for after := ""; ctx.Err() == nil; {
+				handled, err := next(ctx, db, library.ID, library.RootPath, after, failed)
 
 				if errors.Is(err, errBusy) {
 					wait = busyInterval
@@ -68,9 +69,11 @@ func Run(ctx context.Context, db *sql.DB) {
 					log.Printf("Organizing: %v", err)
 				}
 
-				if !moved {
+				if handled == "" {
 					break
 				}
+
+				after = handled
 			}
 		}
 
@@ -83,24 +86,25 @@ func Run(ctx context.Context, db *sql.DB) {
 
 var errBusy = errors.New("background work in progress")
 
-// next sorts one comic. It reports whether a comic was handled.
-func next(ctx context.Context, db *sql.DB, libraryID, root string, failed map[string]bool) (bool, error) {
+// next sorts the first comic after the relative path after. It returns
+// the former relative path of the comic it handled.
+func next(ctx context.Context, db *sql.DB, libraryID, root, after string, failed map[string]bool) (string, error) {
 	if activity.Reader.Busy() || !activity.Background.TryBeginMetadata() {
-		return false, errBusy
+		return "", errBusy
 	}
 
 	defer activity.Background.EndMetadata()
 
-	var handled bool
+	var handled string
 
 	err := database.WithScanLock(func() error {
-		c, err := database.NextOrganizeCandidate(ctx, db, libraryID, metadata.ParserVersion,
+		c, err := database.NextOrganizeCandidate(ctx, db, libraryID, metadata.ParserVersion, after,
 			func(c database.OrganizeCandidate) bool { return !failed[c.ID] && unsettled(c) })
 		if err != nil {
 			return err
 		}
 
-		handled = true
+		handled = c.RelativePath
 
 		if err := organize(ctx, db, libraryID, root, c); err != nil {
 			// A broken file must not block the others until restart.
@@ -176,7 +180,7 @@ func organize(ctx context.Context, db *sql.DB, libraryID, root string, c databas
 
 	if known {
 		// The same comic is already in the library.
-		if err := database.RetireBook(ctx, db, c.ID); err != nil {
+		if err := database.RetireBook(ctx, db, c.ID, newID); err != nil {
 			return err
 		}
 	} else {

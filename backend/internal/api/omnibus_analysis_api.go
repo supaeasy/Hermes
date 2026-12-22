@@ -171,15 +171,11 @@ func (a *API) runOmnibusSlice(ctx context.Context) {
 	started := time.Now()
 	result.ScanResult, err = omnibus.ScanAdaptive(ctx, reader, result.ScanResult, func() bool { return activity.Reader.Busy() || time.Since(started) > 2*time.Second })
 	// Validate again before a checkpoint or proposals become visible.
-	if current, e := librarysecurity.AuthorizeArchive(a.db, book); e != nil || current.Path != source.Path {
+	if sourceChanged(a.db, book, source.Path) {
+		result = analysisCheckpoint{}
 		return
 	}
-	if librarysecurity.ValidateArchiveSource(source.Path, book.Modified, book.Size) != nil {
-		return
-	}
-	if errors.Is(err, omnibus.ErrDeferred) ||
-		errors.Is(err, context.Canceled) ||
-		errors.Is(err, context.DeadlineExceeded) {
+	if deferred(err) {
 		status = "pending"
 		return
 	}
@@ -212,19 +208,11 @@ func (a *API) runOmnibusSlice(ctx context.Context) {
 		remaining,
 	)
 
-	// Revalidate the authorized source after OCR.
-	if current, e := librarysecurity.AuthorizeArchive(a.db, book); e != nil || current.Path != source.Path {
+	if sourceChanged(a.db, book, source.Path) {
 		result = analysisCheckpoint{}
 		return
 	}
-
-	if librarysecurity.ValidateArchiveSource(source.Path, book.Modified, book.Size) != nil {
-		result = analysisCheckpoint{}
-		return
-	}
-	if errors.Is(err, omnibus.ErrDeferred) ||
-		errors.Is(err, context.Canceled) ||
-		errors.Is(err, context.DeadlineExceeded) {
+	if deferred(err) {
 		status = "pending"
 		return
 	}
@@ -260,22 +248,12 @@ func (a *API) runOmnibusSlice(ctx context.Context) {
 			remaining,
 		)
 
-		// Revalidate source before publishing recognition progress.
-		if current, e := librarysecurity.AuthorizeArchive(a.db, book); e != nil || current.Path != source.Path {
+		if sourceChanged(a.db, book, source.Path) {
 			result = analysisCheckpoint{}
 			return
 		}
 
-		if librarysecurity.ValidateArchiveSource(
-			source.Path, book.Modified, book.Size,
-		) != nil {
-			result = analysisCheckpoint{}
-			return
-		}
-
-		if errors.Is(err, omnibus.ErrDeferred) ||
-			errors.Is(err, context.Canceled) ||
-			errors.Is(err, context.DeadlineExceeded) {
+		if deferred(err) {
 			status = "pending"
 			return
 		}
@@ -338,16 +316,7 @@ func (a *API) runOmnibusSlice(ctx context.Context) {
 				remaining,
 			)
 
-			if current, e := librarysecurity.AuthorizeArchive(
-				a.db, book,
-			); e != nil || current.Path != source.Path {
-				result = analysisCheckpoint{}
-				return
-			}
-
-			if librarysecurity.ValidateArchiveSource(
-				source.Path, book.Modified, book.Size,
-			) != nil ||
+			if sourceChanged(a.db, book, source.Path) ||
 				a.analysisFingerprint(book) != job.Fingerprint {
 				result = analysisCheckpoint{}
 				return
@@ -355,9 +324,7 @@ func (a *API) runOmnibusSlice(ctx context.Context) {
 
 			result.ArtworkStatus = result.Artwork.Status
 
-			if errors.Is(err, omnibus.ErrDeferred) ||
-				errors.Is(err, context.Canceled) ||
-				errors.Is(err, context.DeadlineExceeded) {
+			if deferred(err) {
 				status = "pending"
 				return
 			}
@@ -414,16 +381,7 @@ func (a *API) runOmnibusSlice(ctx context.Context) {
 		}
 	}
 
-	if current, e := librarysecurity.AuthorizeArchive(
-		a.db, book,
-	); e != nil || current.Path != source.Path {
-		result = analysisCheckpoint{}
-		return
-	}
-
-	if librarysecurity.ValidateArchiveSource(
-		source.Path, book.Modified, book.Size,
-	) != nil ||
+	if sourceChanged(a.db, book, source.Path) ||
 		a.analysisFingerprint(book) != job.Fingerprint {
 		result = analysisCheckpoint{}
 		return
@@ -433,6 +391,21 @@ func (a *API) runOmnibusSlice(ctx context.Context) {
 	// Completed jobs retain compact proposals and coverage, not per-page buffers.
 	result.Features = nil
 	status = "complete"
+}
+
+// sourceChanged reports whether the archive is no longer the one being
+// analyzed, so nothing found in it may be published.
+func sourceChanged(db *sql.DB, book database.BookRecord, path string) bool {
+	current, err := librarysecurity.AuthorizeArchive(db, book)
+	return err != nil || current.Path != path ||
+		librarysecurity.ValidateArchiveSource(path, book.Modified, book.Size) != nil
+}
+
+// deferred reports work that stopped early and continues in a later slice.
+func deferred(err error) bool {
+	return errors.Is(err, omnibus.ErrDeferred) ||
+		errors.Is(err, context.Canceled) ||
+		errors.Is(err, context.DeadlineExceeded)
 }
 
 // Numbered recognition remains opt-in until independent

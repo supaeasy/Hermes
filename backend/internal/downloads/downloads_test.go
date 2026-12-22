@@ -80,7 +80,14 @@ func TestUpdate(t *testing.T) {
 	checksum := hex.EncodeToString(hash[:])
 	lists := testLists(t, "repo-1/DC/Batman.cbl", "repo-1/README.md")
 
+	// The token is meant for the GitHub API only.
+	t.Setenv("HERMES_GITHUB_TOKEN", "secret")
+
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "" {
+			t.Errorf("token sent to %s", r.URL.Path)
+		}
+
 		switch r.URL.Path {
 		case "/catalog.json":
 			json.NewEncoder(w).Encode(manifest{Version: "2026-12-15.2", Bytes: int64(len(catalog)), SHA256: checksum})

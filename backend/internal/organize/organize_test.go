@@ -141,8 +141,23 @@ WHERE b.id = ?`, newID).Scan(&page, &path, &status); err != nil || page != 7 || 
 	// The same comic a second time.
 	second := add("Flash.05/Flash 05.cbr")
 
+	// Progress read in the copy moves to the kept comic, unless that has its own.
+	if _, err := db.Exec(`
+INSERT INTO users (id, username, password_hash, role) VALUES ('v', 'v', 'x', 'reader');
+INSERT INTO user_reading_progress (user_id, book_id, current_page, completed) VALUES ('v', ?, 3, 0), ('u', ?, 1, 0);
+`, second.ID, second.ID); err != nil {
+		t.Fatal(err)
+	}
+
 	if err := organize(ctx, db, "default", root, second); err != nil {
 		t.Fatal(err)
+	}
+
+	for user, want := range map[string]int{"u": 7, "v": 3} {
+		if err := db.QueryRow(`SELECT current_page FROM user_reading_progress WHERE user_id = ? AND book_id = ?`,
+			user, newID).Scan(&page); err != nil || page != want {
+			t.Fatalf("progress of %s: %d, %v", user, page, err)
+		}
 	}
 
 	var available int

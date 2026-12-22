@@ -1,7 +1,6 @@
 /* ==========================================================
    Fictional chronology - viewer and controls
    ========================================================== */
-
 .chronology-viewer {
   min-width: 0;
   padding: 18px;
@@ -22,18 +21,14 @@
 }
 
 .chronology-viewer-header,
-.chronology-controls,
-.chronology-viewer-actions,
-.chronology-zoom-controls,
-.chronology-pagination {
+.chronology-viewer-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
 }
 
-.chronology-viewer-header,
-.chronology-controls {
+.chronology-viewer-header {
   justify-content: space-between;
 }
 
@@ -57,262 +52,6 @@
 .chronology-viewer button:disabled {
   cursor: default;
   opacity: .45;
-}
-
-.chronology-controls {
-  padding: 12px;
-  color: #abb4cf;
-  font-size: 12px;
-  border: 1px solid #8997d32b;
-  border-bottom: none;
-  border-radius: 10px 10px 0 0;
-  background: #111628;
-}
-
-.chronology-zoom-controls output {
-  min-width: 44px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-
-/* ==========================================================
-   Cosmic graph canvas
-   ========================================================== */
-
-.chronology-viewport {
-  position: relative;
-  height: clamp(420px, 62vh, 760px);
-  min-width: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  cursor: grab;
-  border: 1px solid #8997d32b;
-  border-radius: 0 0 10px 10px;
-  scrollbar-color: #504871 #111627;
-  background:
-    radial-gradient(circle, #e5deff88 .65px, transparent 1px),
-    radial-gradient(circle, #8faeff88 .55px, transparent 1px),
-    radial-gradient(ellipse at 20% 30%, #42245c70, transparent 50%),
-    radial-gradient(ellipse at 80% 60%, #183c6460, transparent 60%),
-    #080b17;
-  background-size:
-    89px 101px,
-    53px 61px,
-    100% 100%,
-    100% 100%,
-    auto;
-}
-
-.chronology-viewer:fullscreen .chronology-viewport {
-  height: 67vh;
-}
-
-.chronology-viewport.is-panning {
-  cursor: grabbing;
-  user-select: none;
-}
-
-.chronology-canvas {
-  box-sizing: border-box;
-  width: max-content;
-  min-width: 100%;
-  min-height: 100%;
-  padding: 26px;
-}
-
-.chronology-axis {
-  display: flex;
-  width: max-content;
-  align-items: flex-start;
-}
-
-.chronology-year-column {
-  width: 190px;
-  flex: 0 0 190px;
-  min-width: 0;
-  text-align: center;
-}
-
-.chronology-year-header {
-  min-height: 54px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-}
-
-.chronology-year-header strong {
-  color: #e2d5ff;
-  font-size: 16px;
-  font-variant-numeric: tabular-nums;
-}
-
-.chronology-year-header span {
-  color: #a3acc7;
-  font-size: 11px;
-}
-
-.chronology-axis-marker {
-  position: relative;
-  height: 2px;
-  background: #b2a0ff80;
-  box-shadow: 0 0 10px #a58aff55;
-}
-
-.chronology-axis-marker::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 8px;
-  height: 8px;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  background: #d6c7ff;
-  box-shadow: 0 0 12px #a68aff;
-}
-
-.chronology-year-nodes {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 18px;
-  padding: 30px 10px 20px;
-}
-
-.chronology-year-nodes::before {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 0;
-  height: 24px;
-  border-left: 1px dashed #ad99ff70;
-}
-
-/* ==========================================================
-   Comic cover nodes
-   ========================================================== */
-
-.chronology-node {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
-  width: 146px;
-  padding: 8px;
-  box-sizing: border-box;
-  overflow: hidden;
-  text-align: left;
-  color: #ecebff;
-  background: #13192b;
-  border: 1px solid #a99be65c;
-  border-radius: 10px;
-  cursor: pointer;
-}
-
-.chronology-node[aria-pressed="true"] {
-  border-color: #d5b9ff;
-  box-shadow: 0 0 16px #b28fff40;
-}
-
-.chronology-node-unmatched {
-  border-style: dashed;
-  border-color: #8790b7;
-}
-
-.chronology-node-cover {
-  position: relative;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  width: 100%;
-  aspect-ratio: 2 / 3;
-  background:
-    radial-gradient(ellipse, #40345d, #101424);
-  border-radius: 5px;
-}
-
-.chronology-node-cover img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-.chronology-cover-placeholder {
-  font-size: 15px;
-  color: #b0a6d4;
-  text-align: center;
-  padding: 8px;
-}
-
-.chronology-node-unmatched .chronology-cover-placeholder {
-  font-size: 38px;
-}
-
-.chronology-node-status {
-  position: absolute;
-  left: 4px;
-  right: 4px;
-  bottom: 4px;
-  padding: 5px;
-  font-size: 9px;
-  text-align: center;
-  border-radius: 4px;
-  color: #f0edff;
-  background: #090d1ee8;
-}
-
-.chronology-node strong {
-  font-size: 12px;
-  line-height: 1.4;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
-
-.chronology-node small {
-  font-size: 10px;
-  color: #b8b0d2;
-  overflow-wrap: anywhere;
-}
-
-/* ==========================================================
-   Undated placements, details and empty states
-   ========================================================== */
-
-.chronology-undated {
-  margin-top: 35px;
-  padding-top: 20px;
-  border-top: 1px dashed #8d83b55c;
-}
-
-.chronology-undated h3 {
-  margin: 0 0 8px;
-}
-
-.chronology-undated p,
-.chronology-no-dates {
-  color: #aeb6d0;
-}
-
-.chronology-undated-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 146px);
-  gap: 14px;
-  margin-top: 18px;
-}
-
-.chronology-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 20px;
-  padding-top: 12px;
-  color: #a7b0c8;
-  font-size: 11px;
 }
 
 .chronology-selection {
@@ -343,20 +82,9 @@
   overflow-wrap: anywhere;
 }
 
-.chronology-source {
-  font-size: 11px !important;
-}
-
 .chronology-warning {
   color: #e4c88c !important;
   font-size: 12px;
-}
-
-.chronology-pagination {
-  justify-content: center;
-  margin-top: 18px;
-  font-size: 12px;
-  color: #acb6ce;
 }
 
 .chronology-empty {
@@ -392,23 +120,9 @@
   color: #aaa9c8;
 }
 
-.chronology-empty-orbit {
-  position: absolute;
-  width: 170px;
-  height: 170px;
-  border-radius: 50%;
-  border: 1px solid #b8a5ff28;
-  box-shadow:
-    0 0 0 25px #b8a5ff08,
-    0 0 0 55px #b8a5ff05;
-  z-index: -1;
-}
-
 /* ==========================================================
    Responsive and keyboard accessibility
    ========================================================== */
-
-.chronology-viewport:focus-visible,
 .chronology-viewer button:focus-visible {
   outline: 2px solid #c4aaff;
   outline-offset: 3px;
@@ -418,155 +132,11 @@
   .chronology-viewer {
     padding: 10px;
   }
-
-  .chronology-viewport {
-    height: 480px;
-  }
-
-  .chronology-undated-grid {
-    grid-template-columns: repeat(2, 146px);
-  }
-
-  .chronology-canvas {
-    padding: 18px;
-  }
-}
-
-/* ==========================================================
-   Documented story relationships
-   ========================================================== */
-
-.chronology-canvas {
-  position: relative;
-  isolation: isolate;
-}
-
-.chronology-connection-layer {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 0;
-  pointer-events: none;
-  overflow: visible;
-}
-
-.chronology-axis,
-.chronology-undated {
-  position: relative;
-  z-index: 1;
-}
-
-.chronology-connection {
-  fill: none;
-  stroke: #ac96ff;
-  stroke-width: 2;
-  stroke-linecap: round;
-  opacity: .8;
-}
-
-.chronology-connection-prequel,
-.chronology-connection-sequel {
-  stroke: #9cb7ff;
-}
-
-.chronology-connection-tie_in,
-.chronology-connection-crossover {
-  stroke: #69d9ef;
-}
-
-.chronology-connection-alternate_universe {
-  stroke: #e7a0fa;
-  stroke-dasharray: 8 5;
-}
-
-.chronology-connection-spin_off {
-  stroke: #83e1b5;
-}
-
-.chronology-connection-reading_order {
-  stroke: #e8c684;
-  stroke-dasharray: 3 6;
-}
-
-.chronology-connection.is-uncertain {
-  stroke-dasharray: 2 7;
-  opacity: .4;
-}
-
-.chronology-connection.is-dimmed {
-  opacity: .14;
-}
-
-.chronology-connection.is-highlighted {
-  stroke-width: 3;
-  opacity: 1;
-  filter: drop-shadow(0 0 5px currentColor);
-}
-
-/* Selected story relationship details. */
-
-.chronology-related {
-  margin-top: 20px;
-  padding-top: 12px;
-  border-top: 1px solid #a99be630;
-}
-
-.chronology-related h4 {
-  margin: 0 0 12px;
-  color: #ded4ff;
-}
-
-.chronology-related-item {
-  margin: 10px 0;
-  padding: 12px;
-  border-left: 2px solid #a992ef;
-  border-radius: 5px;
-  background: #0c1221;
-}
-
-.chronology-related-item small {
-  color: #aab3cc;
-  overflow-wrap: anywhere;
-}
-
-.chronology-related-item p {
-  margin: 7px 0;
-}
-
-/* ==========================================================
-   Chronology - collected edition availability
-   ========================================================== */
-
-.chronology-node-collected .chronology-node-status {
-  background: #252046;
-  color: #ded2ff;
-  border: 1px solid #a993ff70;
-}
-
-.chronology-collection-notice {
-  padding: 12px 15px;
-  margin: 14px 0;
-  border: 1px solid #a993ff40;
-  border-radius: 10px;
-  background: #a993ff0d;
-}
-
-.chronology-collection-notice strong {
-  color: #ded2ff;
-  font-size: 13px;
-}
-
-.chronology-collection-notice p {
-  margin: 6px 0 0;
-  font-size: 12px;
-  line-height: 1.6;
 }
 
 /* ==========================================================
    Multiverse - expanded canvas and story inspector
    ========================================================== */
-
 .cosmic-workspace .chronology-viewer {
   position: relative;
   padding: 0;
@@ -588,11 +158,6 @@
 .cosmic-workspace .chronology-viewer-header h2 {
   margin: 0;
   font-size: 16px;
-}
-
-.cosmic-workspace .chronology-viewport {
-  height: max(480px, calc(100dvh - 280px));
-  border-radius: 0 0 12px 12px;
 }
 
 .cosmic-workspace .chronology-empty {
@@ -624,18 +189,9 @@
   margin-bottom: 18px;
 }
 
-.cosmic-workspace .chronology-pagination {
-  margin-top: 10px;
-}
-
 .cosmic-workspace .chronology-viewer:fullscreen {
   padding: 16px;
   background: #080b17;
-}
-
-.cosmic-workspace .chronology-viewer:fullscreen
-.chronology-viewport {
-  height: calc(100dvh - 175px);
 }
 
 .cosmic-workspace .chronology-viewer:fullscreen
@@ -644,9 +200,6 @@
 }
 
 @media (max-width: 600px) {
-  .cosmic-workspace .chronology-viewport {
-    height: max(420px, calc(100dvh - 310px));
-  }
 
   .chronology-viewer .chronology-selection {
     right: 8px;
@@ -654,133 +207,7 @@
   }
 }
 
-/* ==========================================================
-   Multiverse - expandable realities and relationship portals
-   ========================================================== */
-
-.multiverse-main-label,
-.multiverse-reality-heading {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-bottom: 24px;
-  color: #ded1ff;
-  font-size: 17px;
-  font-weight: 600;
-}
-
-.multiverse-main-label small,
-.multiverse-reality-heading small {
-  color: #9eabc7;
-  font-size: 11px;
-  font-weight: 400;
-}
-
-.multiverse-node-group {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  width: 166px;
-}
-
-.chronology-viewer button.multiverse-branch-toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 9px;
-  text-align: left;
-  color: #ddd0ff;
-  border: 1px solid #ac89ff85;
-  border-radius: 18px;
-  background: #251c40;
-  box-shadow: 0 0 12px #b08cff18;
-  font-size: 11px;
-}
-
-.multiverse-branch-symbol {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  flex: 0 0 24px;
-  border-radius: 50%;
-  border: 1px solid #c7acff;
-  color: #e5d5ff;
-  font-size: 17px;
-}
-
-.multiverse-branch-toggle small {
-  display: block;
-  margin-top: 3px;
-  color: #a89dc6;
-  font-size: 9px;
-}
-
-.multiverse-branch-toggle.is-uncertain {
-  border-style: dashed;
-}
-
-.multiverse-reality-lane {
-  position: relative;
-  z-index: 1;
-  margin: 50px 0 20px 80px;
-  padding: 26px;
-  border-top: 2px solid #77d8ce70;
-  border-left: 1px solid #77d8ce45;
-  border-radius: 18px 0 0 18px;
-  background: #111b3028;
-}
-
-.multiverse-reality-heading {
-  justify-content: space-between;
-  color: #a1eee4;
-}
-
-.multiverse-reality-heading small {
-  display: block;
-  margin-top: 6px;
-}
-
-.multiverse-reality-axis {
-  display: flex;
-  width: max-content;
-  align-items: flex-start;
-}
-
-.multiverse-reality-lane .chronology-axis-marker {
-  background: #70d5cba0;
-  box-shadow: 0 0 14px #70d5cb50;
-}
-
-.multiverse-reality-lane .chronology-axis-marker::after {
-  background: #a5fff1;
-  box-shadow: 0 0 12px #70d5cb;
-}
-
-.multiverse-lane-provenance {
-  max-width: 600px;
-  overflow-wrap: anywhere;
-  color: #aebad2;
-  font-size: 11px;
-}
-
-.chronology-connection-alternate_universe {
-  stroke: #c5a3ff;
-  stroke-width: 3;
-}
-
-.chronology-connection-crossover {
-  stroke: #69d9ef;
-  stroke-width: 3;
-}
-
 /* Compact chronology workspace toolbar */
-
 .chronology-viewer .chronology-viewer-header {
     display: flex;
     align-items: center;
@@ -799,13 +226,4 @@
 .chronology-viewer-header .chronology-viewer-actions {
     margin-left: auto;
     gap: 6px;
-}
-
-.chronology-viewer .chronology-controls {
-    gap: 8px;
-    flex-wrap: wrap;
-}
-
-.chronology-viewer .chronology-controls button {
-    min-height: 30px;
 }

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { ChronologyNode } from "./universeApi";
 
 import {
-  buildChronologyLayout,
   formatFictionalYear,
   formatPlacementDate,
 } from "./chronologyLayout";
@@ -41,38 +40,6 @@ function node(
 }
 
 describe("fictional chronology layout", () => {
-  it("orders BBY and ABY years correctly", () => {
-    const result = buildChronologyLayout([
-      node("future", 4),
-      node("past", -32),
-      node("middle", -19),
-      node("epoch", 0),
-    ]);
-
-    expect(result.columns.map(column => column.year))
-      .toEqual([-32, -19, 0, 4]);
-  });
-
-  it("groups stories occurring in the same fictional year", () => {
-    const result = buildChronologyLayout([
-      node("first", -19),
-      node("second", -19),
-    ]);
-
-    expect(result.columns).toHaveLength(1);
-    expect(result.columns[0].nodes).toHaveLength(2);
-  });
-
-  it("keeps unknown fictional dates outside the dated axis", () => {
-    const result = buildChronologyLayout([
-      node("unknown", null),
-      node("dated", 4),
-    ]);
-
-    expect(result.columns).toHaveLength(1);
-    expect(result.undated[0].id).toBe("unknown");
-  });
-
   it("formats fictional calendars", () => {
     expect(formatFictionalYear(-19, "bby_aby")).toBe("19 BBY");
     expect(formatFictionalYear(4, "bby_aby")).toBe("4 ABY");
@@ -107,10 +74,5 @@ describe("fictional chronology layout", () => {
 
     expect(formatPlacementDate(entry, "bby_aby"))
       .toBe("Approx. 10 BBY");
-  });
-
-  it("handles an empty chronology", () => {
-    expect(buildChronologyLayout([]))
-      .toEqual({ columns: [], undated: [] });
   });
 });
