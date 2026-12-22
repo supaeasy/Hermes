@@ -907,6 +907,48 @@ export function saveBookMetadata(
   );
 }
 
+/** Original issues inside a comic, such as "Spawn (1992) #1". */
+export type BookOriginals = {
+  issues: string[];
+  manual: boolean;
+};
+
+/** Lists the original issues inside a comic. */
+export function getBookOriginals(
+  id: string,
+  signal?: AbortSignal
+): Promise<BookOriginals> {
+  return libraryRequest<BookOriginals>(
+    `/api/books/${encodeURIComponent(id)}/originals`,
+    { signal }
+  );
+}
+
+/** Replaces the original issues, one series per line. */
+export function saveBookOriginals(
+  id: string,
+  text: string
+): Promise<BookOriginals> {
+  return libraryRequest<BookOriginals>(
+    `/api/books/${encodeURIComponent(id)}/originals`,
+    {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ text }),
+    }
+  );
+}
+
+/** Removes issues entered by hand, so the comic is read again. */
+export function resetBookOriginals(id: string): Promise<BookOriginals> {
+  return libraryRequest<BookOriginals>(
+    `/api/books/${encodeURIComponent(id)}/originals`,
+    { method: "DELETE" }
+  );
+}
+
 /** Removes manual corrections and restores automatic metadata. */
 export function resetBookMetadata(
   id: string

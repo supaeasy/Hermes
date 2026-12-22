@@ -2137,6 +2137,16 @@ button.library-brand:focus-visible {
   border-color: var(--theme-accent);
 }
 
+.metadata-originals {
+  padding: 24px;
+}
+
+.metadata-originals small,
+.metadata-originals p {
+  color: var(--theme-muted);
+  font-size: 12px;
+}
+
 /* Save controls and validation feedback. */
 
 .metadata-footer {

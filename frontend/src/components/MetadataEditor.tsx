@@ -1,6 +1,7 @@
 import { useArtworkUrl } from "../hooks/useArtworkRevision";
 import { useEffect, useRef, useState } from "react";
 import { ArtworkEditor } from "./ArtworkEditor";
+import OriginalsEditor from "./OriginalsEditor";
 import {
 
   getBookMetadata,
@@ -72,7 +73,7 @@ export default function MetadataEditor({
 
   const [data, setData] = useState<MetadataResponse | null>(null);
   const [draft, setDraft] = useState<MetadataOverrides | null>(null);
-  const [tab, setTab] = useState<"general" | "details" | "artwork">("general");
+  const [tab, setTab] = useState<"general" | "details" | "originals" | "artwork">("general");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -318,6 +319,16 @@ export default function MetadataEditor({
         >
           Details
         </button>
+
+        <button
+          type="button"
+          className={tab === "originals" ? "filter-active" : ""}
+          aria-pressed={tab === "originals"}
+          onClick={() => setTab("originals")}
+        >
+          Originals
+        </button>
+
         <button
           type="button"
           className={tab === "artwork" ? "filter-active" : ""}
@@ -330,6 +341,11 @@ export default function MetadataEditor({
 
       {tab === "artwork" ? (
         <ArtworkEditor
+          book={book}
+          onSaved={onSaved}
+        />
+      ) : tab === "originals" ? (
+        <OriginalsEditor
           book={book}
           onSaved={onSaved}
         />

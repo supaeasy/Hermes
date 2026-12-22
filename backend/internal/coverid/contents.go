@@ -102,6 +102,13 @@ func (w *Worker) linkNext(ctx context.Context) error {
 		return err
 	}
 
+	// Reading takes minutes and would not replace issues entered by hand.
+	if source, err := database.ContentsSource(ctx, w.db, book.ID); err != nil {
+		return err
+	} else if source == database.ManualContents {
+		return database.SetContentsVersion(ctx, w.db, book.ID, w.contentsVersion())
+	}
+
 	w.control.set(StateReading, book.RelativePath, "", 0)
 
 	issues, source, err := w.originalIssues(ctx, book, issueID)

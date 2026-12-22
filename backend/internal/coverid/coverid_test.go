@@ -271,6 +271,48 @@ func TestNamedIssues(t *testing.T) {
 	}
 }
 
+// Issues entered by hand are checked against the catalog.
+func TestEnteredIssues(t *testing.T) {
+	provider := testCatalog(t)
+	year := 1998
+	known := []database.ComicReference{{Series: "Odd", Number: "1 [B]", NumberKind: "issue", StartYear: &year}}
+
+	for text, want := range map[string]string{
+		"Batman Beyond (1999) #1-2, 3\n\n lobo #1 ": "Batman Beyond #1, Batman Beyond #2, Batman Beyond #3, Lobo #1",
+		"The Flash (1987) #151 & 152":               "The Flash #151, The Flash #152",
+		"JLA #37\nJLA (1997) #37, #013":             "JLA #37, JLA #13",
+		"The Kingdom: Offspring (1999)":             "The Kingdom: Offspring #1", // A one-shot.
+		"Justice League of America (2013) #7.4":     "Justice League of America #7.4",
+		"Odd (1998) #1 [B]":                         "Odd #1 [B]", // Known before.
+		"The Flash #151":                            `Several series fit "The Flash #151". Add the start year: 1987, 1959`,
+		"Lobo (1990) #1":                            `The catalog does not list "Lobo (1990) #1". Series with this title began in: 1993`,
+		"JLA (1997)":                                `Add the issue numbers to "JLA (1997)", such as #1-2`,
+		"Unknown #1":                                `The catalog has no series for "Unknown #1"`,
+		"JLA #37 (I)":                               `Unreadable line: "JLA #37 (I)"`,
+		"JLA #37-13":                                `Unreadable line: "JLA #37-13"`,
+		" \n":                                       "Enter at least one issue",
+	} {
+		issues, err := provider.NamedIssues(context.Background(), text, known)
+
+		got := describeIssues(issues)
+		if err != nil {
+			got = err.Error()
+		}
+
+		if got != want {
+			t.Errorf("%q: got %q, want %q", text, got, want)
+		}
+
+		// The editor shows saved issues, so they must be readable again.
+		for _, issue := range issues {
+			name := offline.NameIssue(issue.Comic)
+			if again, err := provider.NamedIssues(context.Background(), name, known); err != nil || describeIssues(again) != describeIssues([]database.CollectedIssue{issue}) {
+				t.Errorf("%q read as %q, %v", name, describeIssues(again), err)
+			}
+		}
+	}
+}
+
 // TestWorkerStep identifies the German edition although the
 // English one has the same title and number.
 func TestWorkerStep(t *testing.T) {
@@ -443,6 +485,49 @@ VALUES ('lobo', 7, 5, 2, 'completed');
 	results, err := worker.Results(true)
 	if err != nil || len(results) != 1 || results[0].Series != "Lobo" || results[0].Contents != "Lobo #1" {
 		t.Fatalf("results: %+v, %v", results, err)
+	}
+
+	// Issues entered by hand survive a new lookup until they are removed.
+	if err := database.SaveCollectedEdition(db, database.CollectedEdition{
+		BookID: "lobo", Source: database.ManualContents, Reference: "file:LOBO#001.cbr",
+		SourceModified: 7, SourceSize: 5, Issues: []database.CollectedIssue{
+			{Comic: database.ComicReference{Series: "Lobo", Number: "9", NumberKind: "issue", StartYear: &start}},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	contents := func(want string) {
+		t.Helper()
+
+		if err := worker.linkNext(ctx); err != nil {
+			t.Fatal(err)
+		}
+
+		if results, err := worker.Results(true); err != nil || len(results) != 1 || results[0].Contents != want {
+			t.Fatalf("contents: %+v, %v, want %s", results, err, want)
+		}
+	}
+
+	if _, err := db.Exec(`UPDATE cover_matches SET contents = NULL`); err != nil {
+		t.Fatal(err)
+	}
+
+	contents("Lobo #9")
+
+	if err := database.RestoreAutomaticContents(ctx, db, "lobo"); err != nil {
+		t.Fatal(err)
+	}
+
+	contents("Lobo #1")
+
+	// Issues found automatically are not removed.
+	if err := database.RestoreAutomaticContents(ctx, db, "lobo"); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := worker.linkNext(ctx); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("automatic contents reset: %v", err)
 	}
 
 	// Unsuccessful results can be repeated, matches stay.
