@@ -44,7 +44,9 @@ func (p *Provider) FindPublishedIn(ctx context.Context, text string) ([]database
 	}
 
 	var result []database.CollectedIssue
+	seen := make(map[string]bool)
 
+	// Text recognition may read the same notice twice.
 	for _, notice := range publishedIn.FindAllStringSubmatch(text, -1) {
 		title := ""
 
@@ -74,7 +76,13 @@ func (p *Provider) FindPublishedIn(ctx context.Context, text string) ([]database
 				return nil, err
 			}
 
-			result = append(result, issues...)
+			for _, issue := range issues {
+				key := issue.Comic.Series + "\x00" + strconv.Itoa(*issue.Comic.StartYear) + "\x00" + issue.Comic.Number
+				if !seen[key] {
+					seen[key] = true
+					result = append(result, issue)
+				}
+			}
 		}
 	}
 

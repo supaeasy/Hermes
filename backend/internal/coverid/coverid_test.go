@@ -662,9 +662,12 @@ func TestOnlyByName(t *testing.T) {
 func TestFindPublishedIn(t *testing.T) {
 	catalog := testCatalog(t)
 
-	issues, err := catalog.FindPublishedIn(context.Background(), `Compilation Copyright © 2022 DC. All Rights
+	notice := `Compilation Copyright © 2022 DC. All Rights
 Reserved. Originally published in the US in single magazine form in HITMAN #1-2,
-BATMAN BEYOND #3. Copyright © 1996, 1999 DC.`)
+BATMAN BEYOND #3. Copyright © 1996, 1999 DC.`
+
+	// Read twice, as two passes of text recognition do.
+	issues, err := catalog.FindPublishedIn(context.Background(), notice+"\n"+notice)
 	if err != nil {
 		t.Fatal(err)
 	}
