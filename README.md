@@ -5,12 +5,10 @@
 
 **Your collection. Infinite worlds.**
 
-[**v0.6.0 — The Multiverse Update**](RELEASE-v0.6.0.md)
-
 A fast, self-hosted comic and manga library built for your own hardware.
 
-*Fork of [Olivierleone/Hermes](https://github.com/Olivierleone/Hermes) with [cover recognition](docs/COVER-RECOGNITION.md)
-for German and English comics. Docker image: [supaeasy/hermes-docker](https://github.com/supaeasy/hermes-docker).*
+*Fork of [Olivierleone/Hermes](https://github.com/Olivierleone/Hermes) that identifies German and English comics
+and places them in their reading orders. Docker image: [supaeasy/hermes-docker](https://github.com/supaeasy/hermes-docker).*
 
 ![Version](https://img.shields.io/badge/HERMES-v0.19.0-F5C344?style=for-the-badge&labelColor=17171B)
 ![Go](https://img.shields.io/badge/Go-Backend-00ADD8?style=for-the-badge&logo=go&logoColor=white&labelColor=17171B)
@@ -18,10 +16,10 @@ for German and English comics. Docker image: [supaeasy/hermes-docker](https://gi
 ![SQLite](https://img.shields.io/badge/SQLite-Database-003B57?style=for-the-badge&logo=sqlite&logoColor=white&labelColor=17171B)
 
 ![Self hosted](https://img.shields.io/badge/Self--hosted-Local-F5C344?style=flat-square)
-![Frontend tests](https://img.shields.io/badge/Frontend_tests-183%2F183-2EA043?style=flat-square)
+[![CI](https://github.com/supaeasy/Hermes/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/supaeasy/Hermes/actions/workflows/ci.yml)
 ![v0.5.0 HTTP benchmark](https://img.shields.io/badge/v0.5.0_HTTP_benchmark-219%2F219-2EA043?style=flat-square)
 
-[Features](#features) · [Screenshots](#screenshots) · [Performance](#performance) · [Getting started](#getting-started) · [Configuration](#configuration) · [Release notes](RELEASE-v0.6.0.md)
+[This fork](#what-this-fork-adds) · [Features](#features) · [Screenshots](#screenshots) · [Performance](#performance) · [Getting started](#getting-started) · [Configuration](#configuration) · [Release notes](https://github.com/supaeasy/Hermes/releases)
 
 <img src="docs/screenshots/library.webp" alt="Hermes black-and-gold library with comic covers and search filters" width="100%">
 
@@ -35,22 +33,16 @@ Hermes started with a simple problem: opening a comic stored on a NAS should not
 
 Built with Go, SQLite, React and TypeScript, Hermes works with existing media directories and is designed with mechanical hard drives in mind.
 
-## At a glance
+## What this fork adds
 
-| Standalone Linux binary (RC4) | Server RSS (RC3) | Sampled page requests (RC3) | Frontend tests |
-| :---: | :---: | :---: | :---: |
-| **23.87 MiB** | **53.2 MiB** | **2.01–60.89 ms** | **183/183** |
+Based on Hermes v0.6.0. The [release notes](https://github.com/supaeasy/Hermes/releases) list every change.
 
-Short NAS session; excludes browser and separate OCR processes. These are observations, not minimum hardware requirements.
-
-### Historical v0.5.0 archive benchmarks
-
-| Small CBR opening | Large CBR opening | Startup RSS | Persistent RAR indexes |
-| :---: | :---: | :---: | :---: |
-| **10.87 ms** | **74.71 ms** | **28.13 MiB** | **97.50%** |
-| Metadata + first page | 3.09 GiB, metadata + first page | Backend process | 1,091 of 1,119 CBR-named files |
-
-Measured on the development NAS; not guaranteed cold-storage or browser-render latency.
+- **[Cover recognition](docs/COVER-RECOGNITION.md):** compares the first page with covers of the Grand Comics Database and fills in series, number, publisher, year and language.
+- **Originals inside translations and collections:** a German issue or a trade paperback counts as the American issues it contains, in reading orders, timelines and realities.
+- **[Databases](docs/DATABASES.md) from the settings:** the comic catalog and community reading lists are downloaded and updated in Hermes.
+- **New timeline:** a grid, and a line map with one line per series, story arcs and all issues behind each point.
+- **[Organizing](docs/ORGANIZING.md):** identified comics are sorted into folders by publisher and series.
+- **PDF files, a German interface and a [Docker image](https://github.com/supaeasy/hermes-docker).**
 
 ## Screenshots
 
@@ -69,12 +61,6 @@ Explore franchises, connected stories and alternate realities across your collec
 Explore alternate realities through an interactive planetary atlas, with decorative worlds, reality descriptions and associated characters. Planet positions are illustrative, not claims of canonical relationships.
 
 ![Multiverse Atlas](docs/screenshots/multiverse.webp)
-
-### Interactive chronology
-
-Explore the redesigned cinematic timeline with expandable branches, a minimap, timeline backgrounds and story inspection. Jump into matched collected editions where available. Unverified issue locations remain explicitly unverified.
-
-![Cinematic branching chronology](docs/screenshots/chronology.webp)
 
 ### Your private universe
 
@@ -98,13 +84,11 @@ Choose from built-in themes, including the classic black-and-gold Hermes appeara
 | :---: | :---: |
 | <img src="docs/screenshots/theme-comic-paper.webp" alt="Comic Paper theme" width="100%"> | <img src="docs/screenshots/theme-cyberpunk.webp" alt="Cyberpunk theme" width="100%"> |
 
-Screenshots show a development library. Comic artwork belongs to its respective rights holders; no comic archives or private metadata databases are distributed with Hermes.
+The screenshots were taken with v0.6.0 and show a development library. Comic artwork belongs to its respective rights holders; no comic archives or private metadata databases are distributed with Hermes.
 
 ---
 
 ## Features
-
-Explore **[The Multiverse Update (v0.6.0)](RELEASE-v0.6.0.md)** for the complete list of changes and technical details.
 
 ### 📚 Library & reading
 
@@ -113,12 +97,17 @@ Explore **[The Multiverse Update (v0.6.0)](RELEASE-v0.6.0.md)** for the complete
 - Use Hermes in English or German (Settings → Appearance) and filter the library by the language of the comics. Texts of new components need an entry in `frontend/src/i18n/german.ts`; a test finds missing ones.
 - Read PDF files like comics: covers, progress, cover recognition and reading orders included. Needs `pdfinfo` and `pdftoppm` from [Poppler](https://poppler.freedesktop.org/) on the `PATH` (included in the Docker image).
 - Single-page, double-page and vertical layouts, with manga reading direction, zoom and fullscreen.
-- Smooth page transitions, nearby-page prefetching, saved progress and Continue Reading.
+- Smooth page transitions, nearby-page prefetching and saved progress.
+- Continue Reading, with buttons to mark comics in progress as read or unread.
+- Series pages list the issues that are still missing.
 
 ### 🌌 Multiverse & timelines
 
 - Interactive planetary atlas for franchises and alternate realities.
-- Cinematic branching timelines with a minimap and connected stories.
+- Timelines in story order, as a grid of covers or as a line map: one line per owned series, with branches where the story continues in another series. The points of the shared line for all other series open a list of their issues.
+- Story arcs across series (needs Metron). Selecting an arc jumps to its start.
+- **Show in timeline** in the menu of a comic opens the timeline at its entry.
+- Published covers for issues you do not own, loaded on request.
 - Curated and automatically generated reading orders, plus personal reading journeys.
 - Individual issue and collected edition navigation where locations are verified.
 
@@ -131,11 +120,12 @@ Explore **[The Multiverse Update (v0.6.0)](RELEASE-v0.6.0.md)** for the complete
 
 ### 🧩 Metadata & integrations
 
-- Offline metadata, synopses, manual editing and custom timelines.
+- Comic catalog and reading lists, downloaded under **Settings → Databases**. See [Databases](docs/DATABASES.md).
+- Metadata from embedded `ComicInfo.xml` or the catalog, manual editing and custom timelines.
 - [Cover recognition](docs/COVER-RECOGNITION.md) with covers from the Grand Comics Database (German and English editions).
 - Original issues of translated comics and collections, found automatically or entered under **Edit metadata → Originals**, such as `Spawn (1992) #1-2`.
 - [Organizing](docs/ORGANIZING.md): identified comics are sorted into `Library/`, originals kept in `processed/`.
-- Optional Metron integration with encrypted stored credentials.
+- Optional [Metron](https://metron.cloud/) integration for teams, story arcs and summaries, with encrypted stored credentials.
 - Experimental, resumable omnibus recognition using native image analysis and optional OCR.
 
 ### ⚡ Performance & architecture
@@ -145,7 +135,7 @@ Explore **[The Multiverse Update (v0.6.0)](RELEASE-v0.6.0.md)** for the complete
 - Hardened ZIP/RAR access, including ZIP64 compatibility, with reading prioritized over background work.
 - Standalone Go server with the frontend embedded; no separate frontend service required.
 
-For technical details, see [Performance](PERFORMANCE.md), [Architecture](ARCHITECTURE.md) and the [v0.6.0 release notes](RELEASE-v0.6.0.md).
+For technical details, see [Performance](PERFORMANCE.md), [Architecture](ARCHITECTURE.md) and the [v0.6.0 release notes](RELEASE-v0.6.0.md) of the original project.
 
 <details>
 <summary><b>Archive engine and cover generation details</b></summary>
@@ -164,6 +154,8 @@ For technical details, see [Performance](PERFORMANCE.md), [Architecture](ARCHITE
 
 ## Performance
 
+All measurements come from the original project, up to v0.6.0. They have not been repeated for this fork.
+
 ### v0.6.0 — standalone release candidates
 
 | Measurement | Observed result |
@@ -173,7 +165,6 @@ For technical details, see [Performance](PERFORMANCE.md), [Architecture](ARCHITE
 | RC3 observed peak RSS | 84.1 MiB |
 | RC3 swap | 0 MiB |
 | RC3 sampled page delivery | 2.01–60.89 ms |
-| Frontend tests | 183/183 |
 
 RC3 measurements are from a short NAS session, exclude browser and OCR memory, and do not establish minimum hardware requirements. Historical benchmarks below are retained for comparison, not directly comparable workloads.
 
@@ -242,9 +233,15 @@ Archive structure matters too. CBZ and non-solid CBR files generally allow more 
 
 ## Getting started
 
-See the [installation guide](INSTALL.md) for setup, configuration and backups. Fresh-install testing of the downloadable package is deferred.
+### Docker (recommended)
 
-Hermes v0.6.0 supports a standalone executable with the production web interface embedded. Node.js is required to build the frontend, not to run the resulting server.
+Use the ready-made image `ghcr.io/supaeasy/hermes`. [supaeasy/hermes-docker](https://github.com/supaeasy/hermes-docker) has the `docker-compose.yml` and a short guide, also for a NAS. The image includes Poppler and Tesseract, and saves the database before the first start of a new version.
+
+Then download the comic catalog and the reading lists under **Settings → Databases**.
+
+### Without Docker
+
+This fork publishes no ready-made executables; build the standalone server as shown below. It contains the web interface, so Node.js is needed only for the build. The [installation guide](INSTALL.md) of v0.6.0 covers configuration and backups.
 
 Before starting, follow [Authentication and accounts](docs/AUTHENTICATION.md) to back up an existing database, create the first administrator locally and configure the exact public origin. HTTPS is the default; explicit private-network HTTP is available for trusted LANs only.
 
@@ -270,6 +267,7 @@ The following instructions are for development, not public deployment. Configure
 
 - Go, using the version required by `backend/go.mod`.
 - Node.js and npm (development has been tested with Node.js 22).
+- Optional: [Poppler](https://poppler.freedesktop.org/) for PDF files, [Tesseract](https://github.com/tesseract-ocr/tesseract) with German data to read the original issues printed in translated comics.
 - A directory containing CBZ, CBR or PDF files, readable by the backend process.
 - Writable locations for the SQLite database and cover cache.
 
@@ -358,6 +356,14 @@ Backend configuration is provided through environment variables. The SQLite data
 | `HERMES_BACKGROUND_WORKERS` | `2` | Background generation workers, from 1 to 8. |
 | `HERMES_COVER_WORKERS` | `4` | Maximum concurrent thumbnail generation operations, from 1 to 8. |
 | `HERMES_COVER_DECODER` | Native Go decoder | Set to `turbo` to opt into the external JPEG decoder. |
+| `HERMES_PUBLIC_ORIGIN` | `https://localhost` | Exact address in the browser, without a path. |
+| `HERMES_PRIVATE_HTTP` | Unset | Set to `1` to allow plain HTTP with a private IP address. See [Authentication](docs/AUTHENTICATION.md#explicit-private-network-http-mode). |
+| `HERMES_METADATA_DB` | `hermes-metadata.db` next to the database | Comic catalog. |
+| `HERMES_CATALOG_DIR` | `reading-lists` next to the database | Reading lists. |
+| `HERMES_COVER_RECOGNITION` | Unset | Set to `1` to identify comics by their cover. |
+| `HERMES_GCD_USERNAME`, `HERMES_GCD_PASSWORD` | Unset | Login for comics.org. Raises the limit from 30 requests per hour to 2000 per day. |
+| `HERMES_ORGANIZE` | Unset | Set to `1` to sort identified comics into `Library/`. Needs write access to the comics. |
+| `HERMES_METRON_ENABLED`, `HERMES_METRON_API_TOKEN` | Unset | Metron login, if it is not entered under **Settings → Integrations**. |
 
 The frontend development server also accepts `HERMES_BACKEND_URL` (default `http://localhost:8099`).
 
@@ -367,9 +373,9 @@ For Turbo JPEG decoding, `djpeg` must be available on the backend machine's `PAT
 
 ## Security and storage
 
-**Hermes v0.6.0 requires authentication and supports administrator/reader accounts.** Follow [local administrator setup and HTTPS configuration](docs/AUTHENTICATION.md) before using it. Keep access restricted; HTTPS reverse-proxy configurations require independent validation. The v0.5.0 release had no built-in authentication. Explicitly configure the backend listen address and protect it behind the intended HTTPS boundary.
+**Hermes requires authentication and supports administrator/reader accounts.** Follow [local administrator setup and HTTPS configuration](docs/AUTHENTICATION.md) before using it. Keep access restricted; HTTPS reverse-proxy configurations require independent validation. Explicitly configure the backend listen address and protect it behind the intended HTTPS boundary.
 
-Run the backend as an unprivileged user. Give it read access to your media and write access only to the database and cache locations it needs. Library root validation is an additional safeguard, not a substitute for operating-system permissions or trusted filesystem ownership.
+Run the backend as an unprivileged user. Give it read access to your media and write access only to the database and cache locations it needs. Only [organizing](docs/ORGANIZING.md) needs write access to the media. Library root validation is an additional safeguard, not a substitute for operating-system permissions or trusted filesystem ownership.
 
 Keep the database on persistent storage. It contains reading progress, registered libraries and generation jobs. Use a consistent SQLite backup before upgrading, and do not run multiple server instances against the same database. Cover files can be regenerated from the source archives if needed. Persistent RAR indexes and retry records are disposable cache metadata; interrupted writes may require rebuilding them. Do not treat them as database backups.
 
@@ -387,6 +393,10 @@ backend/
   internal/thumbnail/ Cover decoding and generation
   internal/coverqueue/ Background generation and scheduling
   internal/metadataqueue/ Background metadata and RAR indexing
+  internal/coverid/  Cover recognition and original issues
+  internal/downloads/ Comic catalog and reading list downloads
+  internal/lore/     Timelines from reading lists
+  internal/organize/ Sorting of identified comics
   third_party/rardecode/ Local RAR decoder extension
 
 frontend/
@@ -394,6 +404,9 @@ frontend/
   src/pages/         Library, settings and reader views
   src/hooks/         React hooks
   src/lib/           API client and shared utilities
+  src/i18n/          German texts
+
+tools/               Builds and publishes the comic catalog
 ```
 
 Run backend tests and static checks:
@@ -404,29 +417,15 @@ go test ./... -count=1
 go vet ./...
 ```
 
-Run frontend checks:
+Run frontend checks (types, tests and build):
 
 ```sh
 cd frontend
 npm ci
-npm run test
-npx tsc --noEmit
-npm run build
+npm run check
 ```
 
-### v0.5.0 validation
-
-| Check | Result |
-| --- | --- |
-| Frontend tests | 153/153 |
-| Backend and local decoder regression | Passed |
-| Final HTTP and mixed-reader benchmarks | 219/219 |
-| Sampled page SHA-256 comparisons | 102/102 |
-| Database integrity checks | 11/11 |
-| npm audit and govulncheck | No vulnerabilities reported |
-| Browser smoke test | User-confirmed pass |
-
-Dependency scans are not comprehensive security assessments. The race detector was not run in the final Windows regression environment. The development backend was deployed and validated on Linux x86-64; production deployment is separate.
+GitHub Actions runs the checks on every push.
 
 Changes should preserve reading progress, archive integrity and responsive page delivery. Performance changes should be measured against comparable workloads before making speed claims. Keep platform-specific filesystem behavior in mind, and document new public functions and non-obvious implementation choices.
 
@@ -435,17 +434,18 @@ Changes should preserve reading progress, archive integrity and responsive page 
 Hermes is a young project. The following are not implemented or not yet offered as supported release features:
 
 - EPUB reading; text selection, search and links in PDF files.
-- Complete ComicInfo.xml metadata integration and exhaustive chronology coverage.
+- Complete ComicInfo.xml metadata integration and exhaustive chronology coverage; timelines depend on the available reading lists.
+- Cover recognition of collections; Hermes only links them to the issues inside.
 - Persistent indexing for all RAR variants (solid, encrypted and multivolume archives may require fallback).
 - Automatic deletion of stale persistent indexes.
-- Official container installation or native mobile application.
-- Automatic library watching and server-side translation.
+- Native mobile application.
+- Automatic library watching and translation of comic pages.
 - Dedicated low-end hardware and Linux OCR validation; fresh-install package testing.
 - Experimental omnibus recognition requires review; inferred issue boundaries are not guaranteed.
 
 ## Roadmap
 
-Series grouping, metadata and universe organization have expanded in v0.5.0. Authentication and standalone deployment are now available; broader deployment validation remains a goal. Reader improvements, OPDS support, mobile web usability and optional translation are longer-term goals.
+The original project names reader improvements, OPDS support, mobile web usability and optional translation as longer-term goals. This fork concentrates on recognizing comics and on reading orders.
 
 The order may change as the project develops. The goal remains the same: a reader that is quick to open, comfortable to use and practical to host on ordinary hardware.
 
