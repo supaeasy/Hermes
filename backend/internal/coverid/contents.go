@@ -26,7 +26,7 @@ import (
 
 const (
 	// Raise contentsAlgorithm to read all contents again.
-	contentsAlgorithm = "3"
+	contentsAlgorithm = "4"
 
 	// printedSource marks originals read from the pages of a comic.
 	printedSource = "Printed contents page"

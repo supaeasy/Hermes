@@ -142,10 +142,11 @@ INSERT INTO series VALUES (80, 'Batman Beyond', 1, 1999, 0, 25, ''),
 INSERT INTO issues VALUES (901, 90, '1', '', '1960-01-00', '', NULL, 1), (902, 90, '2', '', '1960-02-00', '', NULL, 2),
     (911, 91, '1', '', '1996-04-00', '', NULL, 1), (912, 91, '2', '', '1996-05-00', '', NULL, 2);
 INSERT INTO series VALUES (110, 'The Flash', 1, 1959, 0, 25, ''), (111, 'The Flash', 1, 1987, 0, 25, ''),
-    (120, 'JLA', 1, 1997, 0, 25, '');
+    (120, 'JLA', 1, 1997, 0, 25, ''), (130, 'Teen Titans', 1, 1996, 0, 25, '');
 INSERT INTO issues VALUES (1101, 110, '151', '', '1965-03-00', '', NULL, 151),
     (1151, 111, '151', '', '1999-08-00', '', NULL, 151), (1152, 111, '152', '', '1999-09-00', '', NULL, 152),
-    (1237, 120, '37', '', '2000-04-00', '', NULL, 37);
+    (1237, 120, '37', '', '2000-04-00', '', NULL, 37), (1213, 120, '13', '', '1997-12-00', '', NULL, 13),
+    (1309, 130, '9', '', '1997-06-00', '', NULL, 9);
 INSERT INTO issues VALUES (801, 80, '1', '', '1999-11-00', '', NULL, 1),
     (802, 80, '2', '', '1999-12-00', '', NULL, 2), (803, 80, '3', '', '2000-01-00', '', NULL, 3);
 CREATE TABLE issue_details (issue_id INTEGER PRIMARY KEY, title TEXT, imprint TEXT, writer TEXT,
@@ -694,6 +695,15 @@ BATMAN BEYOND #3. Copyright © 1996, 1999 DC.`
 	issues, err = catalog.FindPublishedIn(context.Background(), dinoImprint)
 	if err != nil || describeIssues(issues) != "The Flash #151, The Flash #152" || *issues[0].Comic.StartYear != 1987 {
 		t.Fatalf("Dino imprint: %v, %v", describeIssues(issues), err)
+	}
+
+	// Tesseract reads the J of the italic "US-JLA" as a slash.
+	issues, err = catalog.FindPublishedIn(context.Background(), `Published under license from DC Comics, Reprints
+US-/LA #13 “Rock Of Ages, Part 4 (of 6): Wasteland” (1997) and US-Teen Titans #9 “The Lost World of
+Skartaris, Part ı (of 3)” (1997).
+Copyright © 1998 DC Comics., All Rights reserved.`)
+	if err != nil || describeIssues(issues) != "JLA #13, Teen Titans #9" {
+		t.Fatalf("misread JLA: %v, %v", describeIssues(issues), err)
 	}
 }
 

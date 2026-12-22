@@ -21,6 +21,7 @@ var (
 	yearPattern    = regexp.MustCompile(`(?:19|20)\d\d`)
 	// A story title may follow the number.
 	publishedItem = regexp.MustCompile(`^(.*?)\s*#\s*(\d{1,4})(?:\s*[-–]\s*#?\s*(\d{1,4}))?(?:\s.*)?$`)
+	misreadJ      = strings.NewReplacer("/", "J", "]", "J")
 	publishedList = regexp.MustCompile(`(?i)\s*(?:,|;|\band\b|&)\s*`)
 )
 
@@ -76,15 +77,16 @@ func (p *Provider) FindPublishedIn(ctx context.Context, text string) ([]database
 				continue
 			}
 
-			// "US-Flash" names the American series.
-			tokens := TitleTokens(title)
-			if len(tokens) > 1 && tokens[0] == "us" {
-				tokens = tokens[1:]
-			}
-
-			issues, err := p.publishedRun(ctx, titles[strings.Join(tokens, " ")], first, last, years)
+			issues, err := p.publishedRun(ctx, titles[publishedTitle(title)], first, last, years)
 			if err != nil {
 				return nil, err
+			}
+
+			// Text recognition reads the J of an italic "US-JLA" as / or ].
+			if fixed := misreadJ.Replace(title); len(issues) == 0 && fixed != title {
+				if issues, err = p.publishedRun(ctx, titles[publishedTitle(fixed)], first, last, years); err != nil {
+					return nil, err
+				}
 			}
 
 			for _, issue := range issues {
@@ -98,6 +100,17 @@ func (p *Provider) FindPublishedIn(ctx context.Context, text string) ([]database
 	}
 
 	return result, nil
+}
+
+// publishedTitle returns the title index key of a series named in a
+// copyright notice. "US-Flash" names the American series.
+func publishedTitle(title string) string {
+	tokens := TitleTokens(title)
+	if len(tokens) > 1 && tokens[0] == "us" {
+		tokens = tokens[1:]
+	}
+
+	return strings.Join(tokens, " ")
 }
 
 // addYears adds the years named in text and the years after them.
