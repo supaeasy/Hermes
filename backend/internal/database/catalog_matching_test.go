@@ -182,6 +182,28 @@ func TestCatalogMatchingIdle(t *testing.T) {
 		second.Missing != 1 {
 		t.Fatalf("Snapshot was not reused: %+v", second)
 	}
+
+	// Uncertain comics are matched again after a restart.
+	if _, err := db.Exec(`
+INSERT INTO catalog_comic_matches (comic_id, status)
+SELECT id, 'uncertain' FROM catalog_comics LIMIT 1
+`); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := migrateCatalogMatching(db); err != nil {
+		t.Fatal(err)
+	}
+
+	third, err := ReconcileCatalogMatches(db)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if third.Skipped || third.Uncertain != 0 {
+		t.Fatalf("Uncertain comics were not matched again: %+v", third)
+	}
 }
 
 // TestCatalogMatchingInvalidation ensures a replaced

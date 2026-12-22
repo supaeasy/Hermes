@@ -158,6 +158,52 @@ func TestCBLConservativeMatching(t *testing.T) {
 		t.Fatal("Annual ambiguity was ignored")
 	}
 
+	result, _ = matchCBLComic(
+		reference, []ComicMatchCandidate{annual},
+	)
+
+	if result.Status != "uncertain" {
+		t.Fatal("Annual matched without being named as one")
+	}
+
+	namedReference, namedAnnual := reference, annual
+	namedReference.Series = "Example Annual"
+	namedAnnual.Series = "Example Annual"
+
+	for _, kind := range []string{"annual", ""} {
+		namedAnnual.NumberKind = kind
+
+		result, evidence = matchCBLComic(
+			namedReference, []ComicMatchCandidate{namedAnnual},
+		)
+
+		if result.Status != "matched" || evidence != "inferred_annual" {
+			t.Fatalf("Named annual of kind %q not matched: %+v", kind, result)
+		}
+	}
+
+	// The comic catalog lacks the year of some issues.
+	undated := candidate
+	undated.PublicationYear = nil
+
+	result, _ = matchCBLComic(
+		reference, []ComicMatchCandidate{undated},
+	)
+
+	if result.Status != "matched" {
+		t.Fatal("Issue of a confirmed run needs no year")
+	}
+
+	undated.StartYear = nil
+
+	result, _ = matchCBLComic(
+		reference, []ComicMatchCandidate{undated},
+	)
+
+	if result.Status != "uncertain" {
+		t.Fatal("Undated issue of an unknown run matched")
+	}
+
 	reference.PublicationYear = nil
 
 	result, _ = matchCBLComic(

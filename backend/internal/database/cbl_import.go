@@ -85,9 +85,10 @@ CREATE TABLE IF NOT EXISTS cbl_import_entries (
 
 // matchCBLComic applies conservative CBL-specific matching.
 //
-// A unique regular issue may be linked when both its run
-// and publication year are confirmed. Other unknown issue
-// types remain unresolved.
+// A unique regular issue may be linked when its run is confirmed
+// and its publication year does not contradict. The same applies
+// to annuals if the series name says so. Other unknown issue types
+// remain unresolved.
 func matchCBLComic(
 	reference ComicReference,
 	candidates []ComicMatchCandidate,
@@ -109,28 +110,42 @@ func matchCBLComic(
 	}
 
 	candidate := result.Candidates[0]
+	evidence := ""
 
-	if candidate.NumberKind != "issue" ||
-		!exactComicNumber(
-			reference.PublicationYear,
-			candidate.PublicationYear,
-		) {
+	switch candidate.NumberKind {
+	case "issue":
+		evidence = "inferred_regular_issue"
+	case "annual", "":
+		if strings.Contains(normalizeComicMatchText(reference.Series), "annual") {
+			candidate.NumberKind = "annual"
+			evidence = "inferred_annual"
+		}
+	}
+
+	if evidence == "" || reference.PublicationYear == nil {
 		return result, ""
+	}
+
+	// The comic catalog does not know the year of every issue.
+	// Series, start year and number already name a single one.
+	if candidate.PublicationYear == nil &&
+		exactComicNumber(reference.StartYear, candidate.StartYear) {
+		reference.PublicationYear = nil
 	}
 
 	// Preserve the source reference's original unknown kind.
 	// The inferred kind is used only for this matching attempt.
-	reference.NumberKind = "issue"
+	reference.NumberKind = candidate.NumberKind
 
 	inferred := MatchComicCandidates(
-		reference, candidates,
+		reference, []ComicMatchCandidate{candidate},
 	)
 
 	if inferred.Status != "matched" {
 		return result, ""
 	}
 
-	return inferred, "inferred_regular_issue"
+	return inferred, evidence
 }
 
 // validateCBLImport validates database import inputs
