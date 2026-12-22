@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChronologyArc, ChronologyNode } from "../lib/universeApi";
 import { formatFictionalYear } from "../lib/chronologyLayout";
 
@@ -37,6 +37,8 @@ export default function ChronologyLines({
   onSelect: (node: ChronologyNode) => void;
 }) {
   const [activeArc, setActiveArc] = useState("");
+  const names = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
 
   const layout = useMemo(() => {
     // Other series share the top line, so branches to them stay short.
@@ -88,6 +90,23 @@ export default function ChronologyLines({
   const width = stations.length * STEP + STEP * 2;
   const height = TOP + lanes.length * LANE;
 
+  const start = arcs
+    .find(arc => arc.name === activeArc)
+    ?.placements.map(id => stationOf.get(id))
+    .reduce((first, station) => (station && (!first || station.x < first.x) ? station : first), undefined);
+  const startX = start?.x;
+  const startLane = start?.lane;
+
+  // Shows where the chosen arc begins, once that part is loaded.
+  useEffect(() => {
+    const view = scroller.current;
+    if (!view || startX === undefined || startLane === undefined) return;
+
+    const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    names.current?.children[startLane]?.scrollIntoView({ block: "center", inline: "nearest", behavior });
+    view.scrollTo({ left: startX - view.clientWidth / 4, behavior });
+  }, [activeArc, startX, startLane]);
+
   const curve = (a: Station, b: Station) => {
     const middle = (a.x + b.x) / 2;
     return `M${a.x},${y(a.lane)} C${middle},${y(a.lane)} ${middle},${y(b.lane)} ${b.x},${y(b.lane)}`;
@@ -96,7 +115,7 @@ export default function ChronologyLines({
   return (
     <div className="chronology-lines">
       {arcs.length > 0 && (
-        <div className="chronology-lines-arcs" role="group" aria-label="Story arcs">
+        <div className={`chronology-lines-arcs${activeArc ? " has-active" : ""}`} role="group" aria-label="Story arcs">
           <span>Story arcs</span>
           {arcs.map((arc, index) => (
             <button
@@ -114,7 +133,7 @@ export default function ChronologyLines({
       )}
 
       <div className="chronology-lines-frame">
-        <div className="chronology-lines-names" style={{ paddingTop: TOP, height }}>
+        <div className="chronology-lines-names" ref={names} style={{ paddingTop: TOP, height }}>
           {lanes.map((lane, index) => (
             <div key={lane || "other"} style={{ height: LANE, color: lane ? COLORS[index % COLORS.length] : undefined }}>
               {lane ? <span translate="no">{lane}</span> : <span>Other series</span>}
@@ -122,7 +141,7 @@ export default function ChronologyLines({
           ))}
         </div>
 
-        <div className="chronology-lines-scroll">
+        <div className="chronology-lines-scroll" ref={scroller}>
           <svg width={width} height={height} role="img" aria-label="Story lines">
             {years.map(year => (
               <text key={`${year.x}-${year.label}`} x={year.x} y={16} className="chronology-lines-year">
