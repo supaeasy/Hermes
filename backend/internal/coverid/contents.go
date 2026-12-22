@@ -25,11 +25,13 @@ import (
 
 const (
 	// Raise contentsAlgorithm to read all contents again.
-	contentsAlgorithm = "1"
+	contentsAlgorithm = "2"
 
 	// The contents page follows the cover, sometimes after an
-	// alternate cover or an advertisement.
-	contentsPages = 3
+	// alternate cover or an advertisement. Translations often print
+	// the US copyright notice later or on the last pages.
+	contentsPages     = 8
+	contentsLastPages = 4
 
 	maxPageBytes  = 64 << 20
 	maxPagePixels = 60_000_000
@@ -193,7 +195,16 @@ func (w *Worker) printedIssues(ctx context.Context, book database.BookRecord) ([
 
 	defer comic.Close()
 
-	for i := 1; i <= contentsPages && i < comic.PageCount(); i++ {
+	pages := comic.PageCount()
+	var order []int
+	for i := 1; i <= contentsPages && i < pages; i++ {
+		order = append(order, i)
+	}
+	for i := max(contentsPages+1, pages-contentsLastPages); i < pages; i++ {
+		order = append(order, i)
+	}
+
+	for _, i := range order {
 		// A damaged page does not rule out the next one.
 		page, err := grayPage(comic, i)
 		if err != nil {
@@ -209,13 +220,19 @@ func (w *Worker) printedIssues(ctx context.Context, book database.BookRecord) ([
 		if err != nil || len(issues) > 0 {
 			return issues, err
 		}
+
+		issues, err = w.provider.FindPublishedIn(ctx, text)
+		if err != nil || len(issues) > 0 {
+			return issues, err
+		}
 	}
 
 	return nil, nil
 }
 
 // grayPage prepares a page for text recognition, which misses
-// coloured text on coloured ground.
+// coloured text on coloured ground, light text on dark ground and
+// small print.
 func grayPage(comic archive.Book, index int) ([]byte, error) {
 	reader, err := comic.OpenPage(index)
 	if err != nil {
@@ -243,12 +260,35 @@ func grayPage(comic archive.Book, index int) ([]byte, error) {
 		return nil, err
 	}
 
+	gray := imaging.Grayscale(img)
+
+	if darkPage(gray) {
+		gray = imaging.Invert(gray)
+	}
+
+	// Copyright notices are printed too small for recognition.
+	if bounds := gray.Bounds(); bounds.Dx() < 2400 && 4*bounds.Dx()*bounds.Dy() <= maxPagePixels {
+		gray = imaging.Resize(gray, 2*bounds.Dx(), 0, imaging.Lanczos)
+	}
+
 	var result bytes.Buffer
 	encoder := png.Encoder{CompressionLevel: png.BestSpeed}
 
-	if err := encoder.Encode(&result, imaging.Grayscale(img)); err != nil {
+	if err := encoder.Encode(&result, gray); err != nil {
 		return nil, err
 	}
 
 	return result.Bytes(), nil
+}
+
+// darkPage reports whether most of a gray page is dark.
+func darkPage(page *image.NRGBA) bool {
+	var sum, count int
+
+	for i := 0; i < len(page.Pix); i += 4 * 16 {
+		sum += int(page.Pix[i])
+		count++
+	}
+
+	return count > 0 && sum/count < 100
 }

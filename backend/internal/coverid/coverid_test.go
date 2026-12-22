@@ -656,3 +656,41 @@ func TestOnlyByName(t *testing.T) {
 		}
 	}
 }
+
+// Translated editions keep the US copyright notice, often in white
+// small print; its years choose between series of the same title.
+func TestFindPublishedIn(t *testing.T) {
+	catalog := testCatalog(t)
+
+	issues, err := catalog.FindPublishedIn(context.Background(), `Compilation Copyright © 2022 DC. All Rights
+Reserved. Originally published in the US in single magazine form in HITMAN #1-2,
+BATMAN BEYOND #3. Copyright © 1996, 1999 DC.`)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var got []string
+	for _, issue := range issues {
+		got = append(got, fmt.Sprintf("%s %d #%s", issue.Comic.Series, *issue.Comic.StartYear, issue.Comic.Number))
+	}
+
+	if strings.Join(got, ", ") != "Hitman 1996 #1, Hitman 1996 #2, Batman Beyond 1999 #3" {
+		t.Fatalf("got %v", got)
+	}
+
+	if issues, err := catalog.FindPublishedIn(context.Background(), "Originally published as HITMAN #1."); err != nil || len(issues) != 0 {
+		t.Fatalf("without a year: %v, %v", issues, err)
+	}
+}
+
+func TestDarkPage(t *testing.T) {
+	dark := image.NewNRGBA(image.Rect(0, 0, 40, 40))
+	if !darkPage(dark) {
+		t.Error("black page not dark")
+	}
+
+	light := imaging.New(40, 40, color.White)
+	if darkPage(light) {
+		t.Error("white page dark")
+	}
+}
