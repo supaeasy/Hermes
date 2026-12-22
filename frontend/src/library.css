@@ -2032,6 +2032,7 @@ button.library-brand:focus-visible {
 
 .metadata-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   padding: 0 24px 16px;
   border-bottom: 1px solid var(--theme-border);

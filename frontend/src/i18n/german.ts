@@ -297,7 +297,7 @@ export const german: Record<string, string> = {
   "Entered by hand": "Von Hand eingetragen",
   "Found automatically": "Automatisch gefunden",
   "None found": "Keine gefunden",
-  "One American series per line with its start year and numbers. One-shots need no number. Every line is checked against the comic catalog.": "Je Zeile eine US-Serie mit Startjahr und Nummern. Einzelhefte brauchen keine Nummer. Jede Zeile wird mit dem Comic-Katalog abgeglichen.",
+  "One American series per line, such as Spawn (1992) #1-2, 5. One-shots need no number. Every line is checked against the comic catalog.": "Je Zeile eine US-Serie, zum Beispiel Spawn (1992) #1-2, 5. Einzelhefte brauchen keine Nummer. Jede Zeile wird mit dem Comic-Katalog abgeglichen.",
   "Detect automatically again": "Wieder automatisch erkennen",
   "Save original issues": "Originale speichern",
   "Original issues saved.": "Originale gespeichert.",

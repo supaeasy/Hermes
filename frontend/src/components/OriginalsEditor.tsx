@@ -85,8 +85,9 @@ export default function OriginalsEditor({ book, onSaved }: {
         />
 
         <p id="metadata-originals-hint">
-          One American series per line with its start year and numbers. One-shots need no number. Every line is checked against the comic catalog.
+          One American series per line, such as Spawn (1992) #1-2, 5. One-shots need no number. Every line is checked against the comic catalog.
         </p>
+        <p role="status">{message}</p>
       </div>
 
       {error && <p className="metadata-error" role="alert">{error}</p>}
@@ -104,7 +105,6 @@ export default function OriginalsEditor({ book, onSaved }: {
         </button>
 
         <div className="metadata-footer-actions">
-          <span role="status">{message}</span>
           <button
             type="submit"
             className="filter-active"
