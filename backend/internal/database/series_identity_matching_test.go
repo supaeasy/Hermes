@@ -124,25 +124,35 @@ UPDATE books SET modified = ? WHERE id = ?
 	check("uncertain")
 
 	// Linked originals are reported for the current file only.
-	for _, stale := range []int{0, 1} {
-		if _, err := db.Exec(`
-INSERT OR REPLACE INTO collected_editions (book_id, source, reference, source_modified, source_size)
-SELECT id, 'test', 'test', modified, size + ? FROM books WHERE id = ?;
-INSERT OR REPLACE INTO collected_edition_issues (book_id, position, match_key, reference_json)
-VALUES (?, 1, 'key', '{}');
-`, stale, metadata.BookID, metadata.BookID); err != nil {
-			t.Fatal(err)
-		}
+	if _, err := db.Exec(`
+INSERT INTO collected_editions (book_id, source, reference, source_modified, source_size)
+SELECT id, 'test', 'test', modified, size FROM books;
+INSERT INTO collected_edition_issues (book_id, position, match_key, reference_json)
+SELECT book_id, 1, 'key', '{}' FROM collected_editions;
+`); err != nil {
+		t.Fatal(err)
+	}
+
+	hasOriginals := func(expected bool) {
+		t.Helper()
 
 		candidates, err := LoadComicMatchCandidates(db)
 		if err != nil {
 			t.Fatal(err)
 		}
 
-		if len(candidates) != 1 || candidates[0].HasOriginals != (stale == 0) {
-			t.Fatalf("linked originals, stale %d: %+v", stale, candidates)
+		if len(candidates) != 1 || candidates[0].HasOriginals != expected {
+			t.Fatalf("linked originals, want %v: %+v", expected, candidates)
 		}
 	}
+
+	hasOriginals(true)
+
+	if _, err := db.Exec(`UPDATE collected_editions SET source_size = source_size + 1`); err != nil {
+		t.Fatal(err)
+	}
+
+	hasOriginals(false)
 }
 
 // TestSeriesIdentityNewMemberIsolation verifies that newly
