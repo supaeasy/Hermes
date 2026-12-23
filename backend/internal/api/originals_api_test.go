@@ -94,6 +94,9 @@ VALUES ('spawn', 7, 5, 'v', 9, 'Spawn', '1', 'Infinity', 'de', 0);
 		{"owner", "PUT", `{"issueIds":[1,99]}`, 400, "The catalog does not list"},
 		{"owner", "PUT", `{"issueIds":[2,1]}`, 200, `"issues":["Spawn (1992) #2","Spawn (1992) #1"],"manual":true`},
 		{"owner", "PUT", `{"none":true}`, 409, "already has"},
+		{"owner", "PUT", `{"text":"Spawn #2"}`, 200, `"issues":["Spawn (1992) #2"]`},
+		{"owner", "PUT", `{"text":"Quark 7","issueIds":[1]}`, 400, "Unreadable line"},
+		{"owner", "PUT", `{"text":"Spawn (1992) #2","issueIds":[2,1]}`, 200, `"issues":["Spawn (1992) #2","Spawn (1992) #1"],"manual":true`},
 	} {
 		token, csrf, err := auth.NewSession(db, tc.user, time.Now())
 		if err != nil {

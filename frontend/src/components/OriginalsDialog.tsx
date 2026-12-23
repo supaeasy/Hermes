@@ -9,6 +9,7 @@ import {
   saveChosenOriginals,
   saveNoOriginals,
   type Book,
+  type BookOriginals,
   type OriginalCandidate,
 } from "../lib/api";
 import FileDetails from "./FileDetails";
@@ -42,8 +43,9 @@ export function imprintPages(count: number): number[] {
 }
 
 /** One original issue with its published cover, loaded when in view. */
-export function OriginalRow({ issue, chosen, busy, onToggle }: {
+export function OriginalRow({ issue, linked, chosen, busy, onToggle }: {
   issue: OriginalCandidate;
+  linked: boolean;
   chosen: boolean;
   busy: boolean;
   onToggle: () => void;
@@ -69,21 +71,26 @@ export function OriginalRow({ issue, chosen, busy, onToggle }: {
         type="button"
         className={chosen ? "filter-active" : ""}
         aria-pressed={chosen}
-        disabled={busy}
+        disabled={busy || linked}
         onClick={onToggle}
       >
-        {chosen ? "✓ Chosen" : "+ Choose"}
+        {linked ? "✓ Linked" : chosen ? "✓ Chosen" : "+ Choose"}
       </button>
     </li>
   );
 }
 
-/** Links a translation or collection to the US issues it contains. */
-export default function OriginalsDialog({ book: listed, onClose, onSaved }: {
+/**
+ * Links a translation or collection to the US issues it contains.
+ * Issues in linkedText, one per line, stay and are not offered again.
+ */
+export default function OriginalsDialog({ book: listed, linkedText = "", onClose, onSaved }: {
   book: Book;
+  linkedText?: string;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (originals: BookOriginals) => void;
 }) {
+  const linked = new Set(linkedText.split("\n").map(line => line.trim()).filter(Boolean));
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [book, setBook] = useState(listed);
   const [imprint, setImprint] = useState(false);
@@ -125,7 +132,9 @@ export default function OriginalsDialog({ book: listed, onClose, onSaved }: {
         setCandidates(found);
         setChosen(current => [
           ...current,
-          ...found.filter(issue => issue.suggested && !current.some(other => other.issueId === issue.issueId)),
+          // Next to linked issues a guess is too uncertain to be chosen already.
+          ...found.filter(issue => issue.suggested && (search || linked.size === 0) && !linked.has(issue.name) &&
+            !current.some(other => other.issueId === issue.issueId)),
         ]);
       })
       .catch(failure => {
@@ -146,13 +155,12 @@ export default function OriginalsDialog({ book: listed, onClose, onSaved }: {
       : [...current, issue]);
   }
 
-  async function save(request: () => Promise<unknown>) {
+  async function save(request: () => Promise<BookOriginals>) {
     setBusy(true);
     setError("");
 
     try {
-      await request();
-      onSaved();
+      onSaved(await request());
       onClose();
     } catch (failure) {
       setError(messageOf(failure));
@@ -179,8 +187,12 @@ export default function OriginalsDialog({ book: listed, onClose, onSaved }: {
     >
       <div className="metadata-header">
         <div>
-          <h2 id="originals-heading">Assign original issues</h2>
-          <p>Choose the US issues in this comic. Reading orders then know that you own them.</p>
+          <h2 id="originals-heading">{linked.size > 0 ? "Add original issues" : "Assign original issues"}</h2>
+          <p>
+            {linked.size > 0
+              ? "Choose further US issues in this comic. The linked ones stay."
+              : "Choose the US issues in this comic. Reading orders then know that you own them."}
+          </p>
           {listed.originals === "pending" && (
             <p>Hermes has not searched this comic yet and may still find them itself.</p>
           )}
@@ -238,6 +250,7 @@ export default function OriginalsDialog({ book: listed, onClose, onSaved }: {
             <OriginalRow
               key={issue.issueId}
               issue={issue}
+              linked={linked.has(issue.name)}
               chosen={chosen.some(other => other.issueId === issue.issueId)}
               busy={busy}
               onToggle={() => toggle(issue)}
@@ -264,17 +277,19 @@ export default function OriginalsDialog({ book: listed, onClose, onSaved }: {
             type="button"
             className="library-dialog-primary"
             disabled={busy || chosen.length === 0}
-            onClick={() => void save(() => saveChosenOriginals(book.id, chosen.map(issue => issue.issueId)))}
+            onClick={() => void save(() => saveChosenOriginals(book.id, linkedText, chosen.map(issue => issue.issueId)))}
           >
             {busy ? "Saving..." : "Save original issues"}
           </button>
-          <button
-            type="button"
-            disabled={busy || chosen.length > 0}
-            onClick={() => void save(() => saveNoOriginals(book.id))}
-          >
-            Contains no US issues
-          </button>
+          {linked.size === 0 && (
+            <button
+              type="button"
+              disabled={busy || chosen.length > 0}
+              onClick={() => void save(() => saveNoOriginals(book.id))}
+            >
+              Contains no US issues
+            </button>
+          )}
         </div>
       </footer>
     </dialog>

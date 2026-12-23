@@ -6,6 +6,7 @@ import {
   type Book,
   type BookOriginals,
 } from "../lib/api";
+import OriginalsDialog from "./OriginalsDialog";
 
 /** Edits which original issues a translation or collection contains. */
 export default function OriginalsEditor({ book, onSaved }: {
@@ -14,6 +15,7 @@ export default function OriginalsEditor({ book, onSaved }: {
 }) {
   const [data, setData] = useState<BookOriginals | null>(null);
   const [text, setText] = useState("");
+  const [adding, setAdding] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -52,6 +54,7 @@ export default function OriginalsEditor({ book, onSaved }: {
   }
 
   return (
+    <>
     <form
       aria-busy={saving}
       onSubmit={event => {
@@ -89,6 +92,18 @@ export default function OriginalsEditor({ book, onSaved }: {
         <p id="metadata-originals-hint">
           One American series per line, such as Spawn (1992) #1-2, 5. One-shots need no number. Every line is checked against the comic catalog.
         </p>
+        <button
+          type="button"
+          className="browse-library"
+          disabled={!data || saving}
+          onClick={() => {
+            setError("");
+            setMessage("");
+            setAdding(true);
+          }}
+        >
+          + Add original issues
+        </button>
         <p role="status">{message}</p>
       </div>
 
@@ -117,5 +132,19 @@ export default function OriginalsEditor({ book, onSaved }: {
         </div>
       </footer>
     </form>
+
+    {adding && (
+      <OriginalsDialog
+        book={book}
+        linkedText={text}
+        onClose={() => setAdding(false)}
+        onSaved={originals => {
+          show(originals);
+          setMessage("Original issues saved.");
+          onSaved();
+        }}
+      />
+    )}
+    </>
   );
 }

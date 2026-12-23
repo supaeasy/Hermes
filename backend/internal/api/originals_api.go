@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"strings"
 
 	"hermes/internal/database"
 	"hermes/internal/offline"
@@ -87,7 +88,7 @@ func (a *API) originalCandidates(w http.ResponseWriter, r *http.Request) {
 }
 
 // saveOriginals replaces the original issues of a comic with those an
-// administrator entered or chose, or stores that it contains none.
+// administrator entered, chose or both, or stores that it contains none.
 func (a *API) saveOriginals(w http.ResponseWriter, r *http.Request) {
 	book, ok := a.findBook(w, r, r.PathValue("id"))
 	if !ok {
@@ -135,20 +136,29 @@ func (a *API) saveOriginals(w http.ResponseWriter, r *http.Request) {
 
 	var issues []database.CollectedIssue
 
-	if len(input.IssueIDs) > 0 {
+	if strings.TrimSpace(input.Text) != "" || len(input.IssueIDs) == 0 {
+		issues, err = a.offlineProvider.NamedIssues(r.Context(), input.Text, known)
+	}
+
+	if err == nil && len(input.IssueIDs) > 0 {
+		named := make(map[string]bool, len(issues))
+		for _, issue := range issues {
+			named[offline.NameIssue(issue.Comic)] = true
+		}
+
 		var chosen []offline.OriginalGuess
 		chosen, err = a.offlineProvider.CatalogOriginals(r.Context(), input.IssueIDs)
-
-		for _, issue := range chosen {
-			issues = append(issues, database.CollectedIssue{Comic: issue.Comic})
-		}
 
 		if err == nil && len(chosen) != len(input.IssueIDs) {
 			writeError(w, 400, "The catalog does not list all chosen issues")
 			return
 		}
-	} else {
-		issues, err = a.offlineProvider.NamedIssues(r.Context(), input.Text, known)
+
+		for _, issue := range chosen {
+			if !named[offline.NameIssue(issue.Comic)] {
+				issues = append(issues, database.CollectedIssue{Comic: issue.Comic})
+			}
+		}
 	}
 
 	var unknown offline.NameError

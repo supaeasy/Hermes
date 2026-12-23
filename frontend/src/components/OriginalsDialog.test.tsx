@@ -4,7 +4,7 @@ import { setLanguage, translate } from "../i18n/language";
 import type { Book, OriginalCandidate } from "../lib/api";
 import { clearSession, startSession } from "../lib/authSession";
 import BookCard from "./BookCard";
-import { basisLabel, imprintPages, issueDate } from "./OriginalsDialog";
+import { OriginalRow, basisLabel, imprintPages, issueDate } from "./OriginalsDialog";
 
 afterEach(() => {
   clearSession();
@@ -50,4 +50,16 @@ it("explains every suggestion in both languages", () => {
 it("shows the pages after the cover and at the end", () => {
   expect(imprintPages(52)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 49, 50, 51, 52]);
   expect(imprintPages(6)).toEqual([2, 3, 4, 5, 6]);
+});
+
+it("does not offer a linked issue again", () => {
+  const row = (linked: boolean) => renderToStaticMarkup(
+    <OriginalRow
+      issue={{ issueId: 1, name: "Nightwing (2011) #22", date: "", basis: "", neighbour: "", suggested: false }}
+      linked={linked} chosen={false} busy={false} onToggle={() => {}}
+    />);
+
+  expect(row(true)).toMatch(/disabled="">✓ Linked/);
+  expect(row(false)).toContain("+ Choose");
+  expect(row(false)).not.toContain("disabled");
 });

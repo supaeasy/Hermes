@@ -1054,9 +1054,9 @@ function putOriginals(id: string, body: object) {
   );
 }
 
-/** Links a comic to catalog issues. */
-export function saveChosenOriginals(id: string, issueIds: number[]) {
-  return putOriginals(id, { issueIds });
+/** Links a comic to catalog issues, after those in the text. */
+export function saveChosenOriginals(id: string, text: string, issueIds: number[]) {
+  return putOriginals(id, { text, issueIds });
 }
 
 /** Stores that a comic contains no US issues. */

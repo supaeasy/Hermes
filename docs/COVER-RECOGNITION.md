@@ -36,7 +36,8 @@ the search has not run yet; the library can be filtered by both. The label opens
 issues: those that continue the originals of neighbouring issues, and US series with the same title.
 These are guesses, so nothing is stored before you save. The imprint pages of the comic can be viewed
 there, the search field accepts names and ranges such as `Nightwing (2011) 22-23`, and **Contains no
-US issues** removes the label.
+US issues** removes the label. **Edit metadata → Originals → Add original issues** opens the same window
+for comics that already have some; those stay linked.
 
 ## Setup
 
