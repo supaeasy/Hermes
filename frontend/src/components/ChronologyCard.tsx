@@ -48,18 +48,21 @@ export function ChronologyCover({ node }: {
 export default function ChronologyCard({
   node,
   selected,
+  faded = false,
   onSelect,
   caption = node.issueNumber ? `${node.seriesName} #${node.issueNumber}` : node.title,
 }: {
   node: ChronologyNode;
   selected: boolean;
+  /** Not part of the chosen story arc. */
+  faded?: boolean;
   onSelect: () => void;
   caption?: string;
 }) {
   return (
     <button
       type="button"
-      className={`chronology-grid-card${node.bookId ? "" : " chronology-grid-missing"}`}
+      className={`chronology-grid-card${node.bookId ? "" : " chronology-grid-missing"}${faded ? " chronology-grid-faded" : ""}`}
       data-node={node.id}
       aria-pressed={selected}
       onClick={onSelect}

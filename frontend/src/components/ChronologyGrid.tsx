@@ -18,6 +18,7 @@ import { readChronologyMode, writeUniversePreference } from "../lib/universePref
 import { takeTimelineFocus } from "../lib/timelineFocus";
 import { isAdministrator } from "../lib/authSession";
 import { CatalogCoverToggle } from "./CatalogCover";
+import ChronologyArcs from "./ChronologyArcs";
 import ChronologyCard from "./ChronologyCard";
 import ChronologyStoryInspector from "./ChronologyStoryInspector";
 import ChronologyLines from "./ChronologyLines";
@@ -30,7 +31,7 @@ import "../chronology-grid.css";
 /** Entries loaded per request while scrolling. */
 const CHUNK = 200;
 
-/** The line map needs every entry and loads bigger parts. */
+/** The line map needs every entry and a jump many: both load bigger parts. */
 const LINE_CHUNK = 500;
 
 type Props = {
@@ -64,27 +65,32 @@ function groupOf(node: ChronologyNode, mode: ChronologyMode, calendar: string): 
  */
 export default function ChronologyGrid({ continuityId, refreshKey, onOpen, layout = "grid" }: Props) {
   const lines = layout === "lines";
-  // A comic to show: its entry is found in story order.
-  const [focusId, setFocusId] = useState(() => takeTimelineFocus(continuityId));
+  // Entries to show, a comic or a story arc: the first in story order is revealed.
+  const [sought, setSought] = useState<string[]>(() => {
+    const focus = takeTimelineFocus(continuityId);
+    return focus ? [focus] : [];
+  });
+  const [activeArc, setActiveArc] = useState("");
+  const [arcMissing, setArcMissing] = useState(false);
+  const [jumpedTo, setJumpedTo] = useState("");
   const [chosenMode, setViewMode] = useState<ChronologyMode>(
-    () => (focusId ? "chronology" : readChronologyMode()),
+    () => (sought.length > 0 ? "chronology" : readChronologyMode()),
   );
   // Lines always follow the story.
   const viewMode: ChronologyMode = lines ? "chronology" : chosenMode;
-  const size = lines ? LINE_CHUNK : CHUNK;
   const [arcs, setArcs] = useState<ChronologyArc[]>([]);
   const [arcProgress, setArcProgress] = useState<TimelineArcProgress | null>(null);
   const [arcRevision, setArcRevision] = useState(0);
   const [result, setResult] = useState<ChronologyResult | null>(null);
-  const [chunk, setChunk] = useState(0);
+  const [part, setPart] = useState({ offset: 0, jump: false });
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selectedId, setSelectedId] = useState("");
   const [opening, setOpening] = useState(false);
   const [actionError, setActionError] = useState("");
-  // The line map loads without catalog issues, which take long to look
-  // up. They are added for the entries on show; 0 means none is certain.
+  // The line map and jumps load without catalog issues, which take long to
+  // look up. They are added for the entries on show; 0 means none is certain.
   const [catalogIssues, setCatalogIssues] = useState<ReadonlyMap<string, number>>(new Map());
   const [stationShown, setStationShown] = useState(0);
   const sentinel = useRef<HTMLDivElement>(null);
@@ -94,8 +100,6 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen, layou
   }, [chosenMode]);
 
   useEffect(() => {
-    if (!lines) return;
-
     const controller = new AbortController();
     getChronologyArcs(continuityId, controller.signal)
       .then(result => {
@@ -105,6 +109,13 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen, layou
         if (!controller.signal.aborted) setArcs([]);
       });
 
+    return () => controller.abort();
+  }, [continuityId, refreshKey, arcRevision]);
+
+  useEffect(() => {
+    if (!lines) return;
+
+    const controller = new AbortController();
     getTimelineArcProgress(continuityId, controller.signal)
       .then(result => {
         if (!controller.signal.aborted) setArcProgress(result);
@@ -118,23 +129,31 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen, layou
 
   // A new mode or a refresh starts from the beginning.
   useEffect(() => {
-    setChunk(0);
+    setPart({ offset: 0, jump: false });
     setResult(null);
   }, [continuityId, viewMode, refreshKey, revision, lines]);
 
   useEffect(() => {
     const controller = new AbortController();
+    const fast = lines || part.jump;
 
     setLoading(true);
     setError("");
 
-    getChronology(continuityId, size, chunk * size, controller.signal, viewMode, !lines)
+    getChronology(continuityId, fast ? LINE_CHUNK : CHUNK, part.offset, controller.signal, viewMode, !fast)
       .then(data => {
         if (controller.signal.aborted) return;
 
-        setResult(previous => chunk === 0 || !previous
+        setResult(previous => part.offset === 0 || !previous
           ? data
           : { ...data, nodes: [...previous.nodes, ...data.nodes] });
+
+        if (!fast) {
+          setCatalogIssues(previous => new Map([
+            ...previous,
+            ...data.nodes.map(node => [node.id, node.catalogIssueId ?? 0] as const),
+          ]));
+        }
       })
       .catch(error => {
         if (!controller.signal.aborted) setError(messageOf(error));
@@ -144,47 +163,62 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen, layou
       });
 
     return () => controller.abort();
-  }, [continuityId, viewMode, chunk, refreshKey, revision, size, lines]);
+  }, [continuityId, viewMode, part.offset, part.jump, refreshKey, revision, lines]);
 
   const loaded = result?.nodes.length ?? 0;
   const more = Boolean(result) && loaded < (result?.total ?? 0);
 
   // The line map loads everything, one part after another.
   useEffect(() => {
-    if (lines && more && !loading && !error) setChunk(value => value + 1);
-  }, [lines, more, loading, error]);
+    if (lines && more && !loading && !error) setPart({ offset: loaded, jump: false });
+  }, [lines, more, loading, error, loaded]);
 
-  // Load until the comic to show is there, then select and reveal it.
+  // Load until the first entry to show is there, then reveal it.
   useEffect(() => {
-    if (!focusId || !result || loading) return;
+    if (sought.length === 0 || !result || loading) return;
 
-    if (!result.nodes.some(node => node.id === focusId)) {
+    const target = result.nodes.find(node => sought.includes(node.id))?.id;
+
+    if (!target) {
       // The line map already loads the next part by itself.
-      if (!more) setFocusId("");
-      else if (!lines && !error) setChunk(value => value + 1);
+      if (!more) {
+        setSought([]);
+        setActiveArc("");
+        setArcMissing(Boolean(activeArc));
+      } else if (!lines && !error) {
+        setPart({ offset: loaded, jump: true });
+      }
       return;
     }
 
-    setSelectedId(focusId);
-    setFocusId("");
+    if (!activeArc) setSelectedId(target);
+    setJumpedTo(target);
+    setSought([]);
     requestAnimationFrame(() => {
-      document.querySelector(`[data-node="${CSS.escape(focusId)}"]`)
+      document.querySelector(`[data-node="${CSS.escape(target)}"]`)
         ?.scrollIntoView({ block: "center", behavior: "smooth" });
     });
-  }, [focusId, result, loading, more, lines, error]);
+  }, [sought, activeArc, result, loading, more, loaded, lines, error]);
+
+  function toggleArc(arc: ChronologyArc) {
+    const chosen = activeArc === arc.name ? null : arc;
+    setActiveArc(chosen?.name ?? "");
+    setSought(chosen?.placements ?? []);
+    setArcMissing(false);
+  }
 
   useEffect(() => {
     if (!more || loading || error || !sentinel.current) return;
 
     const observer = new IntersectionObserver(entries => {
       if (entries.some(entry => entry.isIntersecting)) {
-        setChunk(value => value + 1);
+        setPart({ offset: loaded, jump: false });
       }
     }, { rootMargin: "800px" });
 
     observer.observe(sentinel.current);
     return () => observer.disconnect();
-  }, [more, loading, error]);
+  }, [more, loading, error, loaded]);
 
   async function openComic(node: ChronologyNode, atIssue = false) {
     if (!node.bookId || opening) return;
@@ -236,19 +270,23 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen, layou
   const shownCount = station.length > 0 ? stationShown : 1;
 
   useEffect(() => {
-    if (!lines || !result || !firstShown) return;
+    // After a jump the grid fills up from there, then the entries before.
+    const start = lines ? firstShown : jumpedTo;
+    if (!result || !start || (!lines && loading)) return;
 
-    const first = result.nodes.findIndex(node => node.id === firstShown);
+    const first = result.nodes.findIndex(node => node.id === start);
     if (first < 0) return;
 
-    const shown = result.nodes.slice(first, first + shownCount);
-    const skip = shown.findIndex(node => !catalogIssues.has(node.id));
-    if (skip < 0) return;
+    const end = lines ? first + shownCount : result.nodes.length;
+    const unknown = (node: ChronologyNode) => !catalogIssues.has(node.id);
+    let from = result.nodes.findIndex((node, index) => index >= first && index < end && unknown(node));
+    if (from < 0 && !lines) from = result.nodes.findIndex(unknown);
+    if (from < 0) return;
 
-    const wanted = shown.slice(skip, skip + CHUNK);
+    const wanted = result.nodes.slice(from, Math.min(from + CHUNK, end));
     const controller = new AbortController();
 
-    getChronology(continuityId, wanted.length, first + skip, controller.signal, viewMode)
+    getChronology(continuityId, wanted.length, from, controller.signal, viewMode)
       .then(data => {
         if (controller.signal.aborted) return;
 
@@ -263,7 +301,12 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen, layou
       });
 
     return () => controller.abort();
-  }, [continuityId, lines, viewMode, result, firstShown, shownCount, catalogIssues]);
+  }, [continuityId, lines, loading, viewMode, result, firstShown, shownCount, jumpedTo, catalogIssues]);
+
+  const arcNodes = useMemo(() => {
+    const arc = arcs.find(item => item.name === activeArc);
+    return arc && new Set(arc.placements);
+  }, [arcs, activeArc]);
 
   const inspector = selected && result && (
     <ChronologyStoryInspector
@@ -291,7 +334,12 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen, layou
               key={mode}
               type="button"
               aria-pressed={viewMode === mode}
-              onClick={() => setViewMode(mode)}
+              onClick={() => {
+                setViewMode(mode);
+                setActiveArc("");
+                setSought([]);
+                setArcMissing(false);
+              }}
             >
               {label}
             </button>
@@ -401,6 +449,9 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen, layou
             </div>
           ) : (
           <div className="chronology-grid-groups">
+            <ChronologyArcs arcs={arcs} active={activeArc} onToggle={toggleArc}>
+              {arcMissing && <strong role="alert">You own no issue of this story arc.</strong>}
+            </ChronologyArcs>
             {groups.map((group, index) => (
               <section key={`${group.label}-${index}`} className="chronology-grid-group">
                 {/* Series names stay as they are, date labels are translated. */}
@@ -415,8 +466,9 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen, layou
                   {group.nodes.map(node => (
                     <ChronologyCard
                       key={node.id}
-                      node={node}
+                      node={withCatalogIssue(node)}
                       selected={node.id === selectedId}
+                      faded={Boolean(arcNodes) && !arcNodes?.has(node.id)}
                       onSelect={() => setSelectedId(node.id)}
                     />
                   ))}

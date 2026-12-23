@@ -546,6 +546,7 @@ export const german: Record<string, string> = {
   "Show all issues of this story arc": "Alle Hefte dieses Handlungsbogens zeigen",
   "Loading the story arc...": "Handlungsbogen wird geladen ...",
   "There is no issue list for this story arc. Only your comics are shown.": "Zu diesem Handlungsbogen gibt es keine Heftliste. Gezeigt werden nur deine Comics.",
+  "You own no issue of this story arc.": "Aus diesem Handlungsbogen hast du kein Heft.",
   "Unknown story arc": "Dieser Handlungsbogen ist nicht bekannt",
   "Unable to load the story arc": "Der Handlungsbogen konnte nicht geladen werden",
   "Originals missing": "Originale fehlen",

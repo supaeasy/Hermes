@@ -102,3 +102,6 @@ export function issueRange(run: ChronologyNode[]): string {
 
   return `#${consecutive ? `${numbers[0]}–${numbers[numbers.length - 1]}` : numbers.join(", ")}`;
 }
+
+/** Colors of story arcs, in their order. */
+export const ARC_COLORS = ["#f5c344", "#6bd69c", "#ff9a52", "#39baff", "#e7699c", "#b98cff"];

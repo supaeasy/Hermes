@@ -50,6 +50,11 @@
   outline-offset: 2px;
 }
 
+/* Outside the chosen story arc. */
+.chronology-grid-faded:not(:hover, :focus-visible, [aria-pressed="true"]) {
+  opacity: 0.25;
+}
+
 .chronology-grid-cover {
   position: relative;
   display: block;

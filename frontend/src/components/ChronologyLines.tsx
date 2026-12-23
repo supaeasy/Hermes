@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useDragScroll } from "../hooks/useDragScroll";
 import type { ChronologyArc, ChronologyNode } from "../lib/universeApi";
-import { formatFictionalYear, ownedSeries } from "../lib/chronologyLayout";
+import { ARC_COLORS, formatFictionalYear, ownedSeries } from "../lib/chronologyLayout";
+import ChronologyArcs from "./ChronologyArcs";
 import { translate } from "../i18n/language";
 
 /** Horizontal distance between stations and vertical between lines. */
@@ -11,7 +12,6 @@ const TOP = 36;
 const OTHER = "";
 
 const COLORS = ["#ed4665", "#528dff", "#f5c344", "#6bd69c", "#b98cff", "#ff9a52", "#39baff", "#e7699c"];
-const ARC_COLORS = ["#f5c344", "#6bd69c", "#ff9a52", "#39baff", "#e7699c", "#b98cff"];
 
 type Station = {
   x: number;
@@ -152,23 +152,7 @@ export default function ChronologyLines({
 
   return (
     <div className="chronology-lines">
-      {arcs.length > 0 && (
-        <div ref={arcButtons} className={`chronology-lines-arcs${activeArc ? " has-active" : ""}`} role="group" aria-label="Story arcs">
-          <span>Story arcs</span>
-          {arcs.map((arc, index) => (
-            <button
-              key={arc.name}
-              type="button"
-              aria-pressed={activeArc === arc.name}
-              style={{ borderColor: ARC_COLORS[index % ARC_COLORS.length] }}
-              onClick={() => toggleArc(arc.name)}
-              translate="no"
-            >
-              {arc.name}
-            </button>
-          ))}
-        </div>
-      )}
+      <ChronologyArcs ref={arcButtons} arcs={arcs} active={activeArc} onToggle={arc => toggleArc(arc.name)} />
 
       <div className="chronology-lines-frame">
         <div className="chronology-lines-names" ref={names} style={{ paddingTop: TOP, height }}>
