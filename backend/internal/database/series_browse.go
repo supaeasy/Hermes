@@ -2,6 +2,7 @@ package database
 
 import (
 	"database/sql"
+	"errors"
 	"strings"
 )
 
@@ -45,6 +46,20 @@ WHERE b.available = 1
   AND c.source_modified = b.modified
   AND c.source_size = b.size
 `
+
+// SeriesOfBook returns the series a comic belongs to, or "" for none.
+func SeriesOfBook(db *sql.DB, bookID string) (string, error) {
+	var id string
+	err := db.QueryRow(
+		"SELECT s.id "+currentSeriesMembership+" AND b.id = ?", bookID,
+	).Scan(&id)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+
+	return id, err
+}
 
 // ListSeries returns available series with aggregate reading
 // progress, optional library filtering and title search. The optional

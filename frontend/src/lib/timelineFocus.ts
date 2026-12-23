@@ -39,3 +39,11 @@ export function takeTimelineFocus(continuityId: string): string {
   pending = null;
   return id;
 }
+
+/** The event that opens a series; its way back leads to the timeline. */
+export const TIMELINE_SERIES_EVENT = "hermes-timeline-series";
+
+/** Opens the series of a comic from the timeline. */
+export function showSeries(seriesId: string) {
+  window.dispatchEvent(new CustomEvent(TIMELINE_SERIES_EVENT, { detail: seriesId }));
+}

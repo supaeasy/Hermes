@@ -6,25 +6,214 @@
     display: block;
     box-sizing: border-box;
     margin: 0;
-    padding: 20px;
+    padding: 16px;
+    color: var(--theme-text);
+    background: var(--theme-surface);
+    border-color: var(--theme-border);
 }
 
-.story-inspector-header .chronology-grid-cover {
-    width: 150px;
+.chronology-selection.story-inspector p,
+.chronology-selection.story-inspector small {
+    margin: 0;
+    color: var(--theme-muted);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.story-inspector-header {
+    display: flex;
+    gap: 14px;
+}
+
+.story-inspector-header > .chronology-grid-cover {
+    flex: none;
+    align-self: flex-start;
+    width: 104px;
+}
+
+/* The status stands next to the cover here. */
+.story-inspector-header .chronology-grid-status {
+    display: none;
+}
+
+.story-inspector-header > div {
+    flex: 1;
+    min-width: 0;
 }
 
 .story-inspector .story-inspector-header h3 {
-    margin: 14px 0 4px;
-    font-size: 19px;
-    line-height: 1.3;
-}
-
-.story-inspector-header p {
     margin: 0 0 4px;
+    font-size: 18px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
 }
 
-.story-inspector .story-inspector-issue {
-    color: #d7d5e7;
+.story-inspector .story-inspector-close {
+    flex: none;
+    align-self: flex-start;
+    width: 36px;
+    height: 36px;
+    margin: -8px -8px 0 -8px;
+    padding: 0;
+    font-size: 20px;
+    background: none;
+    border: 0;
+}
+
+.story-inspector-status {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 2px 8px;
+    border: 1px solid var(--theme-border);
+    border-radius: 6px;
+    color: var(--theme-muted);
+    font-size: 12px;
+}
+
+.story-inspector-status.is-owned {
+    border-color: currentColor;
+    color: var(--theme-success);
+}
+
+.story-inspector-arcs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+}
+
+.story-inspector .story-inspector-arcs button {
+    padding: 3px 8px;
+    border-left-width: 4px;
+    font-size: 12px;
+    text-align: left;
+}
+
+.story-inspector-arcs button[aria-pressed="true"] {
+    background: var(--theme-selected);
+    box-shadow: 0 0 0 1px currentColor;
+}
+
+/* The comic that holds the story */
+
+.story-inspector .story-inspector-owned {
+    margin: 16px 0;
+    padding: 12px;
+    border-radius: 10px;
+    background: var(--theme-raised);
+}
+
+.story-inspector .story-inspector-owned h4 {
+    margin: 0 0 8px;
+    color: var(--theme-muted);
+    font-size: 12px;
+    font-weight: 400;
+}
+
+.story-inspector-book {
+    display: flex;
+    gap: 12px;
+}
+
+.story-inspector-book > div {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: 14px;
+}
+
+.story-inspector-thumb {
+    flex: none;
+    width: 52px;
+    height: 78px;
+    border-radius: 5px;
+    overflow: hidden;
+    background: var(--theme-hover);
+}
+
+.story-inspector-thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.story-inspector-book progress {
+    display: block;
+    width: 100%;
+    height: 5px;
+    margin-top: 6px;
+    accent-color: var(--theme-accent);
+}
+
+.story-inspector-contents {
+    margin-top: 10px;
+    font-size: 12px;
+}
+
+.story-inspector-contents summary {
+    cursor: pointer;
+}
+
+.story-inspector-contents ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    margin: 6px 0 0;
+    padding: 0;
+    list-style: none;
+    color: var(--theme-muted);
+}
+
+.story-inspector-contents [aria-current] {
+    color: var(--theme-accent);
+    font-weight: 600;
+}
+
+.story-inspector-actions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.story-inspector .story-inspector-actions button {
+    min-height: 40px;
+    padding: 8px 10px;
+}
+
+/* Neighbours in story order */
+
+.story-inspector-steps {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 16px;
+    padding-top: 8px;
+    border-top: 1px solid var(--theme-border);
+}
+
+.story-inspector .story-inspector-steps button {
+    min-width: 0;
+    padding: 6px;
+    font-size: 13px;
+    text-align: left;
+    overflow-wrap: anywhere;
+    background: none;
+    border: 0;
+}
+
+.story-inspector .story-inspector-steps button:hover {
+    background: var(--theme-hover);
+}
+
+.story-inspector-steps small {
+    display: block;
+}
+
+.story-inspector .story-inspector-steps .story-inspector-next {
+    grid-column: 2;
+    text-align: right;
 }
 
 .story-inspector section {
@@ -33,7 +222,6 @@
 
 .story-inspector h4 {
     margin: 0 0 10px;
-    color: #e6defb;
     font-size: 15px;
 }
 
@@ -44,18 +232,16 @@
 }
 
 .story-inspector .story-inspector-muted {
-    color: #9da8c0;
+    color: var(--theme-muted);
     font-size: 12px;
     line-height: 1.6;
 }
 
 .story-inspector button.story-inspector-read {
-    width: 100%;
-    margin-top: 16px;
-    padding: 13px;
     font-weight: 650;
-    background: #30284d;
-    border-color: #a99be675;
+    color: var(--theme-accent-text);
+    background: var(--theme-accent);
+    border-color: var(--theme-accent);
 }
 
 /* On-demand local page previews */
@@ -75,7 +261,7 @@
 
 .story-inspector-preview figcaption {
     margin-top: 8px;
-    color: #9da8c0;
+    color: var(--theme-muted);
     font-size: 11px;
     text-align: center;
 }
@@ -88,25 +274,25 @@
     gap: 6px;
     margin-top: 9px;
     padding: 10px;
-    border: 1px solid #9284be30;
+    border: 1px solid var(--theme-border);
     border-radius: 7px;
 }
 
 .story-inspector-related small {
-    color: #a8abc0;
+    color: var(--theme-muted);
 }
 
 /* Technical information stays collapsed by default */
 
 .story-inspector-sources {
-    border-top: 1px solid #9284be40;
-    margin-top: 24px;
-    padding-top: 16px;
+    border-top: 1px solid var(--theme-border);
+    margin-top: 10px;
+    padding-top: 10px;
 }
 
 .story-inspector-sources summary {
     cursor: pointer;
-    color: #b9b3d4;
+    color: var(--theme-muted);
     font-size: 12px;
 }
 
@@ -127,12 +313,6 @@
    Offline descriptions and publication information
    ========================================================== */
 
-.story-inspector .story-inspector-release {
-    font-size: 12px;
-    color: #9da8c0;
-    line-height: 1.5;
-}
-
 .story-inspector-spoiler {
     display: block;
     margin-bottom: 12px;
@@ -142,7 +322,7 @@
 
 .story-inspector-story-title {
     margin: 10px 0;
-    color: #dcd4f4;
+    color: inherit;
     font-size: 14px;
     line-height: 1.5;
 }
@@ -150,14 +330,14 @@
 .story-inspector-full-synopsis {
     margin: 14px 0;
     padding: 12px;
-    border: 1px solid #9284be35;
+    border: 1px solid var(--theme-border);
     border-radius: 8px;
-    background: #111526;
+    background: var(--theme-raised);
 }
 
 .story-inspector-full-synopsis summary {
     cursor: pointer;
-    color: #c4b5ed;
+    color: inherit;
     font-size: 13px;
     font-weight: 600;
 }
@@ -167,7 +347,7 @@
 }
 
 .story-inspector-full-synopsis h5 {
-    color: #e6defb;
+    color: inherit;
     font-size: 14px;
     line-height: 1.5;
     margin-bottom: 8px;

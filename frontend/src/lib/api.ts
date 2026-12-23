@@ -33,6 +33,8 @@ export type Book = {
   originals?: "missing" | "pending";
   /** Names of the story arcs the comic is part of. */
   storyArcs?: string[];
+  /** Only known when a single book is requested. */
+  seriesId?: string;
 };
 
 /**

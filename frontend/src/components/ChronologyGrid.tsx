@@ -13,7 +13,7 @@ import {
   type ChronologyNode,
   type ChronologyResult,
 } from "../lib/universeApi";
-import { formatFictionalYear, otherSeriesStation } from "../lib/chronologyLayout";
+import { ARC_COLORS, formatFictionalYear, otherSeriesStation } from "../lib/chronologyLayout";
 import { readChronologyMode, writeUniversePreference } from "../lib/universePreferences";
 import { takeTimelineFocus } from "../lib/timelineFocus";
 import { isAdministrator } from "../lib/authSession";
@@ -127,13 +127,28 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen, layou
     return () => controller.abort();
   }, [continuityId, lines, refreshKey, arcRevision]);
 
-  // A new mode or a refresh starts from the beginning.
+  // What is on show. Effects also run when the page is shown again after a
+  // series or the reader, and must keep what is loaded then.
+  const source = `${refreshKey}/${revision}`;
+  const shown = useRef({ viewMode, source });
+  const loadedPart = useRef("");
+
+  // A new mode starts from the beginning, a refresh keeps the chosen entry.
   useEffect(() => {
+    const previous = shown.current;
+    if (previous.viewMode === viewMode && previous.source === source) return;
+
+    shown.current = { viewMode, source };
+    loadedPart.current = "";
     setPart({ offset: 0, jump: false });
     setResult(null);
-  }, [continuityId, viewMode, refreshKey, revision, lines]);
+    if (!lines && previous.viewMode === viewMode && selectedId) setSought([selectedId]);
+  }, [viewMode, source, lines, selectedId]);
 
   useEffect(() => {
+    const wanted = `${viewMode}/${source}/${part.offset}`;
+    if (loadedPart.current === wanted) return;
+
     const controller = new AbortController();
     const fast = lines || part.jump;
 
@@ -144,6 +159,7 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen, layou
       .then(data => {
         if (controller.signal.aborted) return;
 
+        loadedPart.current = wanted;
         setResult(previous => part.offset === 0 || !previous
           ? data
           : { ...data, nodes: [...previous.nodes, ...data.nodes] });
@@ -163,7 +179,7 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen, layou
       });
 
     return () => controller.abort();
-  }, [continuityId, viewMode, part.offset, part.jump, refreshKey, revision, lines]);
+  }, [continuityId, viewMode, part.offset, part.jump, source, lines]);
 
   const loaded = result?.nodes.length ?? 0;
   const more = Boolean(result) && loaded < (result?.total ?? 0);
@@ -203,8 +219,17 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen, layou
   function toggleArc(arc: ChronologyArc) {
     const chosen = activeArc === arc.name ? null : arc;
     setActiveArc(chosen?.name ?? "");
-    setSought(chosen?.placements ?? []);
+    // The line map finds the beginning by itself.
+    setSought(lines ? [] : chosen?.placements ?? []);
     setArcMissing(false);
+  }
+
+  /** Selects an entry and brings its card into view. */
+  function showEntry(id: string) {
+    setSelectedId(id);
+    requestAnimationFrame(() => {
+      document.querySelector(`[data-node="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest" });
+    });
   }
 
   useEffect(() => {
@@ -257,7 +282,8 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen, layou
   const withCatalogIssue = (node: ChronologyNode): ChronologyNode =>
     ({ ...node, catalogIssueId: node.catalogIssueId || catalogIssues.get(node.id) });
 
-  const entry = result?.nodes.find(node => node.id === selectedId);
+  const position = result?.nodes.findIndex(node => node.id === selectedId) ?? -1;
+  const entry = result?.nodes[position];
   const selected = entry && withCatalogIssue(entry);
 
   // Other series open below their line, everything else at the side.
@@ -315,8 +341,14 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen, layou
       page={result}
       pages={[result]}
       opening={opening}
+      arcs={arcs.filter(arc => arc.placements.includes(selected.id))}
+      arcColor={arc => ARC_COLORS[arcs.indexOf(arc) % ARC_COLORS.length]}
+      activeArc={activeArc}
+      onToggleArc={toggleArc}
+      previous={result.nodes[position - 1]}
+      next={result.nodes[position + 1]}
       onClose={() => setSelectedId("")}
-      onSelect={setSelectedId}
+      onSelect={showEntry}
       onOpen={() => void openComic(selected)}
       onOpenIssue={() => void openComic(selected, true)}
     />
@@ -424,6 +456,8 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen, layou
               <ChronologyLines
                 nodes={result.nodes}
                 arcs={arcs}
+                activeArc={activeArc}
+                onToggleArc={toggleArc}
                 calendar={result.continuity.calendar}
                 selectedId={selectedId}
                 onSelect={node => setSelectedId(node.id)}

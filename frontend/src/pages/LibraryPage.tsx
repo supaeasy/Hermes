@@ -1,5 +1,5 @@
 import { isAdministrator } from "../lib/authSession";
-import { TIMELINE_FOCUS_EVENT } from "../lib/timelineFocus";
+import { TIMELINE_FOCUS_EVENT, TIMELINE_SERIES_EVENT } from "../lib/timelineFocus";
 import {
   Activity as UniverseActivity,
   useState as useUniverseState,
@@ -116,6 +116,9 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
     return sessionStorage.getItem("hermes.series.selectedId") || "";
   });
   const seriesScrollPosition = useRef(0);
+  // A series opened from the timeline leads back to the same place there.
+  const [fromTimeline, setFromTimeline] = useState(false);
+  const timelineScroll = useRef<number | null>(null);
   const [total, setTotal] = useState(0);
   const [search, setSearch] = useState(() => sessionStorage.getItem("hermes.library.search") || "");
   const [format, setFormat] = useState(() => sessionStorage.getItem("hermes.library.format") || "");
@@ -470,6 +473,7 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
     setMobileNavOpen(false);
     setSelectedLibraryId("");
     setSelectedSeriesId("");
+    setFromTimeline(false);
     seriesScrollPosition.current = 0;
     setView("series");
     window.scrollTo(0, 0);
@@ -480,16 +484,40 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
    */
   function openSeries(id: string) {
     seriesScrollPosition.current = window.scrollY;
+    setFromTimeline(false);
     setSelectedSeriesId(id);
     window.scrollTo(0, 0);
   }
 
   /**
-   * Returns to the existing series collection.
+   * Returns to the existing series collection or to the timeline.
    */
   function closeSeries() {
     setSelectedSeriesId("");
+    if (fromTimeline) setView("universe");
   }
+
+  // A comic of the timeline opens its series.
+  useEffect(() => {
+    function openFromTimeline(event: Event) {
+      timelineScroll.current = window.scrollY;
+      setSelectedLibraryId("");
+      setSelectedSeriesId((event as CustomEvent<string>).detail);
+      setFromTimeline(true);
+      setView("series");
+      window.scrollTo(0, 0);
+    }
+
+    window.addEventListener(TIMELINE_SERIES_EVENT, openFromTimeline);
+    return () => window.removeEventListener(TIMELINE_SERIES_EVENT, openFromTimeline);
+  }, []);
+
+  useEffect(() => {
+    if (view !== "universe" || timelineScroll.current === null) return;
+
+    window.scrollTo(0, timelineScroll.current);
+    timelineScroll.current = null;
+  }, [view]);
 
   // Restore browsing position after the detail page closes.
   useEffect(() => {
@@ -774,6 +802,7 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
                 seriesId={selectedSeriesId}
                 refreshKey={refreshKey + librariesRefreshKey}
                 onBack={closeSeries}
+                backLabel={fromTimeline ? "Back to the timeline" : "Back to series"}
                 onOpen={onOpen}
                 onProgressChange={onProgressChange}
               />

@@ -183,12 +183,6 @@
   box-shadow: -12px 0 36px #00000045;
 }
 
-.chronology-selection-close {
-  display: block;
-  margin-left: auto;
-  margin-bottom: 18px;
-}
-
 .cosmic-workspace .chronology-viewer:fullscreen {
   padding: 16px;
   background: #080b17;

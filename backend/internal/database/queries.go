@@ -24,6 +24,8 @@ type BookRecord struct {
 	Originals string `json:"originals,omitempty"`
 	// StoryArcs names the arcs the comic is part of.
 	StoryArcs []string `json:"storyArcs,omitempty"`
+	// SeriesID is only filled for a single requested book.
+	SeriesID string `json:"seriesId,omitempty"`
 }
 
 // LibraryResult contains a page of book records, total matching count and applied pagination values.

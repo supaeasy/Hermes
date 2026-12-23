@@ -3,12 +3,16 @@ import { useEffect, useState } from "react";
 import {
   getBook,
   getBookMetadata,
+  getBookOriginals,
   pageUrl,
   type Book,
 } from "../lib/api";
+import { showSeries } from "../lib/timelineFocus";
+import { useCover } from "../hooks/useCover";
 import FileDetails from "./FileDetails";
 
 import type {
+  ChronologyArc,
   ChronologyNode,
   ChronologyResult,
 } from "../lib/universeApi";
@@ -16,7 +20,7 @@ import type {
 import { formatPlacementDate } from "../lib/chronologyLayout";
 
 import { useIssueSynopsis } from "../hooks/useIssueSynopsis";
-import { ChronologyCover } from "./ChronologyCard";
+import { ChronologyCover, nodeStatus } from "./ChronologyCard";
 import { synopsisExcerpt } from "../lib/synopsisExcerpt";
 
 import { useIssueLocation } from "../hooks/useIssueLocation";
@@ -31,22 +35,28 @@ type Props = {
   page: ChronologyResult;
   pages: ChronologyResult[];
   opening: boolean;
+  /** Story arcs of this timeline that the story is part of. */
+  arcs: ChronologyArc[];
+  arcColor: (arc: ChronologyArc) => string;
+  activeArc: string;
+  onToggleArc: (arc: ChronologyArc) => void;
+  /** Neighbours in the order on show. */
+  previous?: ChronologyNode;
+  next?: ChronologyNode;
   onClose: () => void;
   onSelect: (id: string) => void;
   onOpen: () => void;
   onOpenIssue: () => void;
 };
 
-/** Displays an identified local issue page on demand. */
+/** Displays an identified page of an issue inside a collection on demand. */
 function ComicPreview({
   node,
   location,
-  loading,
   onRefresh,
 }: {
   node: ChronologyNode;
   location: ChronologyIssueLocation | null;
-  loading: boolean;
   onRefresh: () => void;
 }) {
   const [requested, setRequested] = useState(false);
@@ -56,10 +66,10 @@ function ComicPreview({
   const target = resolveIssuePreview(node, location);
 
   // The cover of a comic of its own is already shown above.
-  if (!node.bookId || !node.collectedEdition) return null;
+  if (!node.bookId || !node.collectedEdition || !target) return null;
 
   const caption =
-    target?.kind === "original_cover"
+    target.kind === "original_cover"
       ? "Identified original issue cover"
       : "Identified first page of this issue";
 
@@ -67,23 +77,7 @@ function ComicPreview({
     <section className="story-inspector-preview">
       <h4>Comic preview</h4>
 
-      {loading ? (
-        <p className="story-inspector-muted" role="status">
-          Checking original issue location...
-        </p>
-      ) : !target ? (
-        <>
-          <p className="story-inspector-muted">
-            Individual issue location is not established yet.
-            Collection artwork will not be presented as
-            original issue artwork.
-          </p>
-
-          <button type="button" onClick={onRefresh}>
-            Check again
-          </button>
-        </>
-      ) : !requested ? (
+      {!requested ? (
         <>
           <small className="story-inspector-muted">
             {caption}
@@ -145,6 +139,71 @@ function ComicPreview({
   );
 }
 
+/** The comic of the library that holds the story, and what is in it. */
+function OwnedBook({ node, book }: { node: ChronologyNode; book: Book }) {
+  const collected = Boolean(node.collectedEdition);
+  const cover = useCover(book.id, book.modified, book.size, collected);
+  const [issues, setIssues] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!collected) return;
+
+    const controller = new AbortController();
+
+    getBookOriginals(book.id, controller.signal)
+      .then(result => setIssues(result.issues.map(name => name.replace(/ \(\d{4}\)(?= #)/, ""))))
+      .catch(() => {
+        // The comic itself is shown without its list.
+      });
+
+    return () => controller.abort();
+  }, [book.id, collected]);
+
+  const reading = !book.completed && book.currentPage > 0 && book.pageCount > 0;
+
+  return (
+    <>
+      <div className="story-inspector-book">
+        {collected && (
+          <span className="story-inspector-thumb" ref={cover.containerRef}>
+            {cover.state === "image" && (
+              <img src={cover.url} alt="" decoding="async" onError={cover.onImageError} />
+            )}
+          </span>
+        )}
+
+        <div>
+          <strong translate="no">{book.title}</strong>
+          <p>
+            {reading ? (
+              <span>{`Page ${book.currentPage} of ${book.pageCount}`}</span>
+            ) : (
+              <>
+                {book.pageCount > 0 && <><span>{`${book.pageCount} pages`}</span>{" · "}</>}
+                <span>{book.completed ? "Completed" : "Unread"}</span>
+              </>
+            )}
+          </p>
+          {reading && <progress value={book.currentPage} max={book.pageCount} aria-label="Reading progress" />}
+        </div>
+      </div>
+
+      {issues.length > 0 && (
+        <details className="story-inspector-contents" open={issues.length <= 8}>
+          <summary>{issues.length === 1 ? "Contains 1 issue" : `Contains ${issues.length} issues`}</summary>
+          <ul translate="no">
+            {issues.map((name, index) => (
+              <li key={index} aria-current={name === `${node.seriesName} #${node.issueNumber}` || undefined}>
+                {name}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </>
+  );
+}
+
 /**
  * Presents readable story information before technical provenance.
  *
@@ -156,6 +215,12 @@ export default function ChronologyStoryInspector({
   page,
   pages,
   opening,
+  arcs,
+  arcColor,
+  activeArc,
+  onToggleArc,
+  previous,
+  next,
   onClose,
   onSelect,
   onOpen,
@@ -165,7 +230,6 @@ export default function ChronologyStoryInspector({
 
   const {
     location,
-    loading: locationLoading,
     refresh: refreshLocation,
   } = useIssueLocation(node);
 
@@ -270,37 +334,97 @@ export default function ChronologyStoryInspector({
       className="chronology-selection story-inspector"
       aria-label="Selected story details"
     >
-      <button
-        type="button"
-        className="chronology-selection-close"
-        aria-label="Close story details"
-        onClick={onClose}
-      >
-        Close
-      </button>
-
       <div className="story-inspector-header">
         <ChronologyCover node={node} />
 
-        <h3 translate="no">{node.title}</h3>
+        <div>
+          <h3 translate="no">{node.title}</h3>
 
-        {/* Many titles are just the series and the number. */}
-        {node.issueNumber && node.title !== `${node.seriesName} #${node.issueNumber}` && (
-          <p className="story-inspector-issue" translate="no">
-            {node.seriesName} #{node.issueNumber}
-          </p>
-        )}
+          {/* Many titles are just the series and the number. */}
+          {node.issueNumber && node.title !== `${node.seriesName} #${node.issueNumber}` && (
+            <p className="story-inspector-issue" translate="no">
+              {node.seriesName} #{node.issueNumber}
+            </p>
+          )}
 
-        {(issue?.releaseDate || issueYear) && (
-          <p className="story-inspector-release">
-            Released {issue?.releaseDate || issueYear}
-          </p>
-        )}
+          {(issue?.releaseDate || issueYear) && (
+            <p>
+              Released {issue?.releaseDate || issueYear}
+            </p>
+          )}
 
-        {placementDate && (
-          <p className="story-inspector-date">{placementDate}</p>
-        )}
+          {placementDate && <p>{placementDate}</p>}
+
+          <span className={`story-inspector-status${node.bookId ? " is-owned" : ""}`}>
+            {nodeStatus(node)}
+          </span>
+
+          {arcs.length > 0 && (
+            <div className="story-inspector-arcs" role="group" aria-label="Story arcs">
+              {arcs.map(arc => (
+                <button
+                  key={arc.name}
+                  type="button"
+                  aria-pressed={activeArc === arc.name}
+                  title="Highlight this story arc in the timeline"
+                  style={{ borderLeftColor: arcColor(arc) }}
+                  onClick={() => onToggleArc(arc)}
+                >
+                  <span translate="no">{arc.name}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <button
+          type="button"
+          className="story-inspector-close"
+          aria-label="Close story details"
+          onClick={onClose}
+        >
+          &#215;
+        </button>
       </div>
+
+      {node.bookId && (
+        <section className="story-inspector-owned">
+          <h4>In your collection</h4>
+
+          {book && <OwnedBook node={node} book={book} />}
+
+          <div className="story-inspector-actions">
+            <button
+              type="button"
+              className="story-inspector-read"
+              disabled={opening}
+              onClick={canReadIssue ? onOpenIssue : onOpen}
+            >
+              {opening
+                ? "Opening..."
+                : canReadIssue
+                  ? "Read issue"
+                  : (book ?? node).completed
+                    ? "Read again"
+                    : (book ?? node).currentPage > 0
+                      ? "Resume reading"
+                      : "Read"}
+            </button>
+
+            {book?.seriesId && (
+              <button type="button" onClick={() => showSeries(book.seriesId!)}>
+                Open series
+              </button>
+            )}
+
+            {canReadIssue && (
+              <button type="button" disabled={opening} onClick={onOpen}>
+                Open omnibus
+              </button>
+            )}
+          </div>
+        </section>
+      )}
 
       {overview && (
         <section className="story-inspector-overview">
@@ -353,37 +477,6 @@ export default function ChronologyStoryInspector({
         </section>
       )}
 
-      {node.bookId && (
-        <button
-          type="button"
-          className="story-inspector-read"
-          disabled={opening}
-          onClick={canReadIssue ? onOpenIssue : onOpen}
-        >
-          {opening
-            ? "Opening..."
-            : node.collectedEdition
-              ? canReadIssue
-                ? "Read issue"
-                : "Open omnibus"
-              : node.completed
-                ? "Read again"
-                : node.currentPage > 0
-                  ? "Resume reading"
-                  : "Read comic"}
-        </button>
-      )}
-
-      {canReadIssue && (
-        <button
-          type="button"
-          disabled={opening}
-          onClick={onOpen}
-        >
-          Resume omnibus
-        </button>
-      )}
-
       <ComicPreview
         key={JSON.stringify([
           node.id,
@@ -395,7 +488,6 @@ export default function ChronologyStoryInspector({
         ])}
         node={node}
         location={location}
-        loading={locationLoading}
         onRefresh={refreshLocation}
       />
 
@@ -438,8 +530,25 @@ export default function ChronologyStoryInspector({
         </section>
       )}
 
+      {(previous || next) && (
+        <nav className="story-inspector-steps" aria-label="Neighbouring stories">
+          {previous && (
+            <button type="button" onClick={() => onSelect(previous.id)}>
+              <small>← Earlier</small>
+              <span translate="no">{previous.title}</span>
+            </button>
+          )}
+          {next && (
+            <button type="button" className="story-inspector-next" onClick={() => onSelect(next.id)}>
+              <small>Later →</small>
+              <span translate="no">{next.title}</span>
+            </button>
+          )}
+        </nav>
+      )}
+
       <details className="story-inspector-sources">
-        <summary>Sources and technical information</summary>
+        <summary>{node.bookId ? "File and sources" : "Sources"}</summary>
 
         {book && <FileDetails book={book} />}
 

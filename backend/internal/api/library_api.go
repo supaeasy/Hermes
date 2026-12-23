@@ -251,6 +251,11 @@ func (a *API) getBook(w http.ResponseWriter, r *http.Request) {
 		book.Versions = len(versions)
 	}
 
+	book.SeriesID, err = database.SeriesOfBook(a.db, book.ID)
+	if err != nil {
+		log.Printf("Series of book: %v", err)
+	}
+
 	writeJSON(w, 200, book)
 }
 

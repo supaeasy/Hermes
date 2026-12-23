@@ -29,6 +29,8 @@ type Station = {
 export default function ChronologyLines({
   nodes,
   arcs,
+  activeArc,
+  onToggleArc,
   calendar,
   selectedId,
   onSelect,
@@ -36,13 +38,14 @@ export default function ChronologyLines({
 }: {
   nodes: ChronologyNode[];
   arcs: ChronologyArc[];
+  activeArc: string;
+  onToggleArc: (arc: ChronologyArc) => void;
   calendar: string;
   selectedId: string;
   onSelect: (node: ChronologyNode) => void;
   /** Shown between the line of other series and the owned series. */
   children?: ReactNode;
 }) {
-  const [activeArc, setActiveArc] = useState("");
   const names = useRef<HTMLDivElement>(null);
   const arcButtons = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -118,26 +121,45 @@ export default function ChronologyLines({
   const startX = start?.x;
   const startLane = start?.lane;
 
-  // Shows where the chosen arc begins, once that part is loaded.
+  // Shows where the chosen arc begins, once that part is loaded. Effects
+  // run again when the page is shown again, which must not move it.
+  const shownArc = useRef("");
   useEffect(() => {
     const view = scroller.current;
-    if (!view || startX === undefined || startLane === undefined) return;
+    const shown = `${activeArc}/${startX}/${startLane}`;
+    if (!view || shownArc.current === shown) return;
+
+    shownArc.current = shown;
+    if (startX === undefined || startLane === undefined) return;
 
     const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
     names.current?.children[startLane]?.scrollIntoView({ block: "center", inline: "nearest", behavior });
     view.scrollTo({ left: startX - view.clientWidth / 4, behavior });
   }, [activeArc, startX, startLane]);
 
+  // Stepping to an earlier or later issue may leave the visible part.
+  const selectedX = stationOf.get(selectedId)?.x;
+  const selectedLane = stationOf.get(selectedId)?.lane;
+  useEffect(() => {
+    const view = scroller.current;
+    if (!view || selectedX === undefined || selectedLane === undefined) return;
+
+    if (selectedX < view.scrollLeft || selectedX > view.scrollLeft + view.clientWidth) {
+      view.scrollTo({ left: selectedX - view.clientWidth / 2 });
+    }
+
+    // The issues at a point of other series open below the first line.
+    if (selectedLane > 0) names.current?.children[selectedLane]?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [selectedX, selectedLane]);
+
   const curve = (a: Station, b: Station) => {
     const middle = (a.x + b.x) / 2;
     return `M${a.x},${y(a.lane)} C${middle},${y(a.lane)} ${middle},${y(b.lane)} ${b.x},${y(b.lane)}`;
   };
 
-  const toggleArc = (name: string) => setActiveArc(activeArc === name ? "" : name);
-
   // Many arcs scroll inside their box, so the chosen one may be hidden.
-  const chooseLine = (name: string, index: number) => {
-    toggleArc(name);
+  const chooseLine = (arc: ChronologyArc, index: number) => {
+    onToggleArc(arc);
     const box = arcButtons.current;
     const button = box?.querySelectorAll("button")[index];
     if (box && button) box.scrollTop = button.offsetTop - (box.clientHeight - button.offsetHeight) / 2;
@@ -152,7 +174,7 @@ export default function ChronologyLines({
 
   return (
     <div className="chronology-lines">
-      <ChronologyArcs ref={arcButtons} arcs={arcs} active={activeArc} onToggle={arc => toggleArc(arc.name)} />
+      <ChronologyArcs ref={arcButtons} arcs={arcs} active={activeArc} onToggle={onToggleArc} />
 
       <div className="chronology-lines-frame">
         <div className="chronology-lines-names" ref={names} style={{ paddingTop: TOP, height }}>
@@ -215,7 +237,7 @@ export default function ChronologyLines({
                 className="chronology-lines-arc"
                 stroke="transparent"
                 strokeWidth={14}
-                onClick={() => chooseLine(arc.name, index)}
+                onClick={() => chooseLine(arc, index)}
               >
                 <title translate="no">{arc.name}</title>
               </path>
@@ -231,7 +253,7 @@ export default function ChronologyLines({
                   opacity={activeArc && !active ? 0.12 : active ? 1 : 0.5}
                   stroke={ARC_COLORS[index % ARC_COLORS.length]}
                   strokeWidth={active ? 4 : 2.5}
-                  onClick={() => chooseLine(arc.name, index)}
+                  onClick={() => chooseLine(arc, index)}
                 >
                   <title translate="no">{arc.name}</title>
                 </path>

@@ -45,7 +45,7 @@ it("ticks stations whose comics are all read", () => {
   const html = renderToStaticMarkup(
     <ChronologyLines
       nodes={[node("read", "A", "1", true), node("open", "A", "2", false), node("other", "B", null, false)]}
-      arcs={[]} calendar="" selectedId="" onSelect={() => {}}
+      arcs={[]} activeArc="" onToggleArc={() => {}} calendar="" selectedId="" onSelect={() => {}}
     />);
 
   expect(html.match(/chronology-lines-read/g)).toHaveLength(1);

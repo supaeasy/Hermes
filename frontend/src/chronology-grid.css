@@ -34,6 +34,8 @@
 }
 
 .chronology-grid-card {
+  /* Room for the story arcs, which stay on top. */
+  scroll-margin-block: 110px 20px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -371,14 +373,6 @@
 
 .chronology-station-more {
   margin-top: 14px;
-}
-
-.chronology-station-steps {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 10px;
 }
 
 @media (max-width: 900px) {

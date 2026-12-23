@@ -145,3 +145,31 @@ func TestSeriesDetailMissing(t *testing.T) {
 		t.Fatalf("incorrect missing series error: %v", err)
 	}
 }
+
+// TestSeriesOfBook finds the series of the current file only.
+func TestSeriesOfBook(t *testing.T) {
+	db, metadata, series := createSeriesMembershipTest(t)
+
+	if err := SavePreparedMetadata(
+		db, metadata, sampleSeriesContext(metadata.BookID), &series,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	check := func(bookID, expected string) {
+		t.Helper()
+
+		if id, err := SeriesOfBook(db, bookID); err != nil || id != expected {
+			t.Fatalf("got %q, %v; want %q", id, err, expected)
+		}
+	}
+
+	check(metadata.BookID, series.ID)
+	check("unknown", "")
+
+	if _, err := db.Exec(`UPDATE books SET modified = modified + 1`); err != nil {
+		t.Fatal(err)
+	}
+
+	check(metadata.BookID, "")
+}

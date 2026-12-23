@@ -129,25 +129,6 @@ export default function ChronologyStation({
         </div>
 
         <div className="timeline-inspector-dock" ref={details}>
-          {nodes.length > 1 && (
-            <div className="chronology-station-steps">
-              <button
-                type="button"
-                disabled={position <= 0}
-                onClick={() => onSelect(nodes[position - 1].id)}
-              >
-                ← Earlier
-              </button>
-              <button
-                type="button"
-                disabled={position >= nodes.length - 1}
-                onClick={() => onSelect(nodes[position + 1].id)}
-              >
-                Later →
-              </button>
-              <small>{`Issue ${position + 1} of ${nodes.length} at this point`}</small>
-            </div>
-          )}
           {children}
         </div>
       </div>

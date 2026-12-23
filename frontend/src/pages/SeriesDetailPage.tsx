@@ -16,6 +16,7 @@ type Props = {
   seriesId: string;
   refreshKey: number;
   onBack: () => void;
+  backLabel: string;
   onOpen: (book: Book) => void;
   onProgressChange: () => void;
 };
@@ -76,6 +77,7 @@ export default function SeriesDetailPage({
   seriesId,
   refreshKey,
   onBack,
+  backLabel,
   onOpen,
   onProgressChange,
 }: Props) {
@@ -163,7 +165,7 @@ export default function SeriesDetailPage({
         >
           <path d="M19 12H5M12 19L5 12L12 5" />
         </svg>
-        <span>Back to series</span>
+        <span>{backLabel}</span>
       </button>
 
       {error && (
