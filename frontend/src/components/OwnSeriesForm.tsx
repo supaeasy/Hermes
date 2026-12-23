@@ -79,7 +79,7 @@ export default function OwnSeriesForm({ bookId, busy, onSubmit, onBack }: {
 
       <div className="metadata-fields">
         <div className="metadata-field metadata-field-wide">
-          <div className="metadata-field-heading"><label htmlFor={`${id}-series`}>Series</label></div>
+          <div className="metadata-field-heading"><label htmlFor={`${id}-series`}>Name of the series</label></div>
           <input
             id={`${id}-series`}
             list={`${id}-known`}

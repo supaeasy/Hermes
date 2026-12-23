@@ -532,6 +532,7 @@ export const german: Record<string, string> = {
   "Not in the catalog, such as a fan edition?": "Nicht im Katalog, zum Beispiel eine Fan-Edition?",
   "Use an own series": "Eigene Serie verwenden",
   "For fan editions and other comics the catalog does not list. Comics with the same series, publisher and start year belong together. Recognition leaves them alone.": "Für Fan-Editionen und andere Comics, die der Katalog nicht kennt. Comics mit gleicher Serie, gleichem Verlag und gleichem Startjahr gehören zusammen. Die automatische Erkennung lässt sie in Ruhe.",
+  "Name of the series": "Name der Serie",
   "Number (optional)": "Nummer (optional)",
   "Start year of the series (optional)": "Startjahr der Serie (optional)",
   "Publisher or group (optional)": "Verlag oder Gruppe (optional)",

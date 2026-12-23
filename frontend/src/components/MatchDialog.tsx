@@ -177,8 +177,8 @@ export default function MatchDialog({ bookId, file, onClose, onSaved }: {
     >
       <div className="metadata-header">
         <div>
-          <h2 id="match-heading">Assign an issue</h2>
-          <p>Choose the issue this comic is. Hermes takes its title and details from the catalog.</p>
+          <h2 id="match-heading">{own ? "Own series" : "Assign an issue"}</h2>
+          {!own && <p>Choose the issue this comic is. Hermes takes its title and details from the catalog.</p>}
         </div>
 
         <button type="button" disabled={busy} onClick={close} aria-label="Close">
