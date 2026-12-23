@@ -31,6 +31,13 @@ printed contents page (needs [Tesseract](https://github.com/tesseract-ocr/tesser
 data, included in the Docker image) and ranges in names such as `JLA 11-15 (1997)`. A printed issue
 only counts if title, number and month agree with the catalog.
 
+Administrators see **Originals missing** on comics where none were found and **Search pending** where
+the search has not run yet; the library can be filtered by both. The label opens a window with likely
+issues: those that continue the originals of neighbouring issues, and US series with the same title.
+These are guesses, so nothing is stored before you save. The imprint pages of the comic can be viewed
+there, the search field accepts names and ranges such as `Nightwing (2011) 22-23`, and **Contains no
+US issues** removes the label.
+
 ## Setup
 
 1. Download the comic catalog under Settings → Databases.

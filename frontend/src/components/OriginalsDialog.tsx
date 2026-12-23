@@ -211,6 +211,7 @@ export default function OriginalsDialog({ book: listed, onClose, onSaved }: {
       <form className="match-search" onSubmit={submit}>
         <input
           type="search"
+          className="search-input"
           value={text}
           maxLength={200}
           aria-label="US series and numbers"
