@@ -105,6 +105,7 @@ func (a *API) registerPrivate(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/books/{id}/metadata", a.saveMetadata)
 	mux.HandleFunc("DELETE /api/books/{id}/metadata", a.resetMetadata)
 	mux.HandleFunc("GET /api/books/{id}/originals", a.getOriginals)
+	mux.HandleFunc("GET /api/books/{id}/originals/candidates", a.originalCandidates)
 	mux.HandleFunc("PUT /api/books/{id}/originals", a.saveOriginals)
 	mux.HandleFunc("DELETE /api/books/{id}/originals", a.resetOriginals)
 	mux.HandleFunc("GET /api/books/{id}/cover", a.cover)
@@ -168,6 +169,7 @@ func (a *API) listBooks(w http.ResponseWriter, r *http.Request) {
 		query.Get("status"),
 		query.Get("libraryId"),
 		query.Get("language"),
+		query.Get("originals"),
 	)
 
 	if err != nil {

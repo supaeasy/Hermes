@@ -205,13 +205,13 @@ func (p *Provider) numberedIssues(ctx context.Context, seriesID int64, numbers [
 		found := false
 
 		for _, variant := range variants {
-			comic, _, ok, err := p.original(ctx, seriesID, variant)
+			issue, ok, err := p.originalIssue(ctx, seriesID, variant)
 			if err != nil {
 				return nil, err
 			}
 
 			if ok {
-				issues = append(issues, database.CollectedIssue{Comic: comic})
+				issues = append(issues, database.CollectedIssue{Comic: issue.Comic, CatalogID: issue.IssueID})
 				found = true
 
 				break

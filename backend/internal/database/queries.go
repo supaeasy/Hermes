@@ -19,6 +19,9 @@ type BookRecord struct {
 	Completed    bool   `json:"completed"`
 	// Versions counts the files of the same issue if there are several.
 	Versions int `json:"versions,omitempty"`
+	// Originals is "missing" for a translation or collection whose
+	// original issues were not found, "pending" before the search.
+	Originals string `json:"originals,omitempty"`
 }
 
 // LibraryResult contains a page of book records, total matching count and applied pagination values.
@@ -26,12 +29,14 @@ type LibraryResult struct {
 	Formats   []string     `json:"formats"`
 	Languages []string     `json:"languages"`
 	Books     []BookRecord `json:"books"`
-	Total     int          `json:"total"`
-	Limit     int          `json:"limit"`
-	Offset    int          `json:"offset"`
+	// OpenOriginals counts the books of the library without originals.
+	OpenOriginals int `json:"openOriginals"`
+	Total         int `json:"total"`
+	Limit         int `json:"limit"`
+	Offset        int `json:"offset"`
 }
 
-// ListBooks returns available books ordered by case-insensitive title and ID. Search is a title substring, format is optional, and the optional values select the reading status (unread, reading or completed), the library and the language (de or en). Defaults to 100 rows, caps at 500 and clamps negative offsets.
+// ListBooks returns available books ordered by case-insensitive title and ID. Search is a title substring, format is optional, and the optional values select the reading status (unread, reading or completed), the library, the language (de or en) and, if "open", books without their original issues. Defaults to 100 rows, caps at 500 and clamps negative offsets.
 func ListBooksForUser(userID string,
 	db *sql.DB,
 	search string,
@@ -59,7 +64,7 @@ func ListBooksForUser(userID string,
 		Offset: offset,
 	}
 
-	versions, err := versionCounts(db)
+	badges, err := loadBookBadges(db)
 	if err != nil {
 		return result, err
 	}
@@ -79,6 +84,18 @@ func ListBooksForUser(userID string,
 	var libraryID string
 	if len(status) > 1 {
 		libraryID = strings.TrimSpace(status[1])
+	}
+
+	conditions = append(conditions, "id IN (SELECT b.id"+openOriginals+")")
+
+	if err := db.QueryRow(
+		"SELECT COUNT(*) FROM books WHERE "+strings.Join(conditions, " AND "), args...,
+	).Scan(&result.OpenOriginals); err != nil {
+		return result, err
+	}
+
+	if len(status) < 4 || status[3] != "open" {
+		conditions = conditions[:len(conditions)-1]
 	}
 
 	formats, formatErr := ListAvailableFormats(db, libraryID)
@@ -194,7 +211,7 @@ LIMIT ? OFFSET ?
 			return result, err
 		}
 
-		book.Versions = versions[book.ID]
+		badges.add(&book)
 		result.Books = append(result.Books, book)
 	}
 

@@ -313,7 +313,7 @@ SELECT EXISTS (
 		}
 	}
 
-	versions, err := versionCounts(tx)
+	badges, err := loadBookBadges(tx)
 	if err != nil {
 		return result, err
 	}
@@ -427,7 +427,7 @@ LIMIT ? OFFSET ?
 			return result, err
 		}
 
-		book.Versions = versions[book.ID]
+		badges.add(&book.BookRecord)
 		result.Books = append(result.Books, book)
 	}
 

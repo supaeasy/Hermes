@@ -14,7 +14,7 @@ func RecentlyAddedForUser(userID string, db *sql.DB, limit int) ([]BookRecord, e
 
 	books := make([]BookRecord, 0)
 
-	versions, err := versionCounts(db)
+	badges, err := loadBookBadges(db)
 	if err != nil {
 		return nil, err
 	}
@@ -59,7 +59,7 @@ LIMIT ?
 			return nil, err
 		}
 
-		book.Versions = versions[book.ID]
+		badges.add(&book)
 		books = append(books, book)
 	}
 

@@ -145,8 +145,24 @@ func (p *Provider) original(
 	seriesID int64,
 	number string,
 ) (comic database.ComicReference, month int, found bool, err error) {
+	issue, found, err := p.originalIssue(ctx, seriesID, number)
+
+	if issue.Comic.PublicationYear != nil && len(issue.Date) >= 7 {
+		month, _ = strconv.Atoi(issue.Date[5:7])
+	}
+
+	return issue.Comic, month, found, err
+}
+
+// originalIssue loads one issue. It is found only with a start year,
+// which its identity needs.
+func (p *Provider) originalIssue(
+	ctx context.Context,
+	seriesID int64,
+	number string,
+) (issue OriginalGuess, found bool, err error) {
 	rows, err := p.db.QueryContext(ctx, `
-SELECT s.name, i.number, COALESCE(pub.name, ''), s.year_began, COALESCE(i.key_date, '')
+SELECT i.id, s.name, i.number, COALESCE(pub.name, ''), s.year_began, COALESCE(i.key_date, '')
 FROM issues i
 JOIN series s ON s.id = i.series_id
 LEFT JOIN publishers pub ON pub.id = s.publisher_id
@@ -154,22 +170,22 @@ WHERE i.series_id = ? AND i.number = ? AND i.variant_of_id IS NULL
 ORDER BY i.id LIMIT 1`, seriesID, number)
 
 	if err != nil {
-		return comic, 0, false, err
+		return issue, false, err
 	}
 
 	defer rows.Close()
 
 	if !rows.Next() {
-		return comic, 0, false, rows.Err()
+		return issue, false, rows.Err()
 	}
 
-	var date string
+	comic := &issue.Comic
 
 	if err := rows.Scan(
-		&comic.Series, &comic.Number, &comic.Publisher,
-		&comic.StartYear, &date,
+		&issue.IssueID, &comic.Series, &comic.Number, &comic.Publisher,
+		&comic.StartYear, &issue.Date,
 	); err != nil {
-		return comic, 0, false, err
+		return issue, false, err
 	}
 
 	comic.NumberKind = "issue"
@@ -177,15 +193,13 @@ ORDER BY i.id LIMIT 1`, seriesID, number)
 		comic.NumberKind = "annual"
 	}
 
-	if year := editionYear(date); year > 0 {
+	if year := editionYear(issue.Date); year > 0 {
 		comic.PublicationYear = &year
-
-		if len(date) >= 7 {
-			month, _ = strconv.Atoi(date[5:7])
-		}
 	}
 
-	return comic, month, comic.StartYear != nil, nil
+	issue.Name = NameIssue(*comic)
+
+	return issue, comic.StartYear != nil, nil
 }
 
 // FindOriginals reads which original issues a translated comic

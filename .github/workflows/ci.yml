@@ -24,7 +24,7 @@ jobs:
         working-directory: backend
       - name: Format
         if: always()
-        run: test -z "$(gofmt -d backend/internal/archive backend/internal/coverid backend/internal/downloads backend/internal/lore backend/internal/offline/details.go backend/internal/database/book_details.go backend/internal/offline/cover_candidates.go backend/internal/database/cover_matches.go | tee /dev/stderr)"
+        run: test -z "$(gofmt -d backend/internal/archive backend/internal/coverid backend/internal/downloads backend/internal/lore backend/internal/offline/details.go backend/internal/database/book_details.go backend/internal/offline/cover_candidates.go backend/internal/database/cover_matches.go backend/internal/database/manual_originals.go backend/internal/offline/guess_originals.go backend/internal/api/originals_api.go | tee /dev/stderr)"
 
   build:
     runs-on: ubuntu-latest

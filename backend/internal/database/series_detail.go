@@ -37,7 +37,7 @@ func GetSeriesDetailForUser(userID string,
 		Books: make([]SeriesBook, 0),
 	}
 
-	versions, err := versionCounts(db)
+	badges, err := loadBookBadges(db)
 	if err != nil {
 		return result, err
 	}
@@ -107,7 +107,7 @@ AND b.id NOT IN ` + hiddenVersions(progressSource(userID))
 			return result, err
 		}
 
-		book.Versions = versions[book.ID]
+		badges.add(&book.BookRecord)
 		result.Books = append(result.Books, book)
 
 		if book.Completed {

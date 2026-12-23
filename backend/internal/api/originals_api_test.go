@@ -62,6 +62,8 @@ INSERT INTO issues VALUES (1, 1, '1', '', '1992-05-00', '', NULL, 1), (2, 1, '2'
 INSERT INTO users (id, username, password_hash, role) VALUES ('reader', 'reader', 'fixture', 'reader');
 INSERT INTO books (id, title, path, relative_path, format, size, modified, page_count, library_id)
 VALUES ('spawn', 'Spawn 1', '/Spawn 1.cbr', 'Spawn 1.cbr', 'cbr', 5, 7, 52, 'default');
+INSERT INTO cover_matches (book_id, modified, size, version, issue_id, series, number, publisher, language, distance)
+VALUES ('spawn', 7, 5, 'v', 9, 'Spawn', '1', 'Infinity', 'de', 0);
 `); err != nil {
 		t.Fatal(err)
 	}
@@ -86,6 +88,12 @@ VALUES ('spawn', 'Spawn 1', '/Spawn 1.cbr', 'Spawn 1.cbr', 'cbr', 5, 7, 52, 'def
 		{"owner", "PUT", `{"text":""}`, 400, "Enter at least one issue"},
 		{"owner", "GET", "", 200, `"issues":["Spawn (1992) #2"],"manual":true`},
 		{"owner", "DELETE", "", 200, `"issues":[],"manual":false`},
+		{"reader", "PUT", `{"none":true}`, 403, "Administrator required"},
+		{"owner", "PUT", `{"none":true}`, 200, `"manual":true,"none":true`},
+		{"owner", "DELETE", "", 200, `"manual":false,"none":false`},
+		{"owner", "PUT", `{"issueIds":[1,99]}`, 400, "The catalog does not list"},
+		{"owner", "PUT", `{"issueIds":[2,1]}`, 200, `"issues":["Spawn (1992) #2","Spawn (1992) #1"],"manual":true`},
+		{"owner", "PUT", `{"none":true}`, 409, "already has"},
 	} {
 		token, csrf, err := auth.NewSession(db, tc.user, time.Now())
 		if err != nil {

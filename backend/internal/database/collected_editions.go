@@ -23,6 +23,8 @@ var ErrCollectedEditionExists = errors.New(
 type CollectedIssue struct {
 	Comic     ComicReference `json:"comic"`
 	PageStart *int           `json:"pageStart"`
+	// CatalogID is known only for issues named by a person.
+	CatalogID int64 `json:"-"`
 }
 
 // CollectedEdition describes sourced contents associated
@@ -376,6 +378,11 @@ VALUES (?, ?, ?, ?, ?)
 		if err != nil {
 			return err
 		}
+	}
+
+	if _, err := tx.Exec(`UPDATE cover_matches SET contents = NULL WHERE book_id = ? AND contents = ?`,
+		input.BookID, noOriginals); err != nil {
+		return err
 	}
 
 	if err := refreshBookUniverse(tx, input.BookID); err != nil {

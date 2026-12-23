@@ -75,6 +75,45 @@ func versionCounts(executor comicCandidateQuerier) (map[string]int, error) {
 	return counts, rows.Err()
 }
 
+// bookBadges holds what lists show on a book besides its own record.
+type bookBadges struct {
+	versions  map[string]int
+	originals map[string]string
+}
+
+func loadBookBadges(executor comicCandidateQuerier) (bookBadges, error) {
+	badges := bookBadges{originals: make(map[string]string)}
+
+	var err error
+	if badges.versions, err = versionCounts(executor); err != nil {
+		return badges, err
+	}
+
+	rows, err := executor.Query(`
+SELECT b.id, CASE WHEN c.contents IS NULL THEN 'pending' ELSE 'missing' END` + openOriginals)
+	if err != nil {
+		return badges, err
+	}
+
+	defer rows.Close()
+
+	for rows.Next() {
+		var id, state string
+		if err := rows.Scan(&id, &state); err != nil {
+			return badges, err
+		}
+
+		badges.originals[id] = state
+	}
+
+	return badges, rows.Err()
+}
+
+func (b bookBadges) add(book *BookRecord) {
+	book.Versions = b.versions[book.ID]
+	book.Originals = b.originals[book.ID]
+}
+
 // BookVersionsForUser returns all files of the issue a book holds,
 // itself included. The one that stands for the others comes first.
 func BookVersionsForUser(userID string, db *sql.DB, id string) ([]BookRecord, error) {
@@ -174,6 +213,11 @@ SET book_id = ?,
     source_size = (SELECT size FROM books WHERE id = ?)
 WHERE book_id = ? AND source = ?
 `, []any{kept, kept, kept, id, ManualContents}},
+		{`
+UPDATE cover_matches SET contents = ?
+WHERE book_id = ? AND EXISTS (SELECT 1 FROM cover_matches WHERE book_id = ? AND contents = ?)
+  AND NOT EXISTS (SELECT 1 FROM collected_editions WHERE book_id = ?)
+`, []any{noOriginals, kept, id, noOriginals, kept}},
 		// Page numbers belong to the deleted file.
 		{`
 UPDATE collected_edition_issues SET book_id = ?, page_start = NULL

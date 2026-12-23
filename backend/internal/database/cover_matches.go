@@ -96,6 +96,12 @@ JOIN libraries l ON l.id = b.library_id
 WHERE b.available = 1 AND l.type = 'comics'
   AND ((c.issue_id > 0 AND c.language NOT IN ('en', ''))
       OR (c.issue_id = 0 AND c.reason = 'range'))
+  AND c.contents IS NOT '` + noOriginals + `'
+`
+
+// openOriginals selects those of them without any original issue.
+const openOriginals = contentsBooks + `
+  AND NOT EXISTS (SELECT 1 FROM collected_editions ce WHERE ce.book_id = b.id)
 `
 
 // NextBookForContents returns the next comic whose contents were
@@ -123,8 +129,8 @@ LIMIT 1
 // SetContentsVersion marks the contents of a comic as looked up.
 func SetContentsVersion(ctx context.Context, db *sql.DB, bookID, version string) error {
 	_, err := db.ExecContext(ctx,
-		`UPDATE cover_matches SET contents = ? WHERE book_id = ?`,
-		version, bookID,
+		`UPDATE cover_matches SET contents = ? WHERE book_id = ? AND contents IS NOT ?`,
+		version, bookID, noOriginals,
 	)
 
 	return err
@@ -481,10 +487,11 @@ func SaveCoverMatch(ctx context.Context, db *sql.DB, m CoverMatch) error {
 
 	var previous int64
 	var reason string
+	var contents *string
 
 	if err := tx.QueryRow(`
-SELECT issue_id, reason FROM cover_matches WHERE book_id = ? AND modified = ? AND size = ?
-`, m.BookID, m.Modified, m.Size).Scan(&previous, &reason); err != nil && !errors.Is(err, sql.ErrNoRows) {
+SELECT issue_id, reason, contents FROM cover_matches WHERE book_id = ? AND modified = ? AND size = ?
+`, m.BookID, m.Modified, m.Size).Scan(&previous, &reason, &contents); err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
 
@@ -501,14 +508,19 @@ SELECT issue_id, reason FROM cover_matches WHERE book_id = ? AND modified = ? AN
 		}
 	}
 
+	// That a comic has no originals stays true for the same result.
+	if previous != m.IssueID || contents == nil || *contents != noOriginals {
+		contents = nil
+	}
+
 	if _, err := tx.Exec(`
 INSERT OR REPLACE INTO cover_matches (
     book_id, modified, size, version, issue_id, series, number,
-    publisher, language, start_year, year, distance, reason, franchise
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    publisher, language, start_year, year, distance, reason, franchise, contents
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `, m.BookID, m.Modified, m.Size, m.Version, m.IssueID, m.Series, m.Number,
 		m.Publisher, m.Language, m.StartYear, m.Year, m.Distance, m.Reason,
-		m.Franchise,
+		m.Franchise, contents,
 	); err != nil {
 		return err
 	}
