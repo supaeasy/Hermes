@@ -24,9 +24,9 @@
     min-width: 0;
     max-width: 100%;
     overflow: hidden;
-    border: 1px solid #66517c;
+    border: 1px solid var(--theme-border);
     border-radius: 12px;
-    background: #151020;
+    background: var(--theme-surface);
 }
 
 /* Override the old floating story inspector geometry. */
@@ -92,7 +92,7 @@
 
 /* Inspector typography */
 .timeline-inspector-dock {
-    color: #eee8f6;
+    color: var(--theme-text);
 }
 
 .timeline-inspector-dock h2 {

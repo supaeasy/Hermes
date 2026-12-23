@@ -154,6 +154,24 @@
   .chronology-grid-body.has-inspector {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  /* The details stay at the bottom edge, over the list they belong to. */
+  .chronology-grid-body.has-inspector > * {
+    grid-area: 1 / 1;
+  }
+
+  .chronology-grid-body.has-inspector > .timeline-inspector-dock {
+    align-self: end;
+    top: auto;
+    bottom: 8px;
+    z-index: 3;
+    max-height: 50dvh;
+    box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.45);
+  }
+
+  .has-inspector .chronology-grid-card {
+    scroll-margin-bottom: calc(50dvh + 20px);
+  }
 }
 
 .chronology-layout-toggle button[aria-pressed="true"] {

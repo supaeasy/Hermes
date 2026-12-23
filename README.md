@@ -111,6 +111,7 @@ The screenshots were taken with v0.6.0 and show a development library. Comic art
 - Timelines in story order, as a grid of covers or as a line map: one line per owned series, with branches where the story continues in another series. The points of the shared line for all other series open a list of their issues. Drag the line map with the mouse; a click on the line of a story arc highlights it. In both views, buttons above the timeline highlight a story arc and jump to its first issue.
 - Story arcs across series (needs [Metron](docs/DATABASES.md#metron-optional)). Selecting an arc jumps to its start.
 - Comics name their story arcs on the home page, in the library and on series pages. A click lists all issues of the arc in order, with those you do not own greyed out.
+- A click on an entry shows the comic that holds it and what else is in it, opens the comic or its series, and steps to the story before or after it.
 - Comics you have read are ticked in the line map.
 - **Show in timeline** in the menu of a comic opens the timeline at its entry.
 - Published covers for issues you do not own, loaded on request.
