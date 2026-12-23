@@ -101,7 +101,6 @@ SELECT
     COALESCE(SUM(
         CASE WHEN b.available = 1
             AND r.status = 'matched'
-            AND state.dirty = 0
         THEN 1 ELSE 0 END
     ), 0)
 
@@ -116,10 +115,7 @@ LEFT JOIN books b
 LEFT JOIN chronology_match_results r
     ON r.placement_id = p.id
 
-CROSS JOIN chronology_matching_state state
-
 WHERE c.universe_id = ?
-  AND state.id = 1
 
 GROUP BY c.id
 ORDER BY c.name COLLATE NOCASE, c.id
@@ -213,8 +209,7 @@ func chronologyModePredicate(mode string) (string, error) {
 	case "collection":
 		return ` AND b.id IS NOT NULL
 AND b.available = 1
-AND r.status = 'matched'
-AND state.dirty = 0`, nil
+AND r.status = 'matched'`, nil
 	default:
 		return "", ErrInvalidChronologyImport
 	}
@@ -222,6 +217,9 @@ AND state.dirty = 0`, nil
 
 // GetChronologyByMode filters placements before counting
 // and pagination while preserving legacy anchor requests.
+//
+// The last matches stay visible until new ones are ready. Hiding them
+// would empty the timeline after every change in the library.
 func GetChronologyByModeForUser(userID string,
 	db *sql.DB,
 	continuityID string,
@@ -297,7 +295,6 @@ SELECT
     COALESCE(SUM(
         CASE WHEN b.available = 1
             AND r.status = 'matched'
-            AND state.dirty = 0
         THEN 1 ELSE 0 END
     ), 0)
 
@@ -308,10 +305,7 @@ LEFT JOIN books b ON b.id = p.book_id
 LEFT JOIN chronology_match_results r
     ON r.placement_id = p.id
 
-CROSS JOIN chronology_matching_state state
-
 WHERE p.continuity_id = ?
-  AND state.id = 1
 `+predicate, continuityID).Scan(
 		&result.Total,
 		&result.Continuity.MatchedCount,
@@ -407,7 +401,6 @@ SELECT
     ),
 
     CASE
-        WHEN state.dirty = 1 THEN 'pending'
         WHEN r.status IS NULL THEN 'pending'
         WHEN r.status = 'matched'
             AND b.id IS NULL THEN 'missing'
@@ -431,8 +424,6 @@ FROM chronology_placements p
 JOIN chronology_sources s
     ON s.id = p.source_id
 
-CROSS JOIN chronology_matching_state state
-
 LEFT JOIN chronology_match_results r
     ON r.placement_id = p.id
 
@@ -444,7 +435,6 @@ LEFT JOIN books b
     ON b.id = p.book_id
     AND b.available = 1
     AND r.status = 'matched'
-    AND state.dirty = 0
 
 LEFT JOIN chronology_collected_matches cm
     ON cm.placement_id = p.id
@@ -454,7 +444,6 @@ LEFT JOIN `+progressSource(userID)+` rp
     AND cm.placement_id IS NULL
 
 WHERE p.continuity_id = ?
-  AND state.id = 1
 `+predicate+`
 
 ORDER BY

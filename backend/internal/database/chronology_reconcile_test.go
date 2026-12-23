@@ -168,3 +168,52 @@ WHERE id = 1
 		t.Fatalf("Expected one refreshed placement, got %d", count)
 	}
 }
+
+// Linking another comic must not empty the timeline until the next
+// comparison.
+func TestChronologyKeepsMatchesWhilePending(t *testing.T) {
+	db, err := Open(t.TempDir() + "/hermes.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+
+	if _, err := ImportChronology(db, chronologyImportFixture()); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := db.Exec(`
+INSERT INTO books (id, title, path, relative_path, format, size, modified, library_id)
+VALUES ('fan', 'Fan Edition', '/fan.cbz', 'fan.cbz', 'cbz', 5, 7, 'default');
+INSERT INTO collected_editions (book_id, source, reference, source_modified, source_size)
+VALUES ('fan', 'Entered by hand', 'file:fan.cbz', 7, 5);
+INSERT INTO collected_edition_issues (book_id, position, match_key, reference_json)
+VALUES ('fan', 1, 'key', '{"series":"Example Series","number":"1","numberKind":"issue","startYear":2020,"publicationYear":2019}');
+`); err != nil {
+		t.Fatal(err)
+	}
+
+	owned := func(pending bool) {
+		t.Helper()
+
+		page, err := GetChronologyByMode(db, "star-wars-canon", 10, 0, "", "collection")
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if page.Total != 1 || len(page.Nodes) != 1 || page.Nodes[0].BookID == nil ||
+			page.Continuity.MatchedCount != 1 || page.MatchingPending != pending {
+			t.Fatalf("pending %v: %+v", pending, page)
+		}
+	}
+
+	if _, err := ReconcileChronologyMatches(db); err != nil {
+		t.Fatal(err)
+	}
+	owned(false)
+
+	if _, err := db.Exec(`UPDATE collected_editions SET updated_at = 1`); err != nil {
+		t.Fatal(err)
+	}
+	owned(true)
+}

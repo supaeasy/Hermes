@@ -114,6 +114,24 @@ func exactComicNumber(expected, actual *int) bool {
 		*expected == *actual
 }
 
+// compatibleComicYear checks the publication year. Sources date an issue
+// by its cover or by its day of sale, so a January issue may differ by one
+// year. That does not matter when the start of the run is the same.
+func compatibleComicYear(
+	reference ComicReference,
+	candidate ComicMatchCandidate,
+) bool {
+	expected, actual := reference.PublicationYear, candidate.PublicationYear
+
+	if exactComicNumber(reference.StartYear, candidate.StartYear) &&
+		expected != nil && actual != nil {
+		difference := *expected - *actual
+		return difference >= -1 && difference <= 1
+	}
+
+	return compatibleComicNumber(expected, actual)
+}
+
 // MatchComicCandidates conservatively resolves a comic
 // reference against available local candidate metadata.
 func MatchComicCandidates(
@@ -168,9 +186,7 @@ func MatchComicCandidates(
 			reference.StartYear, candidate.StartYear,
 		) || !compatibleComicNumber(
 			reference.RunVolume, candidate.RunVolume,
-		) || !compatibleComicNumber(
-			reference.PublicationYear, candidate.PublicationYear,
-		) {
+		) || !compatibleComicYear(reference, candidate) {
 			continue
 		}
 
@@ -218,10 +234,7 @@ func MatchComicCandidates(
 	}
 
 	if reference.PublicationYear != nil &&
-		!exactComicNumber(
-			reference.PublicationYear,
-			candidate.PublicationYear,
-		) {
+		candidate.PublicationYear == nil {
 		return result
 	}
 

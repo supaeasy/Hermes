@@ -151,16 +151,17 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen, layou
 
   // The line map loads everything, one part after another.
   useEffect(() => {
-    if (lines && more && !loading) setChunk(value => value + 1);
-  }, [lines, more, loading]);
+    if (lines && more && !loading && !error) setChunk(value => value + 1);
+  }, [lines, more, loading, error]);
 
   // Load until the comic to show is there, then select and reveal it.
   useEffect(() => {
     if (!focusId || !result || loading) return;
 
     if (!result.nodes.some(node => node.id === focusId)) {
-      if (more) setChunk(value => value + 1);
-      else setFocusId("");
+      // The line map already loads the next part by itself.
+      if (!more) setFocusId("");
+      else if (!lines && !error) setChunk(value => value + 1);
       return;
     }
 
@@ -170,10 +171,10 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen, layou
       document.querySelector(`[data-node="${CSS.escape(focusId)}"]`)
         ?.scrollIntoView({ block: "center", behavior: "smooth" });
     });
-  }, [focusId, result, loading, more]);
+  }, [focusId, result, loading, more, lines, error]);
 
   useEffect(() => {
-    if (!more || loading || !sentinel.current) return;
+    if (!more || loading || error || !sentinel.current) return;
 
     const observer = new IntersectionObserver(entries => {
       if (entries.some(entry => entry.isIntersecting)) {
@@ -183,7 +184,7 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen, layou
 
     observer.observe(sentinel.current);
     return () => observer.disconnect();
-  }, [more, loading]);
+  }, [more, loading, error]);
 
   async function openComic(node: ChronologyNode, atIssue = false) {
     if (!node.bookId || opening) return;
@@ -306,6 +307,20 @@ export default function ChronologyGrid({ continuityId, refreshKey, onOpen, layou
       </header>
 
       {actionError && <p className="chronology-warning" role="alert">{actionError}</p>}
+
+      {/* A missing part would leave a gap, so loading stops there. */}
+      {error && result && (
+        <p className="chronology-warning" role="alert">
+          <span>{error}</span>{" "}
+          <button type="button" onClick={() => setRevision(value => value + 1)}>Retry</button>
+        </p>
+      )}
+
+      {result?.matchingPending && (
+        <p className="chronology-warning" role="status">
+          Your latest changes are still being compared. Refresh in a moment to see them.
+        </p>
+      )}
 
       {lines && arcProgress && (
         <p className="chronology-arc-progress">

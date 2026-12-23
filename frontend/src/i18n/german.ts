@@ -617,6 +617,7 @@ export const german: Record<string, string> = {
   "Shows published covers of the issues in view that have no cover of their own. Issues you do not own appear greyed out.": "Zeigt veröffentlichte Cover der sichtbaren Hefte ohne eigenes Cover. Hefte, die du nicht hast, erscheinen ausgegraut.",
   "covers loading": "Cover werden geladen",
   "Stop loading covers": "Cover-Laden abbrechen",
+  "Your latest changes are still being compared. Refresh in a moment to see them.": "Deine letzten Änderungen werden noch abgeglichen. Aktualisiere gleich noch einmal, um sie zu sehen.",
   "Loading more...": "Lade weitere …",
   "Grid": "Raster",
   "Map": "Karte",

@@ -121,3 +121,36 @@ func TestComicMatchingDuplicate(t *testing.T) {
 		t.Fatalf("duplicate incorrectly resolved: %+v", result)
 	}
 }
+
+// Sources disagree about the year of January issues.
+func TestComicMatchingPublicationYear(t *testing.T) {
+	year := func(value int) *int { return &value }
+
+	for _, test := range []struct {
+		start, published *int
+		status           string
+	}{
+		{year(2010), year(2011), "matched"},
+		{year(2010), year(2010), "matched"},
+		{year(2010), year(2012), "matched"},
+		{year(2010), year(2013), "missing"},
+		{year(2010), nil, "uncertain"},
+		{nil, year(2010), "missing"},
+		{year(2009), year(2010), "missing"},
+	} {
+		result := MatchComicCandidates(
+			ComicReference{
+				Series: "The Flash", Number: "6", NumberKind: "issue",
+				StartYear: year(2010), PublicationYear: year(2011),
+			},
+			[]ComicMatchCandidate{{
+				BookID: "flash", Series: "The Flash", Number: "6", NumberKind: "issue",
+				StartYear: test.start, PublicationYear: test.published,
+			}},
+		)
+
+		if result.Status != test.status {
+			t.Errorf("%v, %v: got %s, want %s", test.start, test.published, result.Status, test.status)
+		}
+	}
+}

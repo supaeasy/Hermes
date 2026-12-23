@@ -118,20 +118,9 @@ BEGIN
     WHERE id = 1 AND dirty = 0;
 END;
 
--- An update may settle comics that were uncertain so far.
-UPDATE catalog_matching_state
-SET dirty = 1
-WHERE EXISTS (
-    SELECT 1 FROM catalog_comic_matches
-    WHERE status = 'uncertain' AND evidence = ''
-);
-
-UPDATE chronology_matching_state
-SET dirty = 1
-WHERE EXISTS (
-    SELECT 1 FROM chronology_match_results
-    WHERE status = 'uncertain'
-);
+-- An update may match comics that were uncertain or missing so far.
+UPDATE catalog_matching_state SET dirty = 1;
+UPDATE chronology_matching_state SET dirty = 1;
 `)
 
 	if err != nil {
