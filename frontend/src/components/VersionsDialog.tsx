@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useArtworkUrl } from "../hooks/useArtworkRevision";
+import { useBackdropClose } from "../hooks/useBackdropClose";
 import { translate } from "../i18n/language";
 import { deleteBook, getBook, getBookVersions, type Book } from "../lib/api";
 import { isAdministrator } from "../lib/authSession";
@@ -116,9 +117,9 @@ export default function VersionsDialog({ book, onOpen, onClose, onChanged }: {
       ref={dialogRef}
       className="metadata-dialog versions-dialog"
       aria-labelledby="versions-heading"
-      onClick={event => {
-        if (event.target === event.currentTarget && !busy) onClose();
-      }}
+      {...useBackdropClose(() => {
+        if (!busy) onClose();
+      })}
       onCancel={event => {
         event.preventDefault();
         if (!busy) onClose();

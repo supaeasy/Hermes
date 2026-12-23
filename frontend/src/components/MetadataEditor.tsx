@@ -1,4 +1,5 @@
 import { useArtworkUrl } from "../hooks/useArtworkRevision";
+import { useBackdropClose } from "../hooks/useBackdropClose";
 import { useEffect, useRef, useState } from "react";
 import { ArtworkEditor } from "./ArtworkEditor";
 import FileDetails from "./FileDetails";
@@ -265,17 +266,14 @@ export default function MetadataEditor({
       ref={dialogRef}
       className="metadata-dialog"
       aria-labelledby="metadata-heading"
-      onClick={event => {
+      {...useBackdropClose(() => {
         if (
-          event.target === event.currentTarget &&
           !saving &&
-          !event.currentTarget.querySelector(
+          !dialogRef.current?.querySelector(
             ".artwork-editor[aria-busy='true']"
           )
-        ) {
-          onClose();
-        }
-      }}
+        ) onClose();
+      })}
       onCancel={event => {
         event.preventDefault();
         if (

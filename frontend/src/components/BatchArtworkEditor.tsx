@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ReactiveCoverImage } from "./ReactiveCoverImage";
 import { invalidateArtwork } from "../hooks/useArtworkRevision";
+import { useBackdropClose } from "../hooks/useBackdropClose";
 import { FULL_CROP } from "../lib/artworkCrop";
 
 import {
@@ -200,14 +201,9 @@ export default function BatchArtworkEditor({
       ref={dialogRef}
       className="metadata-dialog batch-artwork-dialog"
       aria-labelledby="batch-artwork-heading"
-      onClick={event => {
-        if (
-          event.target === event.currentTarget &&
-          !runningRef.current
-        ) {
-          onClose();
-        }
-      }}
+      {...useBackdropClose(() => {
+        if (!runningRef.current) onClose();
+      })}
       onCancel={event => {
         event.preventDefault();
         if (!runningRef.current) onClose();

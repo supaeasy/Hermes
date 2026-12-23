@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useBackdropClose } from "../hooks/useBackdropClose";
 import { getStoryArc, type Book, type StoryArc, type StoryArcIssue } from "../lib/api";
 import { CatalogCoverToggle } from "./CatalogCover";
 import { ChronologyCover } from "./ChronologyCard";
@@ -122,9 +123,7 @@ function StoryArcDialog({ name, onOpen, onClose }: {
       ref={dialogRef}
       className="metadata-dialog arc-dialog"
       aria-labelledby="arc-heading"
-      onClick={event => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+      {...useBackdropClose(onClose)}
       onCancel={event => {
         event.preventDefault();
         onClose();

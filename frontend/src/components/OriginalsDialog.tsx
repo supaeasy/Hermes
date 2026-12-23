@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useArtworkUrl } from "../hooks/useArtworkRevision";
+import { useBackdropClose } from "../hooks/useBackdropClose";
 import { currentLanguage } from "../i18n/language";
 import { catalogCoverURL } from "../lib/catalogCovers";
 import {
@@ -177,9 +178,7 @@ export default function OriginalsDialog({ book: listed, linkedText = "", onClose
       ref={dialogRef}
       className="metadata-dialog match-dialog"
       aria-labelledby="originals-heading"
-      onClick={event => {
-        if (event.target === event.currentTarget) close();
-      }}
+      {...useBackdropClose(close)}
       onCancel={event => {
         event.preventDefault();
         // React passes this on to the metadata editor behind.

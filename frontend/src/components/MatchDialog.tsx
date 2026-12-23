@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useArtworkUrl } from "../hooks/useArtworkRevision";
+import { useBackdropClose } from "../hooks/useBackdropClose";
 import { catalogCoverURL } from "../lib/catalogCovers";
 import {
   assignMatch,
@@ -158,9 +159,7 @@ export default function MatchDialog({ bookId, file, onClose, onSaved }: {
       ref={dialogRef}
       className="metadata-dialog match-dialog"
       aria-labelledby="match-heading"
-      onClick={event => {
-        if (event.target === event.currentTarget) close();
-      }}
+      {...useBackdropClose(close)}
       onCancel={event => {
         event.preventDefault();
         close();
