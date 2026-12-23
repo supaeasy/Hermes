@@ -37,10 +37,12 @@ Built with Go, SQLite, React and TypeScript, Hermes works with existing media di
 
 Based on Hermes v0.6.0. The [release notes](https://github.com/supaeasy/Hermes/releases) list every change.
 
-- **[Cover recognition](docs/COVER-RECOGNITION.md):** compares the first page with covers of the Grand Comics Database and fills in series, number, publisher, year and language.
+- **[Cover recognition](docs/COVER-RECOGNITION.md):** compares the first page with covers of the Grand Comics Database and fills in series, number, publisher, year and language. Comics it cannot identify are assigned by hand from a list of similar issues.
 - **Originals inside translations and collections:** a German issue or a trade paperback counts as the American issues it contains, in reading orders, timelines and realities.
 - **[Databases](docs/DATABASES.md) from the settings:** the comic catalog and community reading lists are downloaded and updated in Hermes.
 - **New timeline:** a grid, and a line map with one line per series, story arcs and all issues behind each point.
+- **Story arcs:** comics name their arcs, and each arc lists all its issues, owned or not.
+- **Stacks:** several files of the same issue appear as one comic with a choice of versions.
 - **[Organizing](docs/ORGANIZING.md):** identified comics are sorted into folders by publisher and series.
 - **PDF files, a German interface and a [Docker image](https://github.com/supaeasy/hermes-docker).**
 
@@ -99,15 +101,15 @@ The screenshots were taken with v0.6.0 and show a development library. Comic art
 - Single-page, double-page and vertical layouts, with manga reading direction, zoom and fullscreen. In fullscreen, tap the left or right side to turn the page and the middle to show the controls.
 - Smooth page transitions, nearby-page prefetching and saved progress.
 - Continue Reading, with buttons to mark comics in progress as read or unread.
-- Several files of the same issue form a stack: choose the version to read, and delete the ones you do not need.
+- Several files of the same issue form a stack: choose the version to read. Administrators can delete the ones not needed.
 - Series pages list the issues that are still missing.
 
 ### 🌌 Multiverse & timelines
 
 - Interactive planetary atlas for franchises and alternate realities.
 - Timelines in story order, as a grid of covers or as a line map: one line per owned series, with branches where the story continues in another series. The points of the shared line for all other series open a list of their issues. Drag the line map with the mouse; a click on the line of a story arc highlights it.
-- Story arcs across series (needs Metron). Selecting an arc jumps to its start.
-- Comics name their story arcs. A click lists all issues of the arc in order, with those you do not own greyed out.
+- Story arcs across series (needs [Metron](docs/DATABASES.md#metron-optional)). Selecting an arc jumps to its start.
+- Comics name their story arcs on the home page, in the library and on series pages. A click lists all issues of the arc in order, with those you do not own greyed out.
 - Comics you have read are ticked in the line map.
 - **Show in timeline** in the menu of a comic opens the timeline at its entry.
 - Published covers for issues you do not own, loaded on request.
@@ -125,10 +127,10 @@ The screenshots were taken with v0.6.0 and show a development library. Comic art
 
 - Comic catalog and reading lists, downloaded under **Settings → Databases**. See [Databases](docs/DATABASES.md).
 - Metadata from embedded `ComicInfo.xml` or the catalog, manual editing and custom timelines.
-- [Cover recognition](docs/COVER-RECOGNITION.md) with covers from the Grand Comics Database (German and English editions).
+- [Cover recognition](docs/COVER-RECOGNITION.md) with covers from the Grand Comics Database (German and English editions). Administrators can choose the issue themselves with **Assign an issue** in the menu of a comic.
 - Original issues of translated comics and collections, found automatically or entered under **Edit metadata → Originals**, such as `Spawn (1992) #1-2`. Comics without any are labelled, and Hermes suggests likely issues.
 - [Organizing](docs/ORGANIZING.md): identified comics are sorted into `Library/`, originals kept in `processed/`.
-- Optional [Metron](https://metron.cloud/) integration for teams, story arcs and summaries, with encrypted stored credentials.
+- Optional [Metron](https://metron.cloud/) integration for teams, story arcs and summaries. Needs the comic catalog and cover recognition.
 - Experimental, resumable omnibus recognition using native image analysis and optional OCR.
 
 ### ⚡ Performance & architecture
@@ -240,7 +242,7 @@ Archive structure matters too. CBZ and non-solid CBR files generally allow more 
 
 Use the ready-made image `ghcr.io/supaeasy/hermes`. [supaeasy/hermes-docker](https://github.com/supaeasy/hermes-docker) has the `docker-compose.yml` and a short guide, also for a NAS. The image includes Poppler and Tesseract, and saves the database before the first start of a new version.
 
-Then download the comic catalog and the reading lists under **Settings → Databases**.
+Then download the comic catalog and the reading lists under **Settings → Databases**. To identify comics by their cover, also [enable cover recognition](docs/COVER-RECOGNITION.md#setup).
 
 ### Without Docker
 
@@ -361,12 +363,13 @@ Backend configuration is provided through environment variables. The SQLite data
 | `HERMES_COVER_DECODER` | Native Go decoder | Set to `turbo` to opt into the external JPEG decoder. |
 | `HERMES_PUBLIC_ORIGIN` | `https://localhost` | Exact address in the browser, without a path. |
 | `HERMES_PRIVATE_HTTP` | Unset | Set to `1` to allow plain HTTP with a private IP address. See [Authentication](docs/AUTHENTICATION.md#explicit-private-network-http-mode). |
+| `HERMES_ARTWORK_DIR` | `artwork` beside the cover cache | Covers chosen or uploaded by hand. Keep it on persistent storage. |
 | `HERMES_METADATA_DB` | `hermes-metadata.db` next to the database | Comic catalog. |
 | `HERMES_CATALOG_DIR` | `reading-lists` next to the database | Reading lists. |
 | `HERMES_COVER_RECOGNITION` | Unset | Set to `1` to identify comics by their cover. |
 | `HERMES_GCD_USERNAME`, `HERMES_GCD_PASSWORD` | Unset | Login for comics.org. Raises the limit from 30 requests per hour to 2000 per day. |
 | `HERMES_ORGANIZE` | Unset | Set to `1` to sort identified comics into `Library/`. Needs write access to the comics. |
-| `HERMES_METRON_ENABLED`, `HERMES_METRON_API_TOKEN` | Unset | Metron login, if it is not entered under **Settings → Integrations**. |
+| `HERMES_METRON_ENABLED`, `HERMES_METRON_API_TOKEN` | Unset | Set to `1` and to your API token to use Metron. Hermes accepts the login under **Settings → Integrations** only over a connection it can tell is protected, so not behind a reverse proxy. |
 
 The frontend development server also accepts `HERMES_BACKEND_URL` (default `http://localhost:8099`).
 
