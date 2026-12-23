@@ -26,6 +26,11 @@ func ContinueReadingForUser(userID string,
 
 	result := make([]ContinueReadingBook, 0)
 
+	arcs, err := loadStoryArcs(db)
+	if err != nil {
+		return nil, err
+	}
+
 	rows, err := db.Query(`
 SELECT
 b.id,
@@ -76,6 +81,7 @@ LIMIT ?
 			return nil, err
 		}
 
+		book.StoryArcs = arcs.books[book.ID]
 		result = append(result, book)
 	}
 

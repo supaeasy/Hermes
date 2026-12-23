@@ -79,6 +79,7 @@ func versionCounts(executor comicCandidateQuerier) (map[string]int, error) {
 type bookBadges struct {
 	versions  map[string]int
 	originals map[string]string
+	arcs      storyArcs
 }
 
 func loadBookBadges(executor comicCandidateQuerier) (bookBadges, error) {
@@ -86,6 +87,10 @@ func loadBookBadges(executor comicCandidateQuerier) (bookBadges, error) {
 
 	var err error
 	if badges.versions, err = versionCounts(executor); err != nil {
+		return badges, err
+	}
+
+	if badges.arcs, err = loadStoryArcs(executor); err != nil {
 		return badges, err
 	}
 
@@ -112,6 +117,7 @@ SELECT b.id, CASE WHEN c.contents IS NULL THEN 'pending' ELSE 'missing' END` + o
 func (b bookBadges) add(book *BookRecord) {
 	book.Versions = b.versions[book.ID]
 	book.Originals = b.originals[book.ID]
+	book.StoryArcs = b.arcs.books[book.ID]
 }
 
 // BookVersionsForUser returns all files of the issue a book holds,

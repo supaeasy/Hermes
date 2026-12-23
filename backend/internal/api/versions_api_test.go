@@ -107,6 +107,8 @@ VALUES (?, ?, ?, ?, 'cbz', ?, ?, 1, 'default')`, []any{id, id, file, id + ".cbz"
 		}
 	}
 
+	request("reader", http.MethodGet, "/api/story-arcs?name=Nothing", 404, "Unknown story arc")
+
 	exists := func(file string) bool {
 		_, err := os.Stat(file)
 		return err == nil

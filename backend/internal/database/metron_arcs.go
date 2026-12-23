@@ -207,10 +207,12 @@ SELECT arc, series, start_year, number FROM metron_arc_issues ORDER BY arc, posi
 	return linked, nil
 }
 
-// arcKey compares series names the way both sources write them.
+// arcKey compares issues the way both sources write them, such as
+// "The Flash" and "Flash" or "1,000,000" and "1000000".
 func arcKey(series string, start int, number string) string {
 	series = strings.ToLower(strings.TrimSpace(series))
 	series = strings.TrimPrefix(series, "the ")
+	number = strings.ReplaceAll(number, ",", "")
 
 	return series + "\x00" + strconv.Itoa(start) + "\x00" + NormalizeIssueNumber(number)
 }

@@ -1,6 +1,9 @@
 package api
 
 import (
+	"database/sql"
+	"errors"
+	"log"
 	"net/http"
 	"strconv"
 
@@ -154,6 +157,40 @@ func (a *API) getChronologyArcs(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, 200, arcs)
+}
+
+// getStoryArc returns all issues of the story arc ?name= with the comics
+// of the library that hold them.
+func (a *API) getStoryArc(w http.ResponseWriter, r *http.Request) {
+	arc, err := database.GetStoryArcForUser(r.Context(), userID(r), a.db, r.URL.Query().Get("name"))
+	if errors.Is(err, sql.ErrNoRows) {
+		writeError(w, 404, "Unknown story arc")
+		return
+	}
+
+	if err != nil {
+		log.Printf("Story arc: %v", err)
+		writeError(w, 500, "Unable to load the story arc")
+		return
+	}
+
+	// Comics of the library show their own cover.
+	for i := range arc.Issues {
+		issue := &arc.Issues[i]
+		if len(issue.Books) > 0 || a.offlineProvider == nil {
+			continue
+		}
+
+		id, err := a.offlineProvider.IssueByTitle(r.Context(), issue.Series, issue.StartYear, issue.Number)
+		if err != nil {
+			log.Printf("Catalog issue of %q: %v", arc.Name, err)
+			break
+		}
+
+		issue.CatalogIssueID = id
+	}
+
+	writeJSON(w, 200, arc)
 }
 
 // getBookTimelines returns where a comic stands in each continuity.

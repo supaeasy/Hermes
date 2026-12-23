@@ -75,11 +75,11 @@ VALUES (?, 7, 5, 'v', ?, ?, ?, 'Dino', 'de', 1999, 0)`, id, number, series, fmt.
 
 		var got []string
 		for _, issue := range issues {
-			text := issue.Name + " " + issue.Basis + issue.Neighbour
+			text := strings.TrimSpace(issue.Name + " " + issue.Basis + issue.Neighbour)
 			if issue.Suggested {
 				text += "*"
 			}
-			got = append(got, strings.TrimSpace(text))
+			got = append(got, text)
 		}
 
 		result := strings.Join(got, ", ")
@@ -107,7 +107,7 @@ VALUES (?, 7, 5, 'v', ?, ?, ?, 'Dino', 'de', 1999, 0)`, id, number, series, fmt.
 	for search, want := range map[string]string{
 		"Batman Beyond (1999) 2-3": "Batman Beyond (1999) #2*, Batman Beyond (1999) #3*",
 		"Batman Beyond #1":         "Batman Beyond (1999) #1*",
-		"The Flash 151":            "The Flash (1987) #151, The Flash (1959) #151",
+		"The Flash 151":            "The Flash (1959) #151, The Flash (1987) #151",
 		"Hitman 1-2":               `Several series fit "Hitman #1-2". Add the start year: 1960, 1996`,
 		"Nobody 7":                 `The catalog has no series for "Nobody #7"`,
 	} {

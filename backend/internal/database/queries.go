@@ -22,6 +22,8 @@ type BookRecord struct {
 	// Originals is "missing" for a translation or collection whose
 	// original issues were not found, "pending" before the search.
 	Originals string `json:"originals,omitempty"`
+	// StoryArcs names the arcs the comic is part of.
+	StoryArcs []string `json:"storyArcs,omitempty"`
 }
 
 // LibraryResult contains a page of book records, total matching count and applied pagination values.

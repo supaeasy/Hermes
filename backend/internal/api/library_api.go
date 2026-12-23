@@ -95,6 +95,7 @@ func (a *API) registerPrivate(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/books", a.listBooks)
 	mux.HandleFunc("GET /api/continue-reading", a.continueReading)
 	mux.HandleFunc("GET /api/recently-added", a.recentlyAdded)
+	mux.HandleFunc("GET /api/story-arcs", a.getStoryArc)
 	mux.HandleFunc("GET /api/books/{id}", a.getBook)
 	mux.HandleFunc("DELETE /api/books/{id}", a.deleteVersion)
 	mux.HandleFunc("GET /api/books/{id}/versions", a.bookVersions)
