@@ -1,3 +1,4 @@
+import { isAdministrator } from "../lib/authSession";
 import { TIMELINE_FOCUS_EVENT } from "../lib/timelineFocus";
 import {
   Activity as UniverseActivity,
@@ -65,10 +66,11 @@ function libraryCacheKey(
   format: string,
   language: string,
   status: string,
+  openOriginals: boolean,
   page: number
 ): string {
   return JSON.stringify([
-    libraryId, search, format, language, status, page
+    libraryId, search, format, language, status, openOriginals, page
   ]);
 }
 
@@ -119,6 +121,8 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
   const [format, setFormat] = useState(() => sessionStorage.getItem("hermes.library.format") || "");
   const [language, setLanguage] = useState(() => sessionStorage.getItem("hermes.library.language") || "");
   const [status, setStatus] = useState(() => sessionStorage.getItem("hermes.library.status") || "");
+  const [openOriginals, setOpenOriginals] = useState(() => sessionStorage.getItem("hermes.library.originals") === "open");
+  const [openOriginalsCount, setOpenOriginalsCount] = useState(0);
   const [view, setView] = useState<"home" | "library" | "reading" | "settings" | "series" | "universe">(() => {
     const saved = sessionStorage.getItem("hermes.library.view");
 
@@ -242,7 +246,7 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
     const controller = new AbortController();
 
     const key = libraryCacheKey(
-      selectedLibraryId, search, format, language, status, page
+      selectedLibraryId, search, format, language, status, openOriginals, page
     );
 
     const cached = bookCache.current.get(key);
@@ -269,7 +273,8 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
           controller.signal,
           status,
           selectedLibraryId,
-          language
+          language,
+          openOriginals ? "open" : ""
         );
 
         if (controller.signal.aborted) return;
@@ -303,6 +308,7 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
           }
         }
 
+        setOpenOriginalsCount(result.openOriginals ?? 0);
         setAvailableFormats(result.formats ?? []);
         setAvailableLanguages(result.languages ?? []);
 
@@ -333,7 +339,7 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
       clearTimeout(timer);
       controller.abort();
     };
-  }, [view, search, format, language, page, refreshKey, status, selectedLibraryId, librariesRefreshKey]);
+  }, [view, search, format, language, page, refreshKey, status, openOriginals, selectedLibraryId, librariesRefreshKey]);
 
   useEffect(() => {
     sessionStorage.setItem("hermes.library.view", view);
@@ -346,8 +352,9 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
     sessionStorage.setItem("hermes.library.format", format);
     sessionStorage.setItem("hermes.library.language", language);
     sessionStorage.setItem("hermes.library.status", status);
+    sessionStorage.setItem("hermes.library.originals", openOriginals ? "open" : "");
     sessionStorage.setItem("hermes.library.page", String(page));
-  }, [view, search, format, language, status, page, selectedLibraryId, selectedSeriesId]);
+  }, [view, search, format, language, status, openOriginals, page, selectedLibraryId, selectedSeriesId]);
 
   /**
    * Returns to the home dashboard and resets library navigation filters.
@@ -360,6 +367,7 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
     setFormat("");
     setLanguage("");
     setStatus("");
+    setOpenOriginals(false);
     setPage(0);
     window.scrollTo(0, 0);
   }
@@ -378,10 +386,11 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
     setFormat("");
     setLanguage("");
     setStatus("");
+    setOpenOriginals(false);
     setPage(0);
 
     const cached = bookCache.current.get(
-      libraryCacheKey(libraryId, "", "", "", "", 0)
+      libraryCacheKey(libraryId, "", "", "", "", false, 0)
     );
 
     setBooks(cached?.books ?? []);
@@ -857,6 +866,20 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
               {label}
             </button>
           ))}
+
+          {isAdministrator() && (openOriginals || openOriginalsCount > 0) && (
+            <button
+              className={openOriginals ? "filter-active" : ""}
+              aria-pressed={openOriginals}
+              onClick={() => {
+                setLoading(true);
+                setOpenOriginals(!openOriginals);
+                setPage(0);
+              }}
+            >
+              Originals missing ({openOriginalsCount})
+            </button>
+          )}
         </div>
 
         {error ? (

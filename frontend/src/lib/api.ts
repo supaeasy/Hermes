@@ -29,6 +29,8 @@ export type Book = {
   completed: boolean;
   /** Number of files of this issue, if there are several. */
   versions?: number;
+  /** Set for a translation or collection without its original issues. */
+  originals?: "missing" | "pending";
 };
 
 /**
@@ -37,6 +39,8 @@ export type Book = {
 export type LibraryResult = {
   formats: string[];
   languages?: string[];
+  /** Books of the library without their original issues. */
+  openOriginals?: number;
   books: Book[];
   total: number;
   limit: number;
@@ -73,6 +77,7 @@ async function request<T>(
  * @param status - Reading status filter.
  * @param libraryId - Optional library identifier.
  * @param language - Optional language, "de" or "en".
+ * @param originals - "open" for books without their original issues.
  * @returns Library result promise.
  */
 export function getBooks(
@@ -83,7 +88,8 @@ export function getBooks(
   signal?: AbortSignal,
   status = "",
   libraryId = "",
-  language = ""
+  language = "",
+  originals = ""
 ) {
   const params = new URLSearchParams({
     search,
@@ -99,6 +105,10 @@ export function getBooks(
 
   if (language) {
     params.set("language", language);
+  }
+
+  if (originals) {
+    params.set("originals", originals);
   }
 
   return request<LibraryResult>(
@@ -967,6 +977,8 @@ export function saveBookMetadata(
 export type BookOriginals = {
   issues: string[];
   manual: boolean;
+  /** An administrator found that there are none. */
+  none?: boolean;
 };
 
 /** Lists the original issues inside a comic. */
@@ -985,16 +997,47 @@ export function saveBookOriginals(
   id: string,
   text: string
 ): Promise<BookOriginals> {
+  return putOriginals(id, { text });
+}
+
+/** An original issue a comic may contain; the likeliest come first. */
+export type OriginalCandidate = {
+  issueId: number;
+  name: string;
+  date: string;
+  /** Why it is listed, empty for a search result. */
+  basis: "" | "follows" | "precedes" | "estimate" | "title" | "double";
+  neighbour: string;
+  suggested: boolean;
+};
+
+/** Guesses the original issues of a comic or searches the catalog. */
+export function getOriginalCandidates(id: string, search: string, signal?: AbortSignal) {
+  return libraryRequest<OriginalCandidate[]>(
+    `/api/books/${encodeURIComponent(id)}/originals/candidates?search=${encodeURIComponent(search)}`,
+    { signal, cache: "no-store" }
+  );
+}
+
+function putOriginals(id: string, body: object) {
   return libraryRequest<BookOriginals>(
     `/api/books/${encodeURIComponent(id)}/originals`,
     {
       method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ text }),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
     }
   );
+}
+
+/** Links a comic to catalog issues. */
+export function saveChosenOriginals(id: string, issueIds: number[]) {
+  return putOriginals(id, { issueIds });
+}
+
+/** Stores that a comic contains no US issues. */
+export function saveNoOriginals(id: string) {
+  return putOriginals(id, { none: true });
 }
 
 /** Removes issues entered by hand, so the comic is read again. */

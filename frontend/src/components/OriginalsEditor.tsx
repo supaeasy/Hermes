@@ -64,7 +64,9 @@ export default function OriginalsEditor({ book, onSaved }: {
           <label htmlFor="metadata-originals">Original issues in this comic</label>
           {data && (
             <small>
-              {data.manual
+              {data.none
+                ? "Contains no US issues"
+                : data.manual
                 ? "Entered by hand"
                 : data.issues.length > 0
                   ? "Found automatically"

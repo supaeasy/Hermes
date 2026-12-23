@@ -3610,3 +3610,67 @@ button.library-brand:focus-visible {
   border: 1px dashed var(--theme-border);
   border-radius: 6px;
 }
+
+/* Linking the original issues by hand. */
+
+.book-card-wrapper:has(.originals-open) > .book-card {
+  height: auto;
+}
+
+.originals-open {
+  margin-top: 6px;
+  padding: 4px 8px;
+  font-size: 11px;
+}
+
+.originals-open[data-kind="missing"] {
+  color: var(--theme-accent);
+  border-color: var(--theme-accent);
+}
+
+.originals-row {
+  grid-template-columns: 70px minmax(0, 1fr) auto;
+  align-items: center;
+  padding-block: 12px;
+}
+
+.originals-imprint {
+  padding: 0 24px 18px;
+}
+
+.originals-imprint .version-actions {
+  align-items: center;
+  margin: 10px 0;
+}
+
+.originals-imprint img {
+  display: block;
+  width: 100%;
+  min-height: 200px;
+}
+
+.originals-footer {
+  position: sticky;
+  bottom: 0;
+  padding: 12px 24px 18px;
+  background: var(--theme-surface);
+  border-top: 1px solid var(--theme-border);
+}
+
+.originals-chosen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.originals-chosen button {
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+.match-search {
+  flex-wrap: wrap;
+}

@@ -1,6 +1,7 @@
 import { getBookTimelines, showInTimeline, type BookTimeline } from "../lib/timelineFocus";
 import MatchDialog from "./MatchDialog";
 import MetadataEditor from "./MetadataEditor";
+import OriginalsDialog from "./OriginalsDialog";
 import { isAdministrator } from "../lib/authSession";
 import { useArchivePreparation } from "../hooks/useArchivePreparation";
 import { useEffect, useRef, useState } from "react";
@@ -36,6 +37,7 @@ export default function BookCard({
   const [menuOpen, setMenuOpen] = useState(false);
   const [metadataOpen, setMetadataOpen] = useState(false);
   const [matchOpen, setMatchOpen] = useState(false);
+  const [originalsOpen, setOriginalsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [timelines, setTimelines] = useState<BookTimeline[] | null>(null);
@@ -216,6 +218,18 @@ export default function BookCard({
         </div>
       </button>
 
+      {book.originals && isAdministrator() && (
+        <button
+          type="button"
+          className="originals-open"
+          data-kind={book.originals}
+          title="Assign original issues"
+          onClick={() => setOriginalsOpen(true)}
+        >
+          {book.originals === "missing" ? "Originals missing" : "Search pending"}
+        </button>
+      )}
+
       {readable && (
         <div className="book-actions" ref={menuRef}>
           <button
@@ -336,6 +350,14 @@ export default function BookCard({
             </div>
           )}
         </div>
+      )}
+
+      {originalsOpen && (
+        <OriginalsDialog
+          book={book}
+          onClose={() => setOriginalsOpen(false)}
+          onSaved={onProgressChange}
+        />
       )}
 
       {matchOpen && (
