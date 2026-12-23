@@ -182,6 +182,8 @@ export default function OriginalsDialog({ book: listed, linkedText = "", onClose
       }}
       onCancel={event => {
         event.preventDefault();
+        // React passes this on to the metadata editor behind.
+        event.stopPropagation();
         close();
       }}
     >
