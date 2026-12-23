@@ -480,6 +480,10 @@ button.library-brand:focus-visible {
   cursor: pointer;
 }
 
+.book-menu button[hidden] {
+  display: none;
+}
+
 .book-menu button:hover:not(:disabled) {
   background: var(--theme-hover);
 }
