@@ -273,6 +273,7 @@ export default function CoverRecognitionSettings() {
                         <span>Identified by name, because this cover is not published</span>
                       )}
                       {result.reason === "manual" && <span>Assigned by hand</span>}
+                      {result.reason === "own" && <span>Own series</span>}
                       {result.contents && <span>Contains {result.contents}</span>}
                       <button type="button" onClick={() => setMatching(result)}>
                         {view === "matched" ? "Change issue" : "Assign an issue"}

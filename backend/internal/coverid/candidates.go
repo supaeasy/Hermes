@@ -161,3 +161,27 @@ func (w *Worker) Assign(ctx context.Context, book database.BookRecord, issueID i
 
 	return nil
 }
+
+// AssignOwn puts a comic that the catalog does not list, such as a fan
+// edition, into an own series. Recognition never replaces this. Comics
+// with the same series, publisher and start year belong together.
+func (w *Worker) AssignOwn(
+	ctx context.Context,
+	book database.BookRecord,
+	series, number, publisher string,
+	startYear *int,
+) error {
+	if err := database.SaveCoverMatch(ctx, w.db, database.CoverMatch{
+		BookID: book.ID, Modified: book.Modified, Size: book.Size,
+		Version: w.version, Reason: database.OwnMatch,
+		Series: series, Number: number, Publisher: publisher, StartYear: startYear,
+	}); err != nil {
+		return err
+	}
+
+	log.Printf("Cover recognition: %q is %s #%s, %s, own series", book.RelativePath, series, number, publisher)
+
+	w.control.signal()
+
+	return nil
+}

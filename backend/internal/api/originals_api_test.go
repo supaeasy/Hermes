@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"hermes/internal/auth"
+	"hermes/internal/coverid"
 	"hermes/internal/database"
 	"hermes/internal/offline"
 )
@@ -74,6 +75,31 @@ VALUES ('spawn', 7, 5, 'v', 9, 'Spawn', '1', 'Infinity', 'de', 0);
 	mux := http.NewServeMux()
 	api.Register(mux)
 
+	worker, err := coverid.New(db, provider, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	api.SetCoverRecognition(worker)
+
+	send := func(user, method, path, body string) *httptest.ResponseRecorder {
+		t.Helper()
+
+		token, csrf, err := auth.NewSession(db, user, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		r := httptest.NewRequest(method, "/api/books/spawn/"+path, strings.NewReader(body))
+		r.AddCookie(&http.Cookie{Name: "__Host-hermes", Value: token})
+		r.Header.Set("Origin", "https://hermes.test")
+		r.Header.Set("X-Hermes-CSRF", csrf)
+
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+
+		return w
+	}
+
 	for _, tc := range []struct {
 		user, method, body string
 		status             int
@@ -98,21 +124,31 @@ VALUES ('spawn', 7, 5, 'v', 9, 'Spawn', '1', 'Infinity', 'de', 0);
 		{"owner", "PUT", `{"text":"Quark 7","issueIds":[1]}`, 400, "The catalog has no series"},
 		{"owner", "PUT", `{"text":"Spawn (1992) #2","issueIds":[2,1]}`, 200, `"issues":["Spawn (1992) #2","Spawn (1992) #1"],"manual":true`},
 	} {
-		token, csrf, err := auth.NewSession(db, tc.user, time.Now())
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		r := httptest.NewRequest(tc.method, "/api/books/spawn/originals", strings.NewReader(tc.body))
-		r.AddCookie(&http.Cookie{Name: "__Host-hermes", Value: token})
-		r.Header.Set("Origin", "https://hermes.test")
-		r.Header.Set("X-Hermes-CSRF", csrf)
-
-		w := httptest.NewRecorder()
-		mux.ServeHTTP(w, r)
+		w := send(tc.user, tc.method, "originals", tc.body)
 
 		if w.Code != tc.status || !strings.Contains(w.Body.String(), tc.want) {
 			t.Errorf("%s %s %s: %d %s", tc.user, tc.method, tc.body, w.Code, w.Body.String())
 		}
+	}
+
+	// A comic outside the catalog gets an own series.
+	for body, want := range map[string]int{
+		`{}`:                                     400,
+		`{"series":"  "}`:                        400,
+		`{"series":"Fan","startYear":20}`:        400,
+		`{"series":" Fan  Tales","number":"#3"}`: 200,
+	} {
+		if w := send("owner", "PUT", "match", body); w.Code != want {
+			t.Errorf("%s: %d %s", body, w.Code, w.Body.String())
+		}
+	}
+
+	if w := send("reader", "PUT", "match", `{"series":"Mine"}`); w.Code != 403 {
+		t.Errorf("reader: %d", w.Code)
+	}
+
+	var own string
+	if err := db.QueryRow(`SELECT series || '#' || number || reason FROM cover_matches`).Scan(&own); err != nil || own != "Fan Tales#3own" {
+		t.Fatalf("own series: %q, %v", own, err)
 	}
 }

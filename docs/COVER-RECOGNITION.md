@@ -23,6 +23,11 @@ titles, such as `Batman 20`. The choice also replaces embedded series data and i
 recognition; corrections under "Edit metadata" still win. Each cover shown for the first time costs
 one GCD request.
 
+Comics the catalog does not list, such as fan editions, get an own series there with "Use an own
+series": enter a name and, if you like, a number, a start year and a publisher. Comics with the same
+series, publisher and start year belong together. Recognition leaves them alone, and Hermes files them
+under that series. To undo it, assign a catalog issue.
+
 ## Original issues
 
 Translated comics and collections are then linked to the original issues inside, so that reading

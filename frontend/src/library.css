@@ -3570,6 +3570,32 @@ button.library-brand:focus-visible {
   padding: 18px 24px 24px;
 }
 
+.own-series {
+  padding: 18px 24px 24px;
+  border-top: 1px solid var(--theme-border);
+}
+
+.own-series > p {
+  margin: 0 0 16px;
+  font-size: 13px;
+  color: var(--theme-muted);
+}
+
+.own-series > p[role="status"] {
+  margin: 16px 0 0;
+}
+
+.own-series-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 24px;
+  font-size: 13px;
+  border-top: 1px solid var(--theme-border);
+}
+
 .match-own {
   background: color-mix(in srgb, var(--theme-text) 5%, transparent);
 }

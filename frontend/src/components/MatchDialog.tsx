@@ -4,14 +4,17 @@ import { useBackdropClose } from "../hooks/useBackdropClose";
 import { catalogCoverURL } from "../lib/catalogCovers";
 import {
   assignMatch,
+  assignOwnSeries,
   getBook,
   getMatchCandidates,
   getMatchSimilarity,
   type Book,
   type MatchCandidate,
   type MatchSimilarity,
+  type OwnSeries,
 } from "../lib/api";
 import FileDetails from "./FileDetails";
+import OwnSeriesForm, { seriesLabel } from "./OwnSeriesForm";
 
 const SIMILARITY: Record<MatchSimilarity, string> = {
   same: "Same cover",
@@ -93,6 +96,7 @@ export default function MatchDialog({ bookId, file, onClose, onSaved }: {
   // Without a search Hermes reads the file name.
   const [search, setSearch] = useState("");
   const [candidates, setCandidates] = useState<MatchCandidate[] | null>(null);
+  const [own, setOwn] = useState(false);
   const [assigned, setAssigned] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -134,18 +138,24 @@ export default function MatchDialog({ bookId, file, onClose, onSaved }: {
     if (text.trim()) setSearch(text.trim());
   }
 
-  async function assign(issue: MatchCandidate) {
+  async function assign(request: () => Promise<unknown>, label: string) {
     setBusy(true);
     setError("");
 
     try {
-      await assignMatch(bookId, issue.issueId);
-      setAssigned(candidateLabel(issue));
+      await request();
+      setAssigned(label);
     } catch (failure) {
       setError(messageOf(failure));
     } finally {
       setBusy(false);
     }
+  }
+
+  function assignOwn(entry: OwnSeries) {
+    const number = entry.number.trim();
+    const label = seriesLabel({ name: entry.series.trim(), startYear: entry.startYear });
+    void assign(() => assignOwnSeries(bookId, entry), number ? `${label} #${number.replace(/^#/, "")}` : label);
   }
 
   function close() {
@@ -188,8 +198,17 @@ export default function MatchDialog({ bookId, file, onClose, onSaved }: {
           <p>The title and details appear in a moment.</p>
           <button type="button" className="browse-library" onClick={close}>Close</button>
         </div>
+      ) : own ? (
+        <OwnSeriesForm bookId={bookId} busy={busy} onSubmit={assignOwn} onBack={() => setOwn(false)} />
       ) : (
         <>
+          <div className="own-series-offer">
+            <span>Not in the catalog, such as a fan edition?</span>
+            <button type="button" disabled={busy} onClick={() => { setError(""); setOwn(true); }}>
+              Use an own series
+            </button>
+          </div>
+
           <form className="match-search" onSubmit={submit}>
             <input
               type="search"
@@ -215,7 +234,7 @@ export default function MatchDialog({ bookId, file, onClose, onSaved }: {
                   bookId={bookId}
                   issue={issue}
                   busy={busy}
-                  onAssign={() => void assign(issue)}
+                  onAssign={() => void assign(() => assignMatch(bookId, issue.issueId), candidateLabel(issue))}
                 />
               ))}
             </ul>

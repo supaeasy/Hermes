@@ -31,6 +31,10 @@ func TestTarget(t *testing.T) {
 			Title: "JLA #11-15", Original: &original, Year: &year,
 			BookRecord: database.BookRecord{Format: "cbz"},
 		},
+		"Library/Ohne Verlag/Fan Tales/The Origin.cbz": {
+			Series: "Fan Tales", Title: "The Origin", Own: true,
+			BookRecord: database.BookRecord{Format: "cbz"},
+		},
 		"Library/DC/AC-DC/AC-DC #100.pdf": {
 			Series: "../AC/DC", Number: "100", Publisher: "DC",
 			BookRecord: database.BookRecord{Format: "pdf"},

@@ -113,15 +113,25 @@ func applyCoverMatch(
 	result *ExtractionResult,
 	match database.CoverMatch,
 ) {
+	own := match.Reason == database.OwnMatch
+
 	// Embedded metadata only gives way to a choice made by hand.
-	if result.Metadata.Source != database.MetadataSourceFilename && match.Reason != database.ManualMatch {
+	if result.Metadata.Source != database.MetadataSourceFilename && match.Reason != database.ManualMatch && !own {
 		return
 	}
 
 	result.Metadata.Series = match.Series
 	result.Metadata.Number = match.Number
 	result.Metadata.Publisher = match.Publisher
-	result.Metadata.Language = match.Language
+
+	if own {
+		// Only what was entered decides which comics share a series.
+		result.Folder = FolderContext{}
+		result.Metadata.Volume = nil
+		result.Filename.Series, result.Filename.Number = match.Series, match.Number
+	} else {
+		result.Metadata.Language = match.Language
+	}
 
 	if match.Year != nil {
 		result.Metadata.Year = match.Year
@@ -130,8 +140,11 @@ func applyCoverMatch(
 	if match.Number != "" {
 		result.Filename.Kind = NumberKindIssue
 	} else {
-		// One-shots are shown by their name alone.
-		result.Metadata.Title = match.Series
+		// One-shots are shown by their name alone. An own series may hold
+		// several comics without a number, which keep their titles.
+		if !own {
+			result.Metadata.Title = match.Series
+		}
 		result.Filename.Kind = NumberKindUnknown
 	}
 

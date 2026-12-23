@@ -31,6 +31,15 @@ type CoverMatch struct {
 // ManualMatch is the reason of an issue chosen by an administrator.
 const ManualMatch = "manual"
 
+// OwnMatch is the reason of a comic the catalog does not list, such as a
+// fan edition. An administrator entered its series; IssueID is zero.
+const OwnMatch = "own"
+
+// byHand is true for results that recognition must not replace.
+func byHand(reason string) bool {
+	return reason == ManualMatch || reason == OwnMatch
+}
+
 func migrateCoverMatches(db *sql.DB) error {
 	_, err := db.Exec(`
 CREATE TABLE IF NOT EXISTS cover_matches (
@@ -258,7 +267,7 @@ JOIN book_metadata m ON m.book_id = b.id
 LEFT JOIN cover_matches c ON c.book_id = b.id
     AND c.modified = b.modified
     AND c.size = b.size
-    AND (c.issue_id > 0 OR c.version = ?)
+    AND (c.issue_id > 0 OR c.reason = 'own' OR c.version = ?)
 WHERE b.available = 1
   AND l.type IN ('comics', 'mixed')
   AND lower(b.format) IN ('cbz', 'cbr', 'pdf')
@@ -273,9 +282,9 @@ type CoverMatchStats struct {
 	Pending   int `json:"pending"`
 }
 
-// identified is true for comics found in the catalog and for
-// collections with known contents.
-const identified = `(c.issue_id > 0 OR (c.reason = 'range' AND EXISTS (
+// identified is true for comics found in the catalog or put into an own
+// series and for collections with known contents.
+const identified = `(c.issue_id > 0 OR c.reason = 'own' OR (c.reason = 'range' AND EXISTS (
     SELECT 1 FROM collected_editions e WHERE e.book_id = b.id
       AND e.source_modified = b.modified AND e.source_size = b.size)))`
 
@@ -348,10 +357,10 @@ LIMIT 1000
 	return result, rows.Err()
 }
 
-// RetryCoverMatches forgets unsuccessful results. Collections are
-// never compared with covers.
+// RetryCoverMatches forgets unsuccessful results. Collections and own
+// series are never compared with covers.
 func RetryCoverMatches(db *sql.DB) (int64, error) {
-	result, err := db.Exec(`DELETE FROM cover_matches WHERE issue_id = 0 AND reason != 'range'`)
+	result, err := db.Exec(`DELETE FROM cover_matches WHERE issue_id = 0 AND reason NOT IN ('range', 'own')`)
 	if err != nil {
 		return 0, err
 	}
@@ -434,7 +443,7 @@ WHERE c.issue_id > 0 AND c.reason = '' AND b.available = 1
 	return matches, rows.Err()
 }
 
-// GetCoverMatch returns the match for the current archive
+// GetCoverMatch returns the match or own series for the current archive
 // contents, or sql.ErrNoRows when there is none.
 func GetCoverMatch(db *sql.DB, book BookRecord) (CoverMatch, error) {
 	m := CoverMatch{BookID: book.ID, Modified: book.Modified, Size: book.Size}
@@ -443,7 +452,7 @@ func GetCoverMatch(db *sql.DB, book BookRecord) (CoverMatch, error) {
 SELECT version, issue_id, series, number, publisher,
     language, start_year, year, distance, reason
 FROM cover_matches
-WHERE book_id = ? AND modified = ? AND size = ? AND issue_id > 0
+WHERE book_id = ? AND modified = ? AND size = ? AND (issue_id > 0 OR reason = 'own')
 `, book.ID, book.Modified, book.Size).Scan(
 		&m.Version, &m.IssueID, &m.Series, &m.Number, &m.Publisher,
 		&m.Language, &m.StartYear, &m.Year, &m.Distance, &m.Reason,
@@ -495,9 +504,9 @@ SELECT issue_id, reason, contents FROM cover_matches WHERE book_id = ? AND modif
 		return err
 	}
 
-	if m.Reason != ManualMatch {
+	if !byHand(m.Reason) {
 		// The choice was made while this comic was being checked.
-		if reason == ManualMatch {
+		if byHand(reason) {
 			return nil
 		}
 	} else if previous > 0 && previous != m.IssueID {
@@ -525,7 +534,17 @@ INSERT OR REPLACE INTO cover_matches (
 		return err
 	}
 
-	if m.IssueID > 0 {
+	if m.Reason == OwnMatch {
+		// Earlier corrections would hide what was entered now.
+		if _, err := tx.Exec(`
+UPDATE book_metadata_overrides
+SET series = NULL, number = NULL, number_kind = NULL, publisher = NULL, updated_at = unixepoch()
+WHERE book_id = ?`, m.BookID); err != nil {
+			return err
+		}
+	}
+
+	if m.IssueID > 0 || m.Reason == OwnMatch {
 		if err := requeueMetadata(tx, m.BookID, m.Modified, m.Size); err != nil {
 			return err
 		}

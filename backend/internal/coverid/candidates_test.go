@@ -124,6 +124,51 @@ VALUES ('lobo', ?, 'test', 7, 5)`, source); err != nil {
 		}
 	}
 
+	// A fan edition is not in the catalog. Its own series stays as well.
+	if _, err := db.Exec(`
+UPDATE metadata_jobs SET status = 'completed';
+INSERT INTO book_metadata_overrides (book_id, title, series) VALUES ('lobo', 'Mine', 'Old');
+`); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := worker.AssignOwn(ctx, book, "Fan Tales", "1", "", nil); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := database.SaveCoverMatch(ctx, db, database.CoverMatch{
+		BookID: "lobo", Modified: 7, Size: 5, Version: worker.version, IssueID: 100, Series: "Lobo",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := database.RetryCoverMatches(db); err != nil {
+		t.Fatal(err)
+	}
+
+	if match, err := database.GetCoverMatch(db, book); err != nil || match.IssueID != 0 ||
+		match.Reason != database.OwnMatch || match.Series != "Fan Tales" {
+		t.Fatalf("own series: %+v, %v", match, err)
+	}
+
+	// Another version of the catalog does not check it again.
+	if stats, err := database.GetCoverMatchStats(db, "later"); err != nil || stats.Matched != 1 || stats.Pending != 0 {
+		t.Fatalf("own series: %+v, %v", stats, err)
+	}
+
+	var title string
+	var series sql.NullString
+	if err := db.QueryRow(`
+SELECT j.status, o.title, o.series FROM metadata_jobs j JOIN book_metadata_overrides o ON o.book_id = j.book_id
+`).Scan(&status, &title, &series); err != nil || status != "pending" || title != "Mine" || series.Valid {
+		t.Fatalf("own series: %q, %q, %v, %v", status, title, series, err)
+	}
+
+	if err := worker.Assign(ctx, book, 200); err != nil {
+		t.Fatal(err)
+	}
+	assigned(200)
+
 	// Covers are compared only after they were loaded.
 	if _, err := Similarity(book, 200); !errors.Is(err, ErrNotCached) {
 		t.Fatalf("cover not loaded: %v", err)

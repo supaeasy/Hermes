@@ -243,6 +243,8 @@ func Target(c database.OrganizeCandidate) (string, bool) {
 		return "", false
 	case number != "":
 		file = series + " #" + padNumber(number)
+	case c.Own:
+		file = c.Title
 	default:
 		file = series
 	}

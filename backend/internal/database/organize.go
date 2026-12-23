@@ -26,8 +26,11 @@ type OrganizeCandidate struct {
 	Publisher string
 	StartYear *int
 	Year      *int
-	// Title is the display title, used for one-shots and collections.
+	// Title is the display title, used for collections and comics
+	// without a number in an own series.
 	Title string
+	// Own is true for a series entered by an administrator.
+	Own bool
 	// Original is the first original issue inside a collection.
 	Original *ComicReference
 }
@@ -50,6 +53,7 @@ SELECT b.id, b.path, b.relative_path, b.format, b.size, b.modified,
     COALESCE(NULLIF(TRIM(o.number), ''), m.number, ''),
     COALESCE(NULLIF(TRIM(o.publisher), ''), NULLIF(s.publisher, ''), m.publisher, ''),
     s.start_year, COALESCE(o.year, m.year), `+bookDisplayTitle("b")+`,
+    COALESCE(c.reason = 'own', 0),
     (SELECT reference_json FROM collected_edition_issues ci
      WHERE ci.book_id = b.id ORDER BY ci.position LIMIT 1)
 FROM books b
@@ -67,7 +71,7 @@ WHERE b.available = 1 AND b.library_id = ? AND b.relative_path > ?
       SELECT 1 FROM metadata_jobs j
       WHERE j.book_id = b.id AND j.modified = b.modified AND j.size = b.size
         AND j.parser_version = ? AND j.status = 'completed')
-  AND ((s.id IS NOT NULL AND (c.issue_id > 0 OR m.source = 'comicinfo'))
+  AND ((s.id IS NOT NULL AND (c.issue_id > 0 OR c.reason = 'own' OR m.source = 'comicinfo'))
       OR NULLIF(TRIM(o.series), '') IS NOT NULL
       OR (c.reason = 'range' AND EXISTS (
           SELECT 1 FROM collected_editions e WHERE e.book_id = b.id
@@ -89,7 +93,7 @@ ORDER BY b.relative_path
 		if err := rows.Scan(
 			&c.ID, &c.Path, &c.RelativePath, &c.Format, &c.Size, &c.Modified,
 			&c.Series, &c.Number, &c.Publisher, &c.StartYear, &c.Year,
-			&c.Title, &original,
+			&c.Title, &c.Own, &original,
 		); err != nil {
 			return c, err
 		}

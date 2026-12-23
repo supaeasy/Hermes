@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 
 	"hermes/internal/coverid"
 	"hermes/internal/database"
@@ -81,7 +82,8 @@ func (a *API) matchSimilarity(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// saveMatch identifies the comic as the chosen catalog issue.
+// saveMatch identifies the comic as the chosen catalog issue or, without
+// one, puts it into the series that was entered.
 func (a *API) saveMatch(w http.ResponseWriter, r *http.Request) {
 	book, ok := a.matchBook(w, r)
 	if !ok {
@@ -89,15 +91,41 @@ func (a *API) saveMatch(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var input struct {
-		IssueID int64 `json:"issueId"`
+		IssueID   int64  `json:"issueId"`
+		Series    string `json:"series"`
+		Number    string `json:"number"`
+		Publisher string `json:"publisher"`
+		StartYear *int   `json:"startYear"`
 	}
 
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&input); err != nil || input.IssueID <= 0 {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&input); err != nil || input.IssueID < 0 {
 		writeError(w, 400, "Invalid catalog issue")
 		return
 	}
 
-	err := a.coverRecognition.Assign(r.Context(), book, input.IssueID)
+	var err error
+
+	if input.IssueID > 0 {
+		err = a.coverRecognition.Assign(r.Context(), book, input.IssueID)
+	} else {
+		series := strings.Join(strings.Fields(input.Series), " ")
+		number := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(input.Number), "#"))
+		publisher := strings.Join(strings.Fields(input.Publisher), " ")
+
+		switch {
+		case series == "":
+			writeError(w, 400, "Enter a series")
+			return
+		case len(series) > 200 || len(number) > 20 || len(publisher) > 200:
+			writeError(w, 400, "The entry is too long")
+			return
+		case input.StartYear != nil && (*input.StartYear < 1800 || *input.StartYear > 2199):
+			writeError(w, 400, "Invalid start year")
+			return
+		}
+
+		err = a.coverRecognition.AssignOwn(r.Context(), book, series, number, publisher, input.StartYear)
+	}
 
 	if errors.Is(err, sql.ErrNoRows) {
 		writeError(w, 404, "Issue not found in the catalog")

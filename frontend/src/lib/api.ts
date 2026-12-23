@@ -746,14 +746,31 @@ export function getMatchSimilarity(id: string, issueId: number) {
 
 /** Identifies a comic as the given catalog issue. */
 export function assignMatch(id: string, issueId: number) {
+  return putMatch(id, { issueId });
+}
+
+function putMatch(id: string, body: object) {
   return libraryRequest<{ ok: boolean }>(
     `/api/books/${encodeURIComponent(id)}/match`,
     {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ issueId }),
+      body: JSON.stringify(body),
     }
   );
+}
+
+/** The series an administrator enters for a comic outside the catalog. */
+export type OwnSeries = {
+  series: string;
+  number: string;
+  publisher: string;
+  startYear: number | null;
+};
+
+/** Puts a comic the catalog does not list into an own series. */
+export function assignOwnSeries(id: string, entry: OwnSeries) {
+  return putMatch(id, entry);
 }
 
 /** Pauses or resumes recognition, or repeats failed comics. */
