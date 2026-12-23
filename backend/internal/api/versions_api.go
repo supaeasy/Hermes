@@ -30,8 +30,9 @@ func (a *API) bookVersions(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, versions)
 }
 
-// deleteVersion deletes the file of a book for good. It refuses the only
-// file of an issue. Only administrators get here, see auth_http.go.
+// deleteVersion deletes the file of a book for good. The only file of an
+// issue goes only with last=true, so choosing between versions never removes
+// the comic itself. Only administrators get here, see auth_http.go.
 func (a *API) deleteVersion(w http.ResponseWriter, r *http.Request) {
 	// A scan must not see the file and the database apart, and two
 	// requests must not delete both versions.
@@ -62,7 +63,7 @@ func (a *API) deleteVersion(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
-		if kept.ID == "" {
+		if kept.ID == "" && r.URL.Query().Get("last") != "true" {
 			writeError(w, 409, "The only version of a comic cannot be deleted")
 			return nil
 		}
@@ -90,10 +91,16 @@ func (a *API) deleteVersion(w http.ResponseWriter, r *http.Request) {
 			return nil
 		}
 
-		log.Printf("Deleted %s, kept %s", book.RelativePath, kept.RelativePath)
+		log.Printf("Deleted %s, kept %q", book.RelativePath, kept.RelativePath)
 		_ = os.Remove(thumbnail.CoverPath(book.ID, book.Modified, book.Size))
 
-		if err := database.DeleteVersion(r.Context(), a.db, book.ID, kept.ID); err != nil {
+		if kept.ID == "" {
+			err = database.MarkBookMissing(r.Context(), a.db, book.ID)
+		} else {
+			err = database.DeleteVersion(r.Context(), a.db, book.ID, kept.ID)
+		}
+
+		if err != nil {
 			log.Printf("Delete version: %v", err)
 			writeError(w, 500, "The file is deleted, but the library was not updated. Scan the library.")
 			return nil

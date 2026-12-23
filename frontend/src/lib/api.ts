@@ -322,10 +322,10 @@ export function getBookVersions(id: string, signal?: AbortSignal) {
   return request<Book[]>(`/api/books/${encodeURIComponent(id)}/versions`, signal);
 }
 
-/** Deletes the file of a book for good, if the issue has another one. */
-export function deleteBook(id: string) {
+/** Deletes the file of a book for good; the only file of an issue needs last. */
+export function deleteBook(id: string, last = false) {
   return libraryRequest<{ ok: boolean }>(
-    `/api/books/${encodeURIComponent(id)}`,
+    `/api/books/${encodeURIComponent(id)}${last ? "?last=true" : ""}`,
     { method: "DELETE" },
   );
 }

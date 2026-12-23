@@ -14,7 +14,7 @@ import (
 )
 
 // Only an administrator can delete a file, only that one file goes, and
-// the last version of an issue stays.
+// the last version of an issue stays unless its deletion is asked for.
 func TestDeleteVersion(t *testing.T) {
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
@@ -164,4 +164,16 @@ VALUES (?, ?, ?, ?, 'cbz', ?, ?, 1, 'default')`, []any{id, id, file, id + ".cbz"
 
 	request("owner", "GET", "/api/books/small/versions", 404, "not found")
 	request("owner", "DELETE", "/api/books/large", 409, "only version")
+
+	request("reader", "DELETE", "/api/books/six?last=true", 403, "Administrator required")
+	if !exists(six) {
+		t.Fatal("a reader deleted a comic")
+	}
+
+	request("owner", "DELETE", "/api/books/six?last=true", 200, "ok")
+	request("owner", "GET", "/api/books/six", 404, "not found")
+
+	if exists(six) || !exists(large) {
+		t.Fatal("not exactly the chosen comic was deleted")
+	}
 }

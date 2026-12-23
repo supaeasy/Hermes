@@ -226,6 +226,7 @@ export const german: Record<string, string> = {
   "versions": "Versionen",
   "Read this version": "Diese Version lesen",
   "Delete file": "Datei löschen",
+  "✕ Delete comic": "✕ Comic löschen",
   "Delete this file for good? This cannot be undone.": "Diese Datei endgültig löschen? Das lässt sich nicht rückgängig machen.",
   "Loading versions...": "Versionen werden geladen ...",
   "File name": "Dateiname",

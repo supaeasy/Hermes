@@ -173,6 +173,15 @@ ORDER BY version_rank
 	return books, nil
 }
 
+// MarkBookMissing takes a deleted comic out of the library the way a scan
+// does. Its progress and corrections return if the file ever does.
+func MarkBookMissing(ctx context.Context, db *sql.DB, id string) error {
+	_, err := db.ExecContext(ctx,
+		`UPDATE books SET available = 0, updated_at = unixepoch() WHERE id = ?`, id)
+
+	return err
+}
+
 // DeleteVersion removes a book whose file was deleted. Reading progress,
 // places in reading lists and everything entered by hand move to the
 // kept version, unless that has its own.

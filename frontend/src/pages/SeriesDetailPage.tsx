@@ -102,7 +102,12 @@ export default function SeriesDetailPage({
         }
       })
       .catch(err => {
-        if (!controller.signal.aborted) {
+        if (controller.signal.aborted) return;
+
+        // The last comic of the open series was deleted.
+        if (series?.id === seriesId && String(err).endsWith("Request failed: 404")) {
+          onBack();
+        } else {
           setError(String(err));
         }
       })

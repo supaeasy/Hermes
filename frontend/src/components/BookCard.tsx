@@ -8,8 +8,10 @@ import { useArchivePreparation } from "../hooks/useArchivePreparation";
 import { useEffect, useRef, useState } from "react";
 import { useCover } from "../hooks/useCover";
 import { useDropdownPosition } from "../hooks/useDropdownPosition";
+import { translate } from "../i18n/language";
 import {
   Book,
+  deleteBook,
   formatSize,
   markAsRead,
   markAsUnread,
@@ -103,28 +105,35 @@ export default function BookCard({
   }, [menuOpen]);
 
   /**
-   * Updates completion through the API, prevents duplicate in-flight actions and refreshes the parent after success.
-   * @param completed - True to mark read, false to reset progress.
+   * Changes the book through the API, prevents duplicate in-flight actions and refreshes the parent after success.
+   * @param change - API call that changes the book.
    */
-  async function changeStatus(completed: boolean) {
+  async function run(change: () => Promise<unknown>) {
     if (busy) return;
 
     setBusy(true);
     setError("");
 
     try {
-      if (completed) {
-        await markAsRead(book.id);
-      } else {
-        await markAsUnread(book.id);
-      }
-
+      await change();
       setMenuOpen(false);
       onProgressChange();
     } catch (e) {
-      setError(String(e));
+      setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
+    }
+  }
+
+  /** Deletes the comic after a confirmation; a stack asks for the version. */
+  function remove() {
+    if (stacked) {
+      setMenuOpen(false);
+      onOpen(book);
+    } else if (window.confirm(
+      `${translate("Delete this file for good? This cannot be undone.")}\n\n${book.relativePath}`,
+    )) {
+      run(() => deleteBook(book.id, true));
     }
   }
 
@@ -275,14 +284,14 @@ export default function BookCard({
 
               <button
                 disabled={busy || book.completed}
-                onClick={() => changeStatus(true)}
+                onClick={() => run(() => markAsRead(book.id))}
               >
                 &#10003; Mark as read
               </button>
 
               <button
                 disabled={busy || (!book.currentPage && !book.completed)}
-                onClick={() => changeStatus(false)}
+                onClick={() => run(() => markAsUnread(book.id))}
               >
                 &#8634; Mark as unread
               </button>
@@ -346,6 +355,16 @@ export default function BookCard({
                 }}
               >
                 &#8981; Assign an issue
+              </button>
+
+              <button
+                type="button"
+                className="version-delete"
+                hidden={!isAdministrator()}
+                disabled={busy}
+                onClick={remove}
+              >
+                &#10005; Delete comic
               </button>
 
               {busy && <small>Saving...</small>}

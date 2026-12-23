@@ -102,6 +102,7 @@ The screenshots were taken with v0.6.0 and show a development library. Comic art
 - Smooth page transitions, nearby-page prefetching and saved progress.
 - Continue Reading, with buttons to mark comics in progress as read or unread.
 - Several files of the same issue form a stack: choose the version to read. Administrators can delete the ones not needed.
+- Administrators can delete a comic from its menu.
 - Series pages list the issues that are still missing.
 
 ### 🌌 Multiverse & timelines

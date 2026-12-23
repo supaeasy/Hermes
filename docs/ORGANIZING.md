@@ -18,6 +18,8 @@ With `HERMES_ORGANIZE=1` and write access to the library folder, Hermes sorts ev
 - Several files of one issue appear as a stack. Its dialog shows name, size and pages of each file; an
   administrator can delete the ones not needed. This removes the file from the disk for good, but not an
   original in `processed/`, and needs write access to the comics.
+- "Delete comic" in the menu of a comic does the same for a single file. The original in `processed/` stays and
+  keeps using disk space until you delete it as well.
 - Comics recognized only by their file name stay in the inbox. Correct their series by hand to sort them.
 - Empty inbox folders are removed.
 

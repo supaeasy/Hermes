@@ -3546,7 +3546,8 @@ button.library-brand:focus-visible {
   margin-top: 10px;
 }
 
-.library-shell .version-delete {
+.library-shell .version-delete,
+.library-shell .book-menu .version-delete {
   color: #f87171;
 }
 
