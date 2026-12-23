@@ -34,6 +34,9 @@ func TestMatchWithCollectedEditions(t *testing.T) {
 	duplicate := contained
 	duplicate.BookID = "another-omnibus"
 
+	translated := standalone
+	translated.HasOriginals = true
+
 	wrongRun := contained
 	wrongRun.StartYear = &wrongYear
 
@@ -63,6 +66,19 @@ func TestMatchWithCollectedEditions(t *testing.T) {
 			status:     "matched",
 			bookID:     "single-issue",
 			evidence:   "explicit_identity",
+		},
+		{
+			name:       "OnlyLinkedOriginals",
+			standalone: []ComicMatchCandidate{translated},
+			status:     "missing",
+		},
+		{
+			name:       "LinkedOriginalsBeforeTitle",
+			standalone: []ComicMatchCandidate{translated},
+			collected:  []ComicMatchCandidate{contained},
+			status:     "matched",
+			bookID:     "omnibus",
+			evidence:   "collected_edition",
 		},
 		{
 			name: "MultipleCollections",

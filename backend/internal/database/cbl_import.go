@@ -126,13 +126,6 @@ func matchCBLComic(
 		return result, ""
 	}
 
-	// The comic catalog does not know the year of every issue.
-	// Series, start year and number already name a single one.
-	if candidate.PublicationYear == nil &&
-		exactComicNumber(reference.StartYear, candidate.StartYear) {
-		reference.PublicationYear = nil
-	}
-
 	// Preserve the source reference's original unknown kind.
 	// The inferred kind is used only for this matching attempt.
 	reference.NumberKind = candidate.NumberKind

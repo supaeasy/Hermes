@@ -122,8 +122,9 @@ func TestComicMatchingDuplicate(t *testing.T) {
 	}
 }
 
-// Sources disagree about the year of January issues.
-func TestComicMatchingPublicationYear(t *testing.T) {
+// The start year names the run. Sources disagree about the publication
+// year of an issue, which only counts while the run is unknown.
+func TestComicMatchingRun(t *testing.T) {
 	year := func(value int) *int { return &value }
 
 	for _, test := range []struct {
@@ -132,11 +133,11 @@ func TestComicMatchingPublicationYear(t *testing.T) {
 	}{
 		{year(2010), year(2011), "matched"},
 		{year(2010), year(2010), "matched"},
-		{year(2010), year(2012), "matched"},
-		{year(2010), year(2013), "missing"},
-		{year(2010), nil, "uncertain"},
+		{year(2010), nil, "matched"},
+		{year(2011), year(2011), "missing"},
+		{year(2011), year(2012), "missing"},
+		{nil, year(2011), "uncertain"},
 		{nil, year(2010), "missing"},
-		{year(2009), year(2010), "missing"},
 	} {
 		result := MatchComicCandidates(
 			ComicReference{
@@ -150,7 +151,8 @@ func TestComicMatchingPublicationYear(t *testing.T) {
 		)
 
 		if result.Status != test.status {
-			t.Errorf("%v, %v: got %s, want %s", test.start, test.published, result.Status, test.status)
+			t.Errorf("start %v, published %v: got %s, want %s",
+				test.start, test.published, result.Status, test.status)
 		}
 	}
 }

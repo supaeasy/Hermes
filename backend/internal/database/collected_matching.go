@@ -90,6 +90,9 @@ ORDER BY b.id, ci.position
 //
 // Ambiguous standalone matches are not silently replaced
 // by collected editions.
+//
+// A comic with linked originals counts for these alone. A translated
+// series numbers its issues differently, even with the same title.
 func matchWithCollectedEditions(
 	reference ComicReference,
 	standalone []ComicMatchCandidate,
@@ -108,7 +111,15 @@ func matchWithCollectedEditions(
 		), "explicit_identity"
 	}
 
-	direct, evidence := matcher(standalone)
+	own := make([]ComicMatchCandidate, 0, len(standalone))
+
+	for _, candidate := range standalone {
+		if !candidate.HasOriginals {
+			own = append(own, candidate)
+		}
+	}
+
+	direct, evidence := matcher(own)
 
 	if direct.Status == "matched" ||
 		direct.Status == "ambiguous" {

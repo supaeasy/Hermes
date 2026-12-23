@@ -31,6 +31,9 @@ type ComicMatchCandidate struct {
 	StartYear       *int   `json:"startYear"`
 	RunVolume       *int   `json:"runVolume"`
 	PublicationYear *int   `json:"publicationYear"`
+
+	// HasOriginals is true for a comic with linked original issues.
+	HasOriginals bool `json:"-"`
 }
 
 // ComicMatchResult distinguishes confident matches from
@@ -114,26 +117,12 @@ func exactComicNumber(expected, actual *int) bool {
 		*expected == *actual
 }
 
-// compatibleComicYear checks the publication year. Sources date an issue
-// by its cover or by its day of sale, so a January issue may differ by one
-// year. That does not matter when the start of the run is the same.
-func compatibleComicYear(
-	reference ComicReference,
-	candidate ComicMatchCandidate,
-) bool {
-	expected, actual := reference.PublicationYear, candidate.PublicationYear
-
-	if exactComicNumber(reference.StartYear, candidate.StartYear) &&
-		expected != nil && actual != nil {
-		difference := *expected - *actual
-		return difference >= -1 && difference <= 1
-	}
-
-	return compatibleComicNumber(expected, actual)
-}
-
 // MatchComicCandidates conservatively resolves a comic
 // reference against available local candidate metadata.
+//
+// Series, start year and number already name a single issue. Its
+// publication year only counts while the start year is unknown, because
+// sources date the same issue by its cover or by its day of sale.
 func MatchComicCandidates(
 	reference ComicReference,
 	candidates []ComicMatchCandidate,
@@ -182,11 +171,17 @@ func MatchComicCandidates(
 			continue
 		}
 
+		sameRun := exactComicNumber(
+			reference.StartYear, candidate.StartYear,
+		)
+
 		if !compatibleComicNumber(
 			reference.StartYear, candidate.StartYear,
 		) || !compatibleComicNumber(
 			reference.RunVolume, candidate.RunVolume,
-		) || !compatibleComicYear(reference, candidate) {
+		) || !sameRun && !compatibleComicNumber(
+			reference.PublicationYear, candidate.PublicationYear,
+		) {
 			continue
 		}
 
@@ -234,7 +229,11 @@ func MatchComicCandidates(
 	}
 
 	if reference.PublicationYear != nil &&
-		candidate.PublicationYear == nil {
+		!exactComicNumber(reference.StartYear, candidate.StartYear) &&
+		!exactComicNumber(
+			reference.PublicationYear,
+			candidate.PublicationYear,
+		) {
 		return result
 	}
 
@@ -295,7 +294,15 @@ SELECT
     ),
     COALESCE(si.start_year, s.start_year),
     COALESCE(si.run_volume, s.run_volume),
-    COALESCE(o.year, m.year)
+    COALESCE(o.year, m.year),
+    EXISTS (
+        SELECT 1
+        FROM collected_editions ce
+        JOIN collected_edition_issues ci ON ci.book_id = ce.book_id
+        WHERE ce.book_id = b.id
+          AND ce.source_modified = b.modified
+          AND ce.source_size = b.size
+    )
 ` + strings.Replace(
 		currentSeriesMembership,
 		"WHERE b.available = 1",
@@ -351,6 +358,7 @@ ORDER BY b.id
 			&candidate.StartYear,
 			&candidate.RunVolume,
 			&candidate.PublicationYear,
+			&candidate.HasOriginals,
 		); err != nil {
 			return nil, err
 		}
