@@ -3671,3 +3671,64 @@ button.library-brand:focus-visible {
 .match-search {
   flex-wrap: wrap;
 }
+
+/* Story arcs of a comic and all issues of an arc. */
+
+.arc-open {
+  display: block;
+  max-width: 100%;
+  margin-top: 6px;
+  padding: 4px 8px;
+  overflow: hidden;
+  font-size: 11px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.arc-open::before {
+  content: "\21DD\00A0";
+  color: var(--theme-accent);
+}
+
+.arc-dialog {
+  width: min(1000px, calc(100vw - 32px));
+}
+
+.arc-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.arc-loading {
+  padding: 0 24px 24px;
+}
+
+.arc-issues {
+  margin: 0;
+  padding: 0 24px 24px;
+  list-style: none;
+}
+
+.arc-issues .chronology-grid-card {
+  width: 100%;
+  cursor: default;
+}
+
+.arc-issues button.chronology-grid-card {
+  cursor: pointer;
+}
+
+.arc-book {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--theme-accent);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}

@@ -3,7 +3,10 @@ import { useCover } from "../hooks/useCover";
 import CatalogCover from "./CatalogCover";
 
 /** Cover of a story with a note whether it is in the library. */
-export function ChronologyCover({ node }: { node: ChronologyNode }) {
+export function ChronologyCover({ node }: {
+  node: Pick<ChronologyNode, "bookId" | "title" | "seriesName" | "issueNumber" | "collectedEdition"
+    | "coverModified" | "coverSize" | "completed" | "currentPage" | "catalogIssueId">;
+}) {
   const standalone = Boolean(node.bookId) && !node.collectedEdition;
   const cover = useCover(node.bookId || "", node.coverModified, node.coverSize, standalone);
   const owned = Boolean(node.bookId);

@@ -64,7 +64,8 @@ export default function CatalogCover({
   return (
     <span ref={root} className={`catalog-cover${missing ? " catalog-cover-missing" : ""}`}>
       {!loaded && children}
-      {issueId && ((wanted && visible) || loaded) && (
+      {/* 0 means that no issue is certain, and would be shown as text. */}
+      {issueId !== undefined && issueId > 0 && ((wanted && visible) || loaded) && (
         <img
           src={catalogCoverURL(issueId, !enabled)}
           alt=""

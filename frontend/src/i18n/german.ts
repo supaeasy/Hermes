@@ -527,6 +527,11 @@ export const german: Record<string, string> = {
   "Change issue": "Zuordnung ändern",
   "Assigned by hand": "Von Hand zugeordnet",
   "Assign this issue": "Dieses Heft zuordnen",
+  "Show all issues of this story arc": "Alle Hefte dieses Handlungsbogens zeigen",
+  "Loading the story arc...": "Handlungsbogen wird geladen ...",
+  "There is no issue list for this story arc. Only your comics are shown.": "Zu diesem Handlungsbogen gibt es keine Heftliste. Gezeigt werden nur deine Comics.",
+  "Unknown story arc": "Dieser Handlungsbogen ist nicht bekannt",
+  "Unable to load the story arc": "Der Handlungsbogen konnte nicht geladen werden",
   "Originals missing": "Originale fehlen",
   "Originals missing (": "Originale fehlen (",
   "Search pending": "Suche steht noch aus",
@@ -1274,6 +1279,7 @@ export const germanPatterns: ReadonlyArray<readonly [RegExp, string]> = [
   [/^(.+?)(?: known)? reading progress$/, "Lesefortschritt: $1"],
 
   [/^(\d+) issues$/, "$1 Hefte"],
+  [/^(\d+) of (\d+) issues owned, (\d+) read$/, "$1 von $2 Heften vorhanden, $3 gelesen"],
   [/^(\d+) issues from (\d+) series$/, "$1 Hefte aus $2 Serien"],
   [/^Issue (\d+) of (\d+) at this point$/, "Heft $1 von $2 an dieser Stelle"],
 

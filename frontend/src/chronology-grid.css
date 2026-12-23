@@ -230,6 +230,15 @@
   cursor: pointer;
 }
 
+/* Tick on stations that are read. */
+.chronology-lines-read {
+  fill: none;
+  stroke: #16161c;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .chronology-lines-arcs {
   display: flex;
   flex-wrap: wrap;

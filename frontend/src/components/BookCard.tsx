@@ -2,6 +2,7 @@ import { getBookTimelines, showInTimeline, type BookTimeline } from "../lib/time
 import MatchDialog from "./MatchDialog";
 import MetadataEditor from "./MetadataEditor";
 import OriginalsDialog from "./OriginalsDialog";
+import StoryArcs from "./StoryArcs";
 import { isAdministrator } from "../lib/authSession";
 import { useArchivePreparation } from "../hooks/useArchivePreparation";
 import { useEffect, useRef, useState } from "react";
@@ -217,6 +218,8 @@ export default function BookCard({
           </span>
         </div>
       </button>
+
+      <StoryArcs arcs={book.storyArcs} onOpen={onOpen} />
 
       {book.originals && isAdministrator() && (
         <button

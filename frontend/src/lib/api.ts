@@ -31,6 +31,8 @@ export type Book = {
   versions?: number;
   /** Set for a translation or collection without its original issues. */
   originals?: "missing" | "pending";
+  /** Names of the story arcs the comic is part of. */
+  storyArcs?: string[];
 };
 
 /**
@@ -292,6 +294,28 @@ export async function markAsUnread(id: string): Promise<ReadingProgress> {
   return response.json();
 }
 
+
+/** An issue of a story arc and the comics that are or contain it. */
+export type StoryArcIssue = {
+  /** Empty for a comic that the list of the arc does not name. */
+  series: string;
+  startYear: number;
+  number: string;
+  catalogIssueId?: number;
+  books: Book[];
+};
+
+export type StoryArc = {
+  name: string;
+  /** Without a list only the comics of the library are known. */
+  listed: boolean;
+  issues: StoryArcIssue[];
+};
+
+/** Retrieves all issues of a story arc, owned or not, in its order. */
+export function getStoryArc(name: string, signal?: AbortSignal) {
+  return request<StoryArc>(`/api/story-arcs?name=${encodeURIComponent(name)}`, signal);
+}
 
 /** Retrieves all files of the issue a book holds, itself included. */
 export function getBookVersions(id: string, signal?: AbortSignal) {

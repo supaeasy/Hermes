@@ -10,7 +10,7 @@ A fast, self-hosted comic and manga library built for your own hardware.
 *Fork of [Olivierleone/Hermes](https://github.com/Olivierleone/Hermes) that identifies German and English comics
 and places them in their reading orders. Docker image: [supaeasy/hermes-docker](https://github.com/supaeasy/hermes-docker).*
 
-![Version](https://img.shields.io/badge/HERMES-v0.21.0-F5C344?style=for-the-badge&labelColor=17171B)
+![Version](https://img.shields.io/badge/HERMES-v0.22.0-F5C344?style=for-the-badge&labelColor=17171B)
 ![Go](https://img.shields.io/badge/Go-Backend-00ADD8?style=for-the-badge&logo=go&logoColor=white&labelColor=17171B)
 ![React](https://img.shields.io/badge/React-Frontend-61DAFB?style=for-the-badge&logo=react&labelColor=17171B)
 ![SQLite](https://img.shields.io/badge/SQLite-Database-003B57?style=for-the-badge&logo=sqlite&logoColor=white&labelColor=17171B)
@@ -107,6 +107,8 @@ The screenshots were taken with v0.6.0 and show a development library. Comic art
 - Interactive planetary atlas for franchises and alternate realities.
 - Timelines in story order, as a grid of covers or as a line map: one line per owned series, with branches where the story continues in another series. The points of the shared line for all other series open a list of their issues. Drag the line map with the mouse; a click on the line of a story arc highlights it.
 - Story arcs across series (needs Metron). Selecting an arc jumps to its start.
+- Comics name their story arcs. A click lists all issues of the arc in order, with those you do not own greyed out.
+- Comics you have read are ticked in the line map.
 - **Show in timeline** in the menu of a comic opens the timeline at its entry.
 - Published covers for issues you do not own, loaded on request.
 - Curated and automatically generated reading orders, plus personal reading journeys.
@@ -124,7 +126,7 @@ The screenshots were taken with v0.6.0 and show a development library. Comic art
 - Comic catalog and reading lists, downloaded under **Settings → Databases**. See [Databases](docs/DATABASES.md).
 - Metadata from embedded `ComicInfo.xml` or the catalog, manual editing and custom timelines.
 - [Cover recognition](docs/COVER-RECOGNITION.md) with covers from the Grand Comics Database (German and English editions).
-- Original issues of translated comics and collections, found automatically or entered under **Edit metadata → Originals**, such as `Spawn (1992) #1-2`.
+- Original issues of translated comics and collections, found automatically or entered under **Edit metadata → Originals**, such as `Spawn (1992) #1-2`. Comics without any are labelled, and Hermes suggests likely issues.
 - [Organizing](docs/ORGANIZING.md): identified comics are sorted into `Library/`, originals kept in `processed/`.
 - Optional [Metron](https://metron.cloud/) integration for teams, story arcs and summaries, with encrypted stored credentials.
 - Experimental, resumable omnibus recognition using native image analysis and optional OCR.

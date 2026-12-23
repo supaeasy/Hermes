@@ -1,4 +1,5 @@
 import { ReactiveCoverImage } from "./ReactiveCoverImage";
+import StoryArcs from "./StoryArcs";
 import { useEffect, useState } from "react";
 import {
   Book,
@@ -134,6 +135,12 @@ export default function ContinueReading({
                   </span>
                 </div>
               </button>
+
+              {book.storyArcs && (
+                <div>
+                  <StoryArcs arcs={book.storyArcs} onOpen={onOpen} />
+                </div>
+              )}
 
               <div className="continue-status">
                 <button

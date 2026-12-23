@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { useDragScroll } from "../hooks/useDragScroll";
 import type { ChronologyArc, ChronologyNode } from "../lib/universeApi";
 import { formatFictionalYear, ownedSeries } from "../lib/chronologyLayout";
+import { translate } from "../i18n/language";
 
 /** Horizontal distance between stations and vertical between lines. */
 const STEP = 26;
@@ -256,30 +257,36 @@ export default function ChronologyLines({
             {stations.map(station => {
               const node = station.nodes[0];
               const owned = station.nodes.some(item => item.bookId);
+              const read = station.nodes.every(item => item.completed);
               const other = station.lane === 0;
               const selected = station.nodes.some(item => item.id === selectedId);
               const color = other ? "#8d8aa3" : COLORS[station.lane % COLORS.length];
+              const label = (station.nodes.length > 1
+                ? `${node.title} … ${station.nodes[station.nodes.length - 1].title} (${station.nodes.length})`
+                : node.title) + (read ? ` (${translate("Completed")})` : "");
               return (
                 <g
                   key={station.x}
                   className="chronology-lines-station"
                   onClick={() => onSelect(node)}
                   role="button"
-                  aria-label={node.title}
+                  aria-label={label}
                 >
-                  <title>
-                    {station.nodes.length > 1
-                      ? `${node.title} … ${station.nodes[station.nodes.length - 1].title} (${station.nodes.length})`
-                      : node.title}
-                  </title>
+                  <title translate="no">{label}</title>
                   <circle
                     cx={station.x}
                     cy={y(station.lane)}
-                    r={selected ? 8 : other ? 4 : 6}
+                    r={selected ? 8 : other ? 4 : read ? 7 : 6}
                     fill={owned ? color : "#16161c"}
                     stroke={color}
                     strokeWidth={selected ? 3 : 2}
                   />
+                  {read && (
+                    <path
+                      className="chronology-lines-read"
+                      d={`M${station.x - 3.5},${y(station.lane) + 0.5} l2.5,2.5 l4.5,-5`}
+                    />
+                  )}
                   {station.nodes.length > 1 && (
                     <text x={station.x} y={y(station.lane) + 16} className="chronology-lines-count">
                       {station.nodes.length}
