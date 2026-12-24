@@ -210,7 +210,7 @@ SELECT arc, series, start_year, number FROM metron_arc_issues ORDER BY arc, posi
 // arcKey compares issues the way both sources write them, such as
 // "The Flash" and "Flash" or "1,000,000" and "1000000".
 func arcKey(series string, start int, number string) string {
-	series = strings.ToLower(strings.TrimSpace(series))
+	series = normalizeComicMatchText(series)
 	series = strings.TrimPrefix(series, "the ")
 	number = strings.ReplaceAll(number, ",", "")
 

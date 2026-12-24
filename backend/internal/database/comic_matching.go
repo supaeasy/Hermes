@@ -58,9 +58,27 @@ func normalizeComicMatchText(value string) string {
 		"\u2014", "-",
 	).Replace(value)
 
-	return strings.ToLower(
-		strings.Join(strings.Fields(value), " "),
-	)
+	value = strings.Join(strings.Fields(value), " ")
+
+	// Sources write "Superman/Batman" and "Superman / Batman".
+	value = strings.NewReplacer(" / ", "/", " /", "/", "/ ", "/").Replace(value)
+
+	return strings.ToLower(value)
+}
+
+// migrateSlashedSeries brings stored match keys in line with
+// normalizeComicMatchText, which joins names at a slash.
+func migrateSlashedSeries(db *sql.DB) error {
+	for _, table := range []string{"catalog_comics", "collected_edition_issues"} {
+		if _, err := db.Exec(`
+UPDATE ` + table + `
+SET match_key = replace(replace(match_key, ' /', '/'), '/ ', '/')
+WHERE match_key LIKE '% /%' OR match_key LIKE '%/ %'`); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // normalizeComicMatchPublisher handles known publisher aliases.

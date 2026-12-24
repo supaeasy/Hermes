@@ -178,6 +178,11 @@ func Open(filename string) (*sql.DB, error) {
 		return nil, fmt.Errorf("collected edition migration: %w", err)
 	}
 
+	if err := migrateSlashedSeries(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("series name migration: %w", err)
+	}
+
 	if err := migrateJourneys(db); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("journey migration: %w", err)

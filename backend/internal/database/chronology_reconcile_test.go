@@ -283,3 +283,65 @@ INSERT INTO user_reading_progress (user_id, book_id, current_page, completed) VA
 	exec(`INSERT INTO user_issue_progress (user_id, issue_id, completed) SELECT 'reader', id, 1 FROM issue_identities`)
 	check(true, 24)
 }
+
+// Sources disagree about the spaces around a slash. Keys stored by an
+// older version are brought in line when the library is opened.
+func TestChronologyMatchesSlashedSeries(t *testing.T) {
+	path := t.TempDir() + "/hermes.db"
+
+	db, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := ImportChronology(db, chronologyImportFixture()); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := db.Exec(`
+UPDATE chronology_placements SET series_name = 'Superman/Batman' WHERE series_name = 'Example Series';
+INSERT INTO books (id, title, path, relative_path, format, size, modified, library_id)
+VALUES ('fan', 'Fan Edition', '/fan.cbz', 'fan.cbz', 'cbz', 5, 7, 'default');
+INSERT INTO collected_editions (book_id, source, reference, source_modified, source_size)
+VALUES ('fan', 'Entered by hand', 'file:fan.cbz', 7, 5);
+INSERT INTO collected_edition_issues (book_id, position, match_key, reference_json)
+VALUES ('fan', 1, 'superman / batman' || char(0) || '1', '{"series":"Superman / Batman","number":"1","numberKind":"issue","startYear":2020,"publicationYear":2019}');
+`); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	if db, err = Open(path); err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+
+	var key string
+	if err := db.QueryRow(`SELECT match_key FROM collected_edition_issues`).Scan(&key); err != nil {
+		t.Fatal(err)
+	}
+
+	if key != chronologyCandidateKey("Superman / Batman", "1") || key != chronologyCandidateKey("Superman/Batman", "1") {
+		t.Fatalf("unexpected key %q", key)
+	}
+
+	if _, err := ReconcileChronologyMatches(db); err != nil {
+		t.Fatal(err)
+	}
+
+	page, err := GetChronologyByMode(db, "star-wars-canon", 10, 0, "", "collection")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(page.Nodes) != 1 || page.Nodes[0].BookID == nil {
+		t.Fatalf("not matched: %+v", page)
+	}
+
+	if arcKey("Superman/Batman", 2003, "36") != arcKey("Superman / Batman", 2003, "36") {
+		t.Fatal("story arcs keep the spaces")
+	}
+}
