@@ -217,3 +217,69 @@ VALUES ('fan', 1, 'key', '{"series":"Example Series","number":"1","numberKind":"
 	}
 	owned(true)
 }
+
+// A finished comic is finished in the timeline too, although the reading
+// orders keep their own progress for the same issue.
+func TestChronologyShowsFinishedComics(t *testing.T) {
+	db, err := Open(t.TempDir() + "/hermes.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+
+	if _, err := ImportChronology(db, chronologyImportFixture()); err != nil {
+		t.Fatal(err)
+	}
+
+	exec := func(query string) {
+		t.Helper()
+		if _, err := db.Exec(query); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	exec(`
+INSERT INTO users (id, username, password_hash, role) VALUES ('reader', 'reader', 'fixture', 'reader');
+INSERT INTO books (id, title, path, relative_path, format, size, modified, library_id)
+VALUES ('fan', 'Fan Edition', '/fan.cbz', 'fan.cbz', 'cbz', 5, 7, 'default');
+INSERT INTO collected_editions (book_id, source, reference, source_modified, source_size)
+VALUES ('fan', 'Entered by hand', 'file:fan.cbz', 7, 5);
+INSERT INTO collected_edition_issues (book_id, position, match_key, reference_json)
+VALUES ('fan', 1, 'key', '{"series":"Example Series","number":"1","numberKind":"issue","startYear":2020,"publicationYear":2019}');
+INSERT INTO issue_identities (id, reference_json)
+SELECT p.id, json_object('series',p.series_name,'number',p.issue_number,'numberKind',p.number_kind,'publisher',p.publisher,'startYear',p.series_start_year,'runVolume',p.run_volume,'publicationYear',p.publication_year)
+FROM chronology_placements p;
+INSERT INTO user_reading_progress (user_id, book_id, current_page, completed) VALUES ('reader', 'fan', 24, 0);
+`)
+
+	if _, err := ReconcileChronologyMatches(db); err != nil {
+		t.Fatal(err)
+	}
+
+	check := func(completed bool, page int) {
+		t.Helper()
+
+		result, err := GetChronologyByModeForUser("reader", db, "star-wars-canon", 10, 0, "", "collection")
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if len(result.Nodes) != 1 || result.Nodes[0].IssueID == "" ||
+			result.Nodes[0].Completed != completed || result.Nodes[0].CurrentPage != page {
+			t.Fatalf("want completed %v, page %d: %+v", completed, page, result.Nodes)
+		}
+	}
+
+	// Inside a collection.
+	check(false, 0)
+	exec(`UPDATE user_reading_progress SET completed = 1`)
+	check(true, 0)
+
+	// A comic of its own.
+	exec(`DELETE FROM chronology_collected_matches`)
+	check(true, 24)
+	exec(`UPDATE user_reading_progress SET completed = 0`)
+	check(false, 24)
+	exec(`INSERT INTO user_issue_progress (user_id, issue_id, completed) SELECT 'reader', id, 1 FROM issue_identities`)
+	check(true, 24)
+}

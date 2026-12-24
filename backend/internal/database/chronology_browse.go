@@ -412,8 +412,10 @@ SELECT
     COALESCE(b.size, 0),
     CASE WHEN cm.placement_id IS NOT NULL
         AND b.id IS NOT NULL THEN 1 ELSE 0 END,
+    -- A finished collection finishes its issues, its page says nothing about them.
     COALESCE(rp.completed, 0),
-    COALESCE(rp.current_page, 0),
+    CASE WHEN cm.placement_id IS NULL
+        THEN COALESCE(rp.current_page, 0) ELSE 0 END,
 
     p.notes,
     p.publication_year,
@@ -441,7 +443,6 @@ LEFT JOIN chronology_collected_matches cm
 
 LEFT JOIN `+progressSource(userID)+` rp
     ON rp.book_id = b.id
-    AND cm.placement_id IS NULL
 
 WHERE p.continuity_id = ?
 `+predicate+`

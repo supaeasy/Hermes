@@ -36,7 +36,8 @@ func attachChronologyIssueState(tx *sql.Tx, user string, nodes []ChronologyNode)
 		for n := range nodes {
 			if nodes[n].ID == placement {
 				nodes[n].IssueID = id
-				nodes[n].Completed = completed
+				// A comic read outside of a reading order counts as well.
+				nodes[n].Completed = nodes[n].Completed || completed
 			}
 		}
 	}
