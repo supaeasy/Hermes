@@ -9,8 +9,10 @@ func favouriteBooks(userID string) string {
 	own := `SELECT book_id FROM user_favourites WHERE user_id = ` + progressOwnerLiteral(userID)
 
 	return `(` + own + `
-UNION SELECT book_id FROM ` + bookVersions(anyProgress) + ` WHERE version_key IN (
-    SELECT version_key FROM ` + bookVersions(anyProgress) + ` WHERE book_id IN (` + own + `)))`
+UNION SELECT book_id FROM (
+    SELECT book_id, MAX(book_id IN (` + own + `)) OVER (PARTITION BY version_key) AS marked
+    FROM ` + bookVersions(anyProgress) + `
+) WHERE marked = 1)`
 }
 
 // SetFavouriteForUser marks an available book as a favourite of an
