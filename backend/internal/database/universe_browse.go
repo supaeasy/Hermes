@@ -313,7 +313,7 @@ SELECT EXISTS (
 		}
 	}
 
-	badges, err := loadBookBadges(tx)
+	badges, err := loadBookBadges(tx, userID)
 	if err != nil {
 		return result, err
 	}

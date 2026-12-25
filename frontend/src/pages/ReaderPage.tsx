@@ -5,6 +5,7 @@ import { getBook, pageUrl, getProgress, saveProgress } from "../lib/api";
 import ReaderSettings from "../components/ReaderSettings";
 import JourneyReaderBar from "../components/JourneyReaderBar";
 import { saveJourneyResume } from "../lib/journeyApi";
+import { createProgressQueue } from "../lib/progressQueue";
 import VerticalReader from "../components/VerticalReader";
 import {
   loadReaderPreferences,
@@ -14,6 +15,7 @@ import {
   getSpread,
   nextSpread,
   previousSpread,
+  swipeAction,
   tapAction,
   visualOrder,
 } from "../lib/readerLayout";
@@ -70,6 +72,21 @@ export default function ReaderPage({
 
   const [loadedPages, setLoadedPages] = useState<number[]>([]);
   const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+
+  /**
+   * Reports pages that could not be shown and forgets their images, so that another attempt loads them again.
+   */
+  function failPages(numbers: number[], message: string) {
+    for (const number of numbers) {
+      const url = cache.current.get(number);
+      if (url) URL.revokeObjectURL(url);
+      cache.current.delete(number);
+    }
+
+    setImage({ key: "", pages: [] });
+    setError(message);
+  }
   const [preferences, setPreferences] = useState(loadReaderPreferences);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
@@ -245,29 +262,17 @@ export default function ReaderPage({
   const [saveStatus, setSaveStatus] = useState("");
   const [displayedPage, setDisplayedPage] = useState(0);
   const displayedStart = useRef(0);
-  const saveQueue = useRef<Promise<void>>(Promise.resolve());
   const readingSession = useRef(sessionEpoch());
 
-  /**
-   * Serializes progress writes through the promise queue.
-   * @param target - Saved one-based page.
-   * @param completed - Completion flag.
-   */
-  function queueProgress(target: number, completed: boolean) {
-    const task = saveQueue.current
-      .catch(() => {})
-      .then(async () => {
-        if (readingSession.current !== sessionEpoch()) return;
-        await saveProgress(bookId, target, entry?.journey ? false : completed);
-        const journey = entry?.journey;
-        if (journey && target >= journey.start && (journey.end === null || target <= journey.end)) {
-          await saveJourneyResume(journey.id,journey.stepId,bookId,target,entry!.sourceModified,entry!.sourceSize);
-        }
-      });
-
-    saveQueue.current = task;
-    return task;
-  }
+  // The reader is mounted anew for every book and place in a reading order.
+  const [queueProgress] = useState(() => createProgressQueue(async (target, completed) => {
+    if (readingSession.current !== sessionEpoch()) return;
+    await saveProgress(bookId, target, entry?.journey ? false : completed);
+    const journey = entry?.journey;
+    if (journey && target >= journey.start && (journey.end === null || target <= journey.end)) {
+      await saveJourneyResume(journey.id,journey.stepId,bookId,target,entry!.sourceModified,entry!.sourceSize);
+    }
+  }));
 
   useEffect(() => {
     if (vertical || !book || !dimensionsReady || displayedPage !== lastPage || image.key !== spreadKey || !spread.every(p => loadedPages.includes(p))) return;
@@ -522,7 +527,9 @@ export default function ReaderPage({
             return next;
           });
 
-          await Promise.all(decoded.map(next => next.decode()));
+          await Promise.all(decoded.map((next, index) => next.decode().catch(() => {
+            throw new Error(`Unable to display page ${images[index].page}`);
+          })));
 
           if (signal.aborted || readingSession.current !== sessionEpoch()) {
             return;
@@ -557,7 +564,7 @@ export default function ReaderPage({
         await Promise.all([worker(), worker()]);
       } catch (e) {
         if (!signal.aborted) {
-          setError(String(e));
+          failPages(spread, e instanceof Error ? e.message : String(e));
         }
       }
     }
@@ -565,7 +572,7 @@ export default function ReaderPage({
     void prepare();
 
     return () => controller.abort();
-  }, [book, page, spreadKey, adaptive, dimensionsReady, vertical]);
+  }, [book, page, spreadKey, adaptive, dimensionsReady, vertical, attempt]);
 
   useEffect(() => {
     if (!book || vertical || image.key !== spreadKey || !dimensionsReady) return;
@@ -642,6 +649,42 @@ export default function ReaderPage({
     else navigateBackward();
   }
 
+  const swipe = useRef<{ x: number; y: number; time: number } | null>(null);
+
+  /**
+   * Remembers where one finger starts, unless its movement scrolls or shifts an enlarged page.
+   */
+  function onTouchStart(event: React.TouchEvent<HTMLElement>) {
+    const area = event.currentTarget;
+    const { clientX: x, clientY: y } = event.touches[0];
+
+    swipe.current =
+      event.touches.length > 1 || vertical || settingsOpen ||
+      area.scrollWidth > area.clientWidth + 2 ||
+      (window.visualViewport?.scale ?? 1) > 1.01
+        ? null
+        : { x, y, time: performance.now() };
+  }
+
+  /**
+   * Turns the page after a swipe. A tap is left to the click that follows it.
+   */
+  function onTouchEnd(event: React.TouchEvent<HTMLElement>) {
+    const start = swipe.current;
+    swipe.current = null;
+    if (!start) return;
+
+    const { clientX, clientY } = event.changedTouches[0];
+    const action = swipeAction(
+      clientX - start.x, clientY - start.y, performance.now() - start.time, preferences
+    );
+    if (!action) return;
+
+    event.preventDefault();
+    if (action === "forward") navigateForward();
+    else navigateBackward();
+  }
+
   /**
    * Requests fullscreen for the application container or exits existing fullscreen.
    */
@@ -655,7 +698,7 @@ export default function ReaderPage({
 
   return (
     <div className={`app ${immersive && !settingsOpen ? "reader-immersive" : ""}`}>
-      {entry?.journey && onOpen && <JourneyReaderBar context={entry.journey} displayedPage={displayedPage} onOpen={onOpen} beforeSwitch={async () => {if (displayedPage > 0) await queueProgress(displayedPage, false);}} />}
+      {entry?.journey && onOpen && <JourneyReaderBar context={entry.journey} displayedPage={displayedPage} onOpen={onOpen} beforeSwitch={async () => {if (displayedPage > 0) await queueProgress(displayedStart.current || displayedPage, false);}} />}
       <header>
         <div className="reader-navigation">
           <button
@@ -735,9 +778,28 @@ export default function ReaderPage({
         />
       )}
 
-      <main className={`reader ${vertical ? "reader-vertical" : ""}`} onClick={onTap}>
+      <main
+        className={`reader ${vertical ? "reader-vertical" : ""}`}
+        onClick={onTap}
+        onTouchStart={onTouchStart}
+        onTouchEnd={onTouchEnd}
+        onTouchCancel={() => { swipe.current = null; }}
+      >
         {error ? (
-          <div className="loading">{error}</div>
+          <div className="loading" role="alert">
+            <p>{error}</p>
+            {book && (
+              <button
+                type="button"
+                onClick={() => {
+                  setError("");
+                  setAttempt(count => count + 1);
+                }}
+              >
+                Retry page
+              </button>
+            )}
+          </div>
         ) : vertical && book ? (
           <VerticalReader
             key={bookId}
@@ -778,7 +840,7 @@ export default function ReaderPage({
                       old.includes(number) ? old : [...old, number]
                     );
                   }}
-                  onError={() => setError(`Unable to display page ${number}`)}
+                  onError={() => failPages([number], `Unable to display page ${number}`)}
                 />
               );
             })}

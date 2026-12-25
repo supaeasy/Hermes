@@ -77,13 +77,14 @@ func versionCounts(executor comicCandidateQuerier) (map[string]int, error) {
 
 // bookBadges holds what lists show on a book besides its own record.
 type bookBadges struct {
-	versions  map[string]int
-	originals map[string]string
-	arcs      storyArcs
+	versions   map[string]int
+	originals  map[string]string
+	arcs       storyArcs
+	favourites map[string]bool
 }
 
-func loadBookBadges(executor comicCandidateQuerier) (bookBadges, error) {
-	badges := bookBadges{originals: make(map[string]string)}
+func loadBookBadges(executor comicCandidateQuerier, userID string) (bookBadges, error) {
+	badges := bookBadges{originals: make(map[string]string), favourites: make(map[string]bool)}
 
 	var err error
 	if badges.versions, err = versionCounts(executor); err != nil {
@@ -111,13 +112,37 @@ SELECT b.id, CASE WHEN c.contents IS NULL THEN 'pending' ELSE 'missing' END` + o
 		badges.originals[id] = state
 	}
 
-	return badges, rows.Err()
+	if err := rows.Err(); err != nil {
+		return badges, err
+	}
+
+	// The database has a single connection.
+	rows.Close()
+
+	marked, err := executor.Query(`SELECT book_id FROM ` + favouriteBooks(userID))
+	if err != nil {
+		return badges, err
+	}
+
+	defer marked.Close()
+
+	for marked.Next() {
+		var id string
+		if err := marked.Scan(&id); err != nil {
+			return badges, err
+		}
+
+		badges.favourites[id] = true
+	}
+
+	return badges, marked.Err()
 }
 
 func (b bookBadges) add(book *BookRecord) {
 	book.Versions = b.versions[book.ID]
 	book.Originals = b.originals[book.ID]
 	book.StoryArcs = b.arcs.books[book.ID]
+	book.Favourite = b.favourites[book.ID]
 }
 
 // BookVersionsForUser returns all files of the issue a book holds,
@@ -183,7 +208,7 @@ func MarkBookMissing(ctx context.Context, db *sql.DB, id string) error {
 }
 
 // DeleteVersion removes a book whose file was deleted. Reading progress,
-// places in reading lists and everything entered by hand move to the
+// favourites, places in reading lists and everything entered by hand move to the
 // kept version, unless that has its own.
 func DeleteVersion(ctx context.Context, db *sql.DB, id, kept string) error {
 	tx, err := db.BeginTx(ctx, nil)
@@ -208,6 +233,7 @@ WHERE p.book_id = ?
 ON CONFLICT(user_id, book_id) DO UPDATE SET
     completed = MAX(user_reading_progress.completed, excluded.completed)
 `, []any{kept, id}},
+		{`UPDATE OR IGNORE user_favourites SET book_id = ? WHERE book_id = ?`, []any{kept, id}},
 		{`UPDATE reading_timeline_entries SET book_id = ? WHERE book_id = ?`, []any{kept, id}},
 		{`UPDATE chronology_placements SET book_id = ? WHERE book_id = ?`, []any{kept, id}},
 		{`UPDATE catalog_comic_matches SET book_id = ? WHERE book_id = ?`, []any{kept, id}},

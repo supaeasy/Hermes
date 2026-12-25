@@ -122,6 +122,8 @@ func (a *API) registerPrivate(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/books/{id}/progress", a.saveProgress)
 	mux.HandleFunc("POST /api/books/{id}/complete", a.completeBook)
 	mux.HandleFunc("DELETE /api/books/{id}/progress", a.resetProgress)
+	mux.HandleFunc("PUT /api/books/{id}/favourite", a.setFavourite)
+	mux.HandleFunc("DELETE /api/books/{id}/favourite", a.setFavourite)
 }
 
 // writeJSON writes a JSON response with the supplied status and nosniff header. Encoding errors are not returned.
@@ -171,6 +173,7 @@ func (a *API) listBooks(w http.ResponseWriter, r *http.Request) {
 		query.Get("libraryId"),
 		query.Get("language"),
 		query.Get("originals"),
+		query.Get("favourites"),
 	)
 
 	if err != nil {

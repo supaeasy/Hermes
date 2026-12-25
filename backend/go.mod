@@ -23,3 +23,5 @@ require (
 )
 
 replace github.com/nwaples/rardecode/v2 => ./third_party/rardecode
+
+replace github.com/disintegration/imaging => ./third_party/imaging

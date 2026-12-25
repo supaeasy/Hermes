@@ -97,6 +97,31 @@ export function tapAction(
 }
 
 /**
+ * Decides whether a finished finger movement was a swipe that turns the page.
+ * @param dx - Horizontal way in pixels, positive to the right.
+ * @param dy - Vertical way in pixels.
+ * @param milliseconds - Duration of the movement.
+ * @param preferences - Reading direction.
+ * @returns Reading movement, or null for a tap, a scroll or a slow drag.
+ */
+export function swipeAction(
+  dx: number,
+  dy: number,
+  milliseconds: number,
+  preferences: ReaderPreferences
+): "forward" | "backward" | null {
+  if (
+    milliseconds > 700 ||
+    Math.abs(dx) < 60 ||
+    Math.abs(dx) < Math.abs(dy) * 1.5
+  ) return null;
+
+  return (dx < 0) === (preferences.direction !== "rtl")
+    ? "forward"
+    : "backward";
+}
+
+/**
  * Copies the logical spread and reverses it for RTL display.
  * @param pages - Logical page numbers.
  * @param preferences - Reading direction.

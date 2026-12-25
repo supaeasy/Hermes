@@ -37,7 +37,7 @@ func GetSeriesDetailForUser(userID string,
 		Books: make([]SeriesBook, 0),
 	}
 
-	badges, err := loadBookBadges(db)
+	badges, err := loadBookBadges(db, userID)
 	if err != nil {
 		return result, err
 	}

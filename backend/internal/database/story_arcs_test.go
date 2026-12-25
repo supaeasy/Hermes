@@ -76,7 +76,7 @@ VALUES (?, ?, ?, ?, ?, 'filename', 7, 5)`, []any{id, series, number, language, a
 	add("e-special", "Night Special", 1996, "1", "en", "Final Night")
 	add("f-own", "Hitman", 1996, "1", "en", "Own Arc, Second")
 
-	badges, err := loadBookBadges(db)
+	badges, err := loadBookBadges(db, "")
 	if err != nil {
 		t.Fatal(err)
 	}

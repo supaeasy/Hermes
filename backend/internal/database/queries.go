@@ -24,6 +24,8 @@ type BookRecord struct {
 	Originals string `json:"originals,omitempty"`
 	// StoryArcs names the arcs the comic is part of.
 	StoryArcs []string `json:"storyArcs,omitempty"`
+	// Favourite tells whether the account marked the book.
+	Favourite bool `json:"favourite,omitempty"`
 	// SeriesID is only filled for a single requested book.
 	SeriesID string `json:"seriesId,omitempty"`
 }
@@ -40,7 +42,7 @@ type LibraryResult struct {
 	Offset        int `json:"offset"`
 }
 
-// ListBooks returns available books ordered by case-insensitive title and ID. Search is a title substring, format is optional, and the optional values select the reading status (unread, reading or completed), the library, the language (de or en) and, if "open", books without their original issues. Defaults to 100 rows, caps at 500 and clamps negative offsets.
+// ListBooks returns available books ordered by case-insensitive title and ID. Search is a title substring, format is optional, and the optional values select the reading status (unread, reading or completed), the library, the language (de or en), if "open", books without their original issues and, if not empty, only favourites. Defaults to 100 rows, caps at 500 and clamps negative offsets.
 func ListBooksForUser(userID string,
 	db *sql.DB,
 	search string,
@@ -68,7 +70,7 @@ func ListBooksForUser(userID string,
 		Offset: offset,
 	}
 
-	badges, err := loadBookBadges(db)
+	badges, err := loadBookBadges(db, userID)
 	if err != nil {
 		return result, err
 	}
@@ -119,6 +121,10 @@ func ListBooksForUser(userID string,
 	if len(status) > 2 && status[2] != "" {
 		conditions = append(conditions, bookLanguage("books")+" = ?")
 		args = append(args, status[2])
+	}
+
+	if len(status) > 4 && status[4] != "" {
+		conditions = append(conditions, "id IN "+favouriteBooks(userID))
 	}
 
 	search = strings.TrimSpace(search)

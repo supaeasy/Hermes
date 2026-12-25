@@ -3641,6 +3641,45 @@ button.library-brand:focus-visible {
   border-radius: 6px;
 }
 
+/* The heart sits below the menu button, clear of all other badges. */
+
+.library-shell .book-favourite {
+  position: absolute;
+  top: 44px;
+  right: 8px;
+  z-index: 9;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--theme-border);
+  border-radius: 6px;
+  background: rgba(15, 16, 20, 0.9);
+  color: #ffffff;
+}
+
+.book-favourite path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.library-shell .book-favourite[aria-pressed="true"] {
+  color: #ff526f;
+}
+
+.book-favourite[aria-pressed="true"] path {
+  fill: currentColor;
+}
+
+/* A mouse shows the empty heart on demand, a finger cannot. */
+@media (hover: hover) {
+  .library-shell .book-card-wrapper:not(:hover, :focus-within) .book-favourite[aria-pressed="false"] {
+    opacity: 0;
+  }
+}
+
 /* Linking the original issues by hand. */
 
 .originals-open {

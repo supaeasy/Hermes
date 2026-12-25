@@ -33,6 +33,8 @@ export type Book = {
   originals?: "missing" | "pending";
   /** Names of the story arcs the comic is part of. */
   storyArcs?: string[];
+  /** Marked by the signed-in account. */
+  favourite?: boolean;
   /** Only known when a single book is requested. */
   seriesId?: string;
 };
@@ -82,6 +84,7 @@ async function request<T>(
  * @param libraryId - Optional library identifier.
  * @param language - Optional language, "de" or "en".
  * @param originals - "open" for books without their original issues.
+ * @param favourites - Only books the account marked as favourites.
  * @returns Library result promise.
  */
 export function getBooks(
@@ -93,7 +96,8 @@ export function getBooks(
   status = "",
   libraryId = "",
   language = "",
-  originals = ""
+  originals = "",
+  favourites = false
 ) {
   const params = new URLSearchParams({
     search,
@@ -113,6 +117,10 @@ export function getBooks(
 
   if (originals) {
     params.set("originals", originals);
+  }
+
+  if (favourites) {
+    params.set("favourites", "1");
   }
 
   return request<LibraryResult>(
@@ -329,6 +337,14 @@ export function deleteBook(id: string, last = false) {
   return libraryRequest<{ ok: boolean }>(
     `/api/books/${encodeURIComponent(id)}${last ? "?last=true" : ""}`,
     { method: "DELETE" },
+  );
+}
+
+/** Marks a comic as a favourite of the account or removes the mark. */
+export function setFavourite(id: string, favourite: boolean) {
+  return libraryRequest<{ ok: boolean }>(
+    `/api/books/${encodeURIComponent(id)}/favourite`,
+    { method: favourite ? "PUT" : "DELETE" },
   );
 }
 

@@ -49,6 +49,12 @@ CREATE TABLE IF NOT EXISTS user_reading_progress (
 );
 CREATE INDEX IF NOT EXISTS idx_user_progress_recent
  ON user_reading_progress(user_id, completed, updated_at DESC);
+CREATE TABLE IF NOT EXISTS user_favourites (
+ user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+ created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+ PRIMARY KEY(user_id,book_id)
+);
 CREATE TABLE IF NOT EXISTS user_preferences (
  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
  value TEXT NOT NULL DEFAULT '{}',

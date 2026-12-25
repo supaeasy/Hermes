@@ -67,10 +67,11 @@ function libraryCacheKey(
   language: string,
   status: string,
   openOriginals: boolean,
+  favourites: boolean,
   page: number
 ): string {
   return JSON.stringify([
-    libraryId, search, format, language, status, openOriginals, page
+    libraryId, search, format, language, status, openOriginals, favourites, page
   ]);
 }
 
@@ -125,6 +126,7 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
   const [language, setLanguage] = useState(() => sessionStorage.getItem("hermes.library.language") || "");
   const [status, setStatus] = useState(() => sessionStorage.getItem("hermes.library.status") || "");
   const [openOriginals, setOpenOriginals] = useState(() => sessionStorage.getItem("hermes.library.originals") === "open");
+  const [favourites, setFavourites] = useState(() => sessionStorage.getItem("hermes.library.favourites") === "only");
   const [openOriginalsCount, setOpenOriginalsCount] = useState(0);
   const [view, setView] = useState<"home" | "library" | "reading" | "settings" | "series" | "universe">(() => {
     const saved = sessionStorage.getItem("hermes.library.view");
@@ -249,7 +251,7 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
     const controller = new AbortController();
 
     const key = libraryCacheKey(
-      selectedLibraryId, search, format, language, status, openOriginals, page
+      selectedLibraryId, search, format, language, status, openOriginals, favourites, page
     );
 
     const cached = bookCache.current.get(key);
@@ -277,7 +279,8 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
           status,
           selectedLibraryId,
           language,
-          openOriginals ? "open" : ""
+          openOriginals ? "open" : "",
+          favourites
         );
 
         if (controller.signal.aborted) return;
@@ -342,7 +345,7 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
       clearTimeout(timer);
       controller.abort();
     };
-  }, [view, search, format, language, page, refreshKey, status, openOriginals, selectedLibraryId, librariesRefreshKey]);
+  }, [view, search, format, language, page, refreshKey, status, openOriginals, favourites, selectedLibraryId, librariesRefreshKey]);
 
   useEffect(() => {
     sessionStorage.setItem("hermes.library.view", view);
@@ -356,8 +359,9 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
     sessionStorage.setItem("hermes.library.language", language);
     sessionStorage.setItem("hermes.library.status", status);
     sessionStorage.setItem("hermes.library.originals", openOriginals ? "open" : "");
+    sessionStorage.setItem("hermes.library.favourites", favourites ? "only" : "");
     sessionStorage.setItem("hermes.library.page", String(page));
-  }, [view, search, format, language, status, openOriginals, page, selectedLibraryId, selectedSeriesId]);
+  }, [view, search, format, language, status, openOriginals, favourites, page, selectedLibraryId, selectedSeriesId]);
 
   /**
    * Returns to the home dashboard and resets library navigation filters.
@@ -371,6 +375,7 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
     setLanguage("");
     setStatus("");
     setOpenOriginals(false);
+    setFavourites(false);
     setPage(0);
     window.scrollTo(0, 0);
   }
@@ -390,10 +395,11 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
     setLanguage("");
     setStatus("");
     setOpenOriginals(false);
+    setFavourites(false);
     setPage(0);
 
     const cached = bookCache.current.get(
-      libraryCacheKey(libraryId, "", "", "", "", false, 0)
+      libraryCacheKey(libraryId, "", "", "", "", false, false, 0)
     );
 
     setBooks(cached?.books ?? []);
@@ -895,6 +901,18 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
               {label}
             </button>
           ))}
+
+          <button
+            className={favourites ? "filter-active" : ""}
+            aria-pressed={favourites}
+            onClick={() => {
+              setLoading(true);
+              setFavourites(!favourites);
+              setPage(0);
+            }}
+          >
+            Favourites
+          </button>
 
           {isAdministrator() && (openOriginals || openOriginalsCount > 0) && (
             <button

@@ -4,6 +4,7 @@ import {
   getSpread,
   nextSpread,
   previousSpread,
+  swipeAction,
   tapAction,
   visualOrder,
 } from "./readerLayout";
@@ -154,6 +155,20 @@ describe("Automatic landscape detection", () => {
   it("handles unknown image dimensions", () => {
     expect(resolveSpread(2, 6, new Map(), true))
       .toEqual([2]);
+  });
+});
+
+describe("swipeAction", () => {
+  it("turns pages in reading direction", () => {
+    expect(swipeAction(-120, 10, 200, single)).toBe("forward");
+    expect(swipeAction(120, 10, 200, single)).toBe("backward");
+    expect(swipeAction(-120, 10, 200, { ...single, direction: "rtl" })).toBe("backward");
+  });
+
+  it("ignores taps, scrolling and slow drags", () => {
+    expect(swipeAction(5, 0, 100, single)).toBeNull();
+    expect(swipeAction(-80, 200, 200, single)).toBeNull();
+    expect(swipeAction(-120, 0, 1500, single)).toBeNull();
   });
 });
 

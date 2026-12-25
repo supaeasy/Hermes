@@ -219,7 +219,8 @@ WHERE book_id = ? AND status = 'completed'
 }
 
 // RetireBook hides a book whose file was a copy of the book kept. Its
-// reading progress moves to the kept book unless that has its own.
+// reading progress moves to the kept book unless that has its own, and so
+// does the mark as a favourite.
 func RetireBook(ctx context.Context, db *sql.DB, id, kept string) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -233,6 +234,11 @@ INSERT OR IGNORE INTO user_reading_progress (user_id, book_id, current_page, com
 SELECT user_id, ?, current_page, completed, updated_at
 FROM user_reading_progress WHERE book_id = ?
 `, kept, id); err != nil {
+		return err
+	}
+
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE OR IGNORE user_favourites SET book_id = ? WHERE book_id = ?`, kept, id); err != nil {
 		return err
 	}
 

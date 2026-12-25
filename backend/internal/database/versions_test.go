@@ -3,6 +3,7 @@ package database
 import (
 	"context"
 	"fmt"
+	"slices"
 	"testing"
 )
 
@@ -148,6 +149,60 @@ FROM (SELECT * FROM user_reading_progress ORDER BY book_id)`).Scan(&got); err !=
 		t.Fatalf("unread: %s", got)
 	}
 
+	// A favourite is the issue, whichever version stands for it.
+	favourites := func(user string) string {
+		t.Helper()
+		marked, err := ListBooksForUser(user, db, "", "", 100, 0, "", "", "", "", "1")
+		if err != nil || marked.Total != len(marked.Books) {
+			t.Fatalf("favourites: %+v %v", marked, err)
+		}
+
+		var got []string
+		for _, book := range marked.Books {
+			if !book.Favourite {
+				t.Fatalf("no mark on %s", book.ID)
+			}
+			got = append(got, book.ID)
+		}
+
+		detail, err := GetSeriesDetailForUser(user, db, "flash")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, book := range detail.Books {
+			if book.Favourite != slices.Contains(got, book.ID) {
+				t.Fatalf("mark of %s in the series: %t", book.ID, book.Favourite)
+			}
+		}
+
+		return fmt.Sprint(got)
+	}
+
+	favourite := func(user, id string, value bool) {
+		t.Helper()
+		if err := SetFavouriteForUser(user, db, id, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	exec(`INSERT INTO users (id, username, password_hash, role) VALUES ('reader', 'reader', 'fixture', 'reader')`)
+
+	favourite("owner", "small", true)
+	favourite("owner", "small", true)
+	favourite("reader", "six", true)
+	if got := favourites("owner") + favourites("reader"); got != "[large][six]" {
+		t.Fatalf("favourites: %s", got)
+	}
+
+	favourite("owner", "large", false)
+	if got := favourites("owner") + favourites("reader"); got != "[][six]" {
+		t.Fatalf("favourites after removal: %s", got)
+	}
+
+	favourite("owner", "small", true)
+	favourite("reader", "small", true)
+	favourite("reader", "large", true)
+
 	// Everything of the deleted version moves to the other one.
 	exec(`
 INSERT INTO user_reading_progress (user_id, book_id, current_page, completed) VALUES ('owner', 'small', 20, 1), ('owner', 'large', 2, 0);
@@ -167,6 +222,29 @@ INSERT INTO reading_timeline_entries (id, timeline_id, book_id, position, title)
 	if got := completed(); got != "large1" {
 		t.Fatalf("progress after deletion: %s", got)
 	}
+
+	if got := favourites("owner") + favourites("reader"); got != "[large][large six]" {
+		t.Fatalf("favourites after deletion: %s", got)
+	}
+
+	// A comic that moves or turns out to be a copy keeps the mark.
+	if err := MoveBook(context.Background(), db, "large", "moved", "/moved.cbz", "moved.cbz", "moved"); err != nil {
+		t.Fatal(err)
+	}
+	var marked string
+	if err := db.QueryRow(`SELECT group_concat(book_id) FROM user_favourites WHERE user_id = 'owner'`).Scan(&marked); err != nil || marked != "moved" {
+		t.Fatalf("favourite after a move: %s %v", marked, err)
+	}
+	if err := MoveBook(context.Background(), db, "moved", "large", "/large.cbz", "large.cbz", "large"); err != nil {
+		t.Fatal(err)
+	}
+	if err := RetireBook(context.Background(), db, "six", "german"); err != nil {
+		t.Fatal(err)
+	}
+	if got := favourites("reader"); got != "[german large]" {
+		t.Fatalf("favourites after a copy: %s", got)
+	}
+	exec(`UPDATE books SET available = 1 WHERE id = 'six'`)
 
 	var kept string
 	if err := db.QueryRow(`

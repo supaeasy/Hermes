@@ -15,6 +15,7 @@ import {
   formatSize,
   markAsRead,
   markAsUnread,
+  setFavourite,
   isReadable,
 } from "../lib/api";
 
@@ -241,6 +242,22 @@ export default function BookCard({
           {book.originals === "missing" ? "Originals missing" : "Search pending"}
         </button>
       )}
+
+      {error && !menuOpen && <small role="alert">{error}</small>}
+
+      <button
+        type="button"
+        className="book-favourite"
+        aria-label={`Favourite: ${book.title}`}
+        aria-pressed={Boolean(book.favourite)}
+        title={book.favourite ? "Remove from favourites" : "Add to favourites"}
+        disabled={busy}
+        onClick={() => run(() => setFavourite(book.id, !book.favourite))}
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 21C5 15 2 11.5 2 7.8A5.3 5.3 0 0 1 12 5a5.3 5.3 0 0 1 10 2.8C22 11.5 19 15 12 21Z" />
+        </svg>
+      </button>
 
       {readable && (
         <div className="book-actions" ref={menuRef}>
