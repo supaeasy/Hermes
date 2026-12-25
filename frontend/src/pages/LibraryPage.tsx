@@ -731,7 +731,7 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
 
         <div className="sidebar-bottom">
           <SidebarAccount onOpen={() => { setAccountNavigation(value => value + 1); goSettings(); }} />
-          Hermes v0.27.1
+          Hermes v0.28.0
         </div>
       </aside>
 

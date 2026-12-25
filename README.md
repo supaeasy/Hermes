@@ -10,7 +10,7 @@ A fast, self-hosted comic and manga library built for your own hardware.
 *Fork of [Olivierleone/Hermes](https://github.com/Olivierleone/Hermes) that identifies German and English comics
 and places them in their reading orders. Docker image: [supaeasy/hermes-docker](https://github.com/supaeasy/hermes-docker).*
 
-![Version](https://img.shields.io/badge/HERMES-v0.27.1-F5C344?style=for-the-badge&labelColor=17171B)
+![Version](https://img.shields.io/badge/HERMES-v0.28.0-F5C344?style=for-the-badge&labelColor=17171B)
 ![Go](https://img.shields.io/badge/Go-Backend-00ADD8?style=for-the-badge&logo=go&logoColor=white&labelColor=17171B)
 ![React](https://img.shields.io/badge/React-Frontend-61DAFB?style=for-the-badge&logo=react&labelColor=17171B)
 ![SQLite](https://img.shields.io/badge/SQLite-Database-003B57?style=for-the-badge&logo=sqlite&logoColor=white&labelColor=17171B)
@@ -43,6 +43,7 @@ Based on Hermes v0.6.0. The [release notes](https://github.com/supaeasy/Hermes/r
 - **New timeline:** a grid, and a line map with one line per series, story arcs and all issues behind each point.
 - **Story arcs:** comics name their arcs, and each arc lists all its issues, owned or not.
 - **Stacks:** several files of the same issue appear as one comic with a choice of versions.
+- **Favourites:** every account marks its own comics with a heart and can filter by them.
 - **[Organizing](docs/ORGANIZING.md):** identified comics are sorted into folders by publisher and series.
 - **PDF files, a German interface and a [Docker image](https://github.com/supaeasy/hermes-docker).**
 
@@ -98,7 +99,7 @@ The screenshots were taken with v0.6.0 and show a development library. Comic art
 - Read CBZ and CBR archives directly, including multi-gigabyte omnibuses.
 - Use Hermes in English or German (Settings → Appearance) and filter the library by the language of the comics. Texts of new components need an entry in `frontend/src/i18n/german.ts`; a test finds missing ones.
 - Read PDF files like comics: covers, progress, cover recognition and reading orders included. Needs `pdfinfo` and `pdftoppm` from [Poppler](https://poppler.freedesktop.org/) on the `PATH` (included in the Docker image).
-- Single-page, double-page and vertical layouts, with manga reading direction, zoom and fullscreen. In fullscreen, tap the left or right side to turn the page and the middle to show the controls.
+- Single-page, double-page and vertical layouts, with manga reading direction, zoom and fullscreen. Swipe to turn the page. In fullscreen, tap the left or right side to turn the page and the middle to show the controls.
 - Smooth page transitions, nearby-page prefetching and saved progress.
 - Continue Reading, with buttons to mark comics in progress as read or unread.
 - Several files of the same issue form a stack: choose the version to read. Administrators can delete the ones not needed.
@@ -406,6 +407,7 @@ backend/
   internal/lore/     Timelines from reading lists
   internal/organize/ Sorting of identified comics
   third_party/rardecode/ Local RAR decoder extension
+  third_party/imaging/ Image library with a security fix
 
 frontend/
   src/components/    Reusable interface components
@@ -465,6 +467,8 @@ Hermes is intended to remain free and open source. Core features should not requ
 ## Third-party software
 
 Hermes includes a modified local copy of [rardecode v2.4.5](https://github.com/nwaples/rardecode). See its [original license](backend/third_party/rardecode/LICENSE) and [Hermes modifications](backend/third_party/rardecode/HERMES.md). Binary distributions must include applicable third-party notices.
+
+It also includes [imaging v1.6.2](https://github.com/disintegration/imaging) with a fix for CVE-2023-36308. See its [original license](backend/third_party/imaging/LICENSE) and the [change](backend/third_party/imaging/HERMES-PATCH.md).
 
 ---
 
