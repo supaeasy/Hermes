@@ -173,12 +173,12 @@ func organize(ctx context.Context, db *sql.DB, libraryID, root string, c databas
 	}
 
 	newID := scanner.BookID(libraryID, relative)
-	known, err := database.BookExists(ctx, db, newID)
+	known, available, err := database.BookExists(ctx, db, newID)
 	if err != nil {
 		return err
 	}
 
-	if known {
+	if duplicate && available {
 		// The same comic is already in the library.
 		if err := database.RetireBook(ctx, db, c.ID, newID); err != nil {
 			return err
@@ -187,7 +187,17 @@ func organize(ctx context.Context, db *sql.DB, libraryID, root string, c databas
 		title := strings.TrimSuffix(path.Base(relative), path.Ext(relative))
 		absolute := filepath.Join(root, filepath.FromSlash(relative))
 
-		if err := database.MoveBook(ctx, db, c.ID, newID, absolute, relative, title); err != nil {
+		// A comic whose file was deleted left its name behind. The new
+		// file takes over its progress and corrections.
+		if known {
+			err = database.DeleteVersion(ctx, db, newID, c.ID)
+		}
+
+		if err == nil {
+			err = database.MoveBook(ctx, db, c.ID, newID, absolute, relative, title)
+		}
+
+		if err != nil {
 			// The next attempt must not take the link for a copy.
 			if !duplicate && !moving {
 				os.Remove(absolute)

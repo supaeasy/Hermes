@@ -198,6 +198,36 @@ INSERT INTO user_reading_progress (user_id, book_id, current_page, completed) VA
 	if _, err := os.Stat(filepath.Join(root, "Library", "Panini", "Flash", "Flash #005 (2).cbr")); err != nil {
 		t.Fatal(err)
 	}
+
+	// A comic added again after its file was deleted is listed at once,
+	// whether Hermes noticed the deletion or not.
+	for available, relative := range []string{"again.cbr", "and again.cbr"} {
+		if err := os.Remove(filepath.Join(root, filepath.FromSlash(target))); err != nil {
+			t.Fatal(err)
+		}
+
+		if _, err := db.Exec(`UPDATE books SET available = ? WHERE id = ?`, available, newID); err != nil {
+			t.Fatal(err)
+		}
+
+		again := add(relative)
+
+		if err := organize(ctx, db, "default", root, again); err != nil {
+			t.Fatal(err)
+		}
+
+		var modified int64
+		if err := db.QueryRow(`
+SELECT p.current_page, b.modified
+FROM books b JOIN user_reading_progress p ON p.book_id = b.id AND p.user_id = 'u'
+WHERE b.id = ? AND b.available = 1`, newID).Scan(&page, &modified); err != nil || page != 7 || modified != again.Modified {
+			t.Fatalf("%s not listed: page %d, modified %d, %v", relative, page, modified, err)
+		}
+
+		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(target))); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 func TestUnsettled(t *testing.T) {

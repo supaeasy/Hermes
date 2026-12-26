@@ -125,16 +125,16 @@ func WithScanLock(action func() error) error {
 	return action()
 }
 
-// BookExists reports whether a book with this ID is known.
-func BookExists(ctx context.Context, db *sql.DB, id string) (bool, error) {
-	var found int
-	err := db.QueryRowContext(ctx, `SELECT 1 FROM books WHERE id = ?`, id).Scan(&found)
+// BookExists reports whether a book with this ID is known, and whether
+// it is available. A deleted comic stays known.
+func BookExists(ctx context.Context, db *sql.DB, id string) (known, available bool, err error) {
+	err = db.QueryRowContext(ctx, `SELECT available FROM books WHERE id = ?`, id).Scan(&available)
 
 	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
+		return false, false, nil
 	}
 
-	return err == nil, err
+	return err == nil, available, err
 }
 
 // MoveBook gives a book the identity of its new location. Everything
