@@ -1,3 +1,4 @@
+import { FULLSCREEN_EVENT, isFullscreen, setFullscreenMode } from "../lib/fullscreen";
 import { authFetch, sessionEpoch } from "../lib/authSession";
 import HermesLogo from "../components/HermesLogo";
 import { useEffect, useRef, useState } from "react";
@@ -91,7 +92,7 @@ export default function ReaderPage({
   const [preferences, setPreferences] = useState(loadReaderPreferences);
   const [settingsOpen, setSettingsOpen] = useState(false);
   // The next comic opens in fullscreen again.
-  const [fullscreen, setFullscreen] = useState(() => !!document.fullscreenElement);
+  const [fullscreen, setFullscreen] = useState(isFullscreen);
   const [immersive, setImmersive] = useState(false);
 
   useEffect(() => {
@@ -99,15 +100,14 @@ export default function ReaderPage({
      * Synchronizes fullscreen and immersive state with the browser fullscreen element.
      */
     function syncFullscreen() {
-      const active = !!document.fullscreenElement;
-      setFullscreen(active);
+      setFullscreen(isFullscreen());
       setImmersive(false);
     }
 
-    document.addEventListener("fullscreenchange", syncFullscreen);
+    document.addEventListener(FULLSCREEN_EVENT, syncFullscreen);
 
     return () => {
-      document.removeEventListener("fullscreenchange", syncFullscreen);
+      document.removeEventListener(FULLSCREEN_EVENT, syncFullscreen);
     };
   }, []);
 
@@ -333,8 +333,8 @@ export default function ReaderPage({
     setImmersive(false);
     setSettingsOpen(false);
 
-    if (document.fullscreenElement) {
-      await document.exitFullscreen().catch(console.error);
+    if (isFullscreen()) {
+      await setFullscreenMode(false).catch(console.error);
     }
 
     onBack();
@@ -712,11 +712,7 @@ export default function ReaderPage({
    * Requests fullscreen for the application container or exits existing fullscreen.
    */
   function toggleFullscreen() {
-    if (document.fullscreenElement) {
-      void document.exitFullscreen();
-    } else {
-      void document.documentElement.requestFullscreen();
-    }
+    void setFullscreenMode(!isFullscreen());
   }
 
   return (

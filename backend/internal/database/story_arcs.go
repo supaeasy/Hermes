@@ -203,6 +203,16 @@ type StoryArc struct {
 	Issues []StoryArcIssue `json:"issues"`
 }
 
+// steps returns the comics of each issue in order.
+func (arc StoryArc) steps() [][]BookRecord {
+	steps := make([][]BookRecord, 0, len(arc.Issues))
+	for _, issue := range arc.Issues {
+		steps = append(steps, issue.Books)
+	}
+
+	return steps
+}
+
 // GetStoryArcForUser returns a story arc with the comics of the library;
 // sql.ErrNoRows means that no comic and no list has this name.
 func GetStoryArcForUser(ctx context.Context, userID string, db *sql.DB, name string) (StoryArc, error) {
@@ -216,6 +226,13 @@ func GetStoryArcForUser(ctx context.Context, userID string, db *sql.DB, name str
 
 // issues returns one arc with the comics of the library.
 func (arcs storyArcs) issues(ctx context.Context, userID string, db *sql.DB, name string) (StoryArc, error) {
+	return arcs.arrange(name, func(ids []string) ([]BookRecord, error) {
+		return booksByID(ctx, userID, db, ids)
+	})
+}
+
+// arrange puts the comics of one arc in its order.
+func (arcs storyArcs) arrange(name string, load func(ids []string) ([]BookRecord, error)) (StoryArc, error) {
 	key := arcName(name)
 	list, listed := arcs.lists[key]
 	result := StoryArc{Name: strings.TrimSpace(name), Listed: listed, Issues: make([]StoryArcIssue, 0, len(list))}
@@ -235,7 +252,7 @@ func (arcs storyArcs) issues(ctx context.Context, userID string, db *sql.DB, nam
 		members = append(members, arcs.holders[arcKey(issue.Series, issue.StartYear, issue.Number)]...)
 	}
 
-	books, err := booksByID(ctx, userID, db, members)
+	books, err := load(members)
 	if err != nil {
 		return StoryArc{}, err
 	}

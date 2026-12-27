@@ -336,6 +336,14 @@ export function getNextReads(id: string, signal?: AbortSignal) {
     `/api/books/${encodeURIComponent(id)}/next`, signal);
 }
 
+/** An unread comic that follows one the reader finished. */
+export type Recommendation = NextRead & { kind: "arc" | "timeline" | "series" };
+
+/** Retrieves what to read next after the comics finished last. */
+export function getRecommendations(signal?: AbortSignal) {
+  return request<Recommendation[]>("/api/recommendations", signal);
+}
+
 /** Retrieves all files of the issue a book holds, itself included. */
 export function getBookVersions(id: string, signal?: AbortSignal) {
   return request<Book[]>(`/api/books/${encodeURIComponent(id)}/versions`, signal);

@@ -269,6 +269,13 @@
   min-width: 0;
 }
 
+.continue-info small {
+  display: block;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--theme-muted);
+}
+
 .continue-status {
   display: flex;
   gap: 8px;
@@ -1302,6 +1309,31 @@ button.library-brand:focus-visible {
   display: none;
 }
 
+/* The wide layout can hide its sidebar; the button stays in the same place. */
+
+.library-shell button.navigation-toggle {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 30;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  font-size: 18px;
+  color: var(--theme-muted);
+}
+
+@media (min-width: 751px) {
+  .navigation-hidden .sidebar {
+    display: none;
+  }
+
+  .navigation-hidden .library-main {
+    margin-left: 0;
+    padding-left: 56px;
+  }
+}
+
 /* Mobile navigation drawer and compact application toolbar */
 
 @media (max-width: 750px) {
@@ -1316,6 +1348,10 @@ button.library-brand:focus-visible {
     padding: 8px 14px;
     background: var(--theme-sidebar);
     border-bottom: 1px solid var(--theme-border);
+  }
+
+  .library-shell button.navigation-toggle {
+    display: none;
   }
 
   .library-shell button.mobile-menu-button {

@@ -188,6 +188,34 @@ func GetAnchoredChronologyForUser(userID string,
 	return GetChronologyByModeForUser(userID, db, continuityID, limit, offset, anchorID, "")
 }
 
+// storyOrder sorts placements p with their era the way the timeline shows them.
+const storyOrder = `
+    CASE WHEN p.source_id = 'gcd-reality-issue-sequence-v1'
+        THEN 1 ELSE 0 END,
+    CASE WHEN p.fictional_start_year IS NULL
+        THEN 1 ELSE 0 END,
+    p.fictional_start_year,
+    COALESCE(era.sort_order, 2147483647),
+    CASE WHEN p.relative_order IS NULL
+        THEN 1 ELSE 0 END,
+    p.relative_order,
+    CASE WHEN p.fictional_start_year IS NULL
+        THEN p.series_name ELSE '' END COLLATE NOCASE,
+    CASE WHEN p.fictional_start_year IS NULL
+        THEN p.series_start_year END,
+    CASE WHEN p.fictional_start_year IS NULL
+        THEN p.run_volume END,
+    CASE WHEN p.fictional_start_year IS NULL
+        AND p.issue_number <> ''
+        AND p.issue_number NOT GLOB '*[^0-9]*'
+        THEN 0 ELSE 1 END,
+    CASE WHEN p.fictional_start_year IS NULL
+        AND p.issue_number <> ''
+        AND p.issue_number NOT GLOB '*[^0-9]*'
+        THEN CAST(p.issue_number AS INTEGER) END,
+    p.title COLLATE NOCASE,
+    p.id`
+
 // chronologyModePredicate returns a fixed SQL predicate
 // without interpolating user-controlled SQL.
 func chronologyModePredicate(mode string) (string, error) {
@@ -326,31 +354,7 @@ WITH ordered AS (
         p.id,
         ROW_NUMBER() OVER (
             ORDER BY
-                CASE WHEN p.source_id = 'gcd-reality-issue-sequence-v1'
-                    THEN 1 ELSE 0 END,
-                CASE WHEN p.fictional_start_year IS NULL
-                    THEN 1 ELSE 0 END,
-                p.fictional_start_year,
-                COALESCE(era.sort_order, 2147483647),
-                CASE WHEN p.relative_order IS NULL
-                    THEN 1 ELSE 0 END,
-                p.relative_order,
-                CASE WHEN p.fictional_start_year IS NULL
-                    THEN p.series_name ELSE '' END COLLATE NOCASE,
-                CASE WHEN p.fictional_start_year IS NULL
-                    THEN p.series_start_year END,
-                CASE WHEN p.fictional_start_year IS NULL
-                    THEN p.run_volume END,
-                CASE WHEN p.fictional_start_year IS NULL
-                    AND p.issue_number <> ''
-                    AND p.issue_number NOT GLOB '*[^0-9]*'
-                    THEN 0 ELSE 1 END,
-                CASE WHEN p.fictional_start_year IS NULL
-                    AND p.issue_number <> ''
-                    AND p.issue_number NOT GLOB '*[^0-9]*'
-                    THEN CAST(p.issue_number AS INTEGER) END,
-                p.title COLLATE NOCASE,
-                p.id
+`+storyOrder+`
         ) - 1 AS position
 
     FROM chronology_placements p
@@ -448,31 +452,7 @@ WHERE p.continuity_id = ?
 `+predicate+`
 
 ORDER BY
-    CASE WHEN p.source_id = 'gcd-reality-issue-sequence-v1'
-        THEN 1 ELSE 0 END,
-    CASE WHEN p.fictional_start_year IS NULL
-        THEN 1 ELSE 0 END,
-    p.fictional_start_year,
-    COALESCE(era.sort_order, 2147483647),
-    CASE WHEN p.relative_order IS NULL
-        THEN 1 ELSE 0 END,
-    p.relative_order,
-    CASE WHEN p.fictional_start_year IS NULL
-        THEN p.series_name ELSE '' END COLLATE NOCASE,
-    CASE WHEN p.fictional_start_year IS NULL
-        THEN p.series_start_year END,
-    CASE WHEN p.fictional_start_year IS NULL
-        THEN p.run_volume END,
-    CASE WHEN p.fictional_start_year IS NULL
-        AND p.issue_number <> ''
-        AND p.issue_number NOT GLOB '*[^0-9]*'
-        THEN 0 ELSE 1 END,
-    CASE WHEN p.fictional_start_year IS NULL
-        AND p.issue_number <> ''
-        AND p.issue_number NOT GLOB '*[^0-9]*'
-        THEN CAST(p.issue_number AS INTEGER) END,
-    p.title COLLATE NOCASE,
-    p.id
+`+storyOrder+`
 
 LIMIT ? OFFSET ?
 `, continuityID, limit, offset)

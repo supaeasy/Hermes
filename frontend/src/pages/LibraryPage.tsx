@@ -11,6 +11,7 @@ import BookCard from "../components/BookCard";
 import VersionsDialog from "../components/VersionsDialog";
 import HermesLogo from "../components/HermesLogo";
 import ContinueReading from "../components/ContinueReading";
+import ReadNext from "../components/ReadNext";
 import RecentlyAdded from "../components/RecentlyAdded";
 import LibrarySidebar from "../components/LibrarySidebar";
 import SidebarAccount from "../components/SidebarAccount";
@@ -95,6 +96,7 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
   const previousSearch = useRef("");
   const [theme, setTheme] = useState<ThemeId>(loadTheme);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [navHidden, setNavHidden] = useState(() => localStorage.getItem("hermes.navigation.hidden") === "true");
   const [accountNavigation, setAccountNavigation] = useState(0);
   const mobileMenuRef = useRef<HTMLButtonElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
@@ -143,6 +145,10 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
     setLibrariesRefreshKey(key => key + 1);
     onProgressChange();
   });
+
+  useEffect(() => {
+    localStorage.setItem("hermes.navigation.hidden", String(navHidden));
+  }, [navHidden]);
 
   /**
    * Closes mobile navigation and restores focus to its trigger.
@@ -553,7 +559,7 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
-    <div className="library-shell" data-theme={theme}>
+    <div className={navHidden ? "library-shell navigation-hidden" : "library-shell"} data-theme={theme}>
       {stack && (
         <VersionsDialog
           book={stack}
@@ -591,6 +597,18 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
           <HermesLogo compact />
         </button>
       </div>
+
+      <button
+        type="button"
+        className="navigation-toggle"
+        aria-label={navHidden ? "Show navigation" : "Hide navigation"}
+        title={navHidden ? "Show navigation" : "Hide navigation"}
+        aria-expanded={!navHidden}
+        aria-controls="hermes-sidebar"
+        onClick={() => setNavHidden(hidden => !hidden)}
+      >
+        <span aria-hidden="true">{navHidden ? "\u2630" : "\u00ab"}</span>
+      </button>
 
       {mobileNavOpen && (
         <div
@@ -776,6 +794,8 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
               refreshKey={refreshKey}
               showEmpty
             />
+
+            <ReadNext onOpen={onOpen} refreshKey={refreshKey} />
 
             <RecentlyAdded
               onOpen={onOpen}

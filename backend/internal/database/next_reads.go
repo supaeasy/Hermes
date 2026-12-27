@@ -41,12 +41,7 @@ func NextReadsForUser(ctx context.Context, userID string, db *sql.DB, id string)
 			return result, err
 		}
 
-		steps := make([][]BookRecord, 0, len(arc.Issues))
-		for _, issue := range arc.Issues {
-			steps = append(steps, issue.Books)
-		}
-
-		if book, ok := followingBook(steps, versions); ok {
+		if book, ok := followingBook(arc.steps(), versions); ok {
 			result.Arcs = append(result.Arcs, NextRead{Name: arc.Name, Book: book})
 		}
 	}

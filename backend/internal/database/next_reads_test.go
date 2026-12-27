@@ -117,4 +117,52 @@ VALUES (?, ?, ?, 'en', ?, 'filename', 7, ?)`, []any{book.id, book.name, book.num
 			t.Errorf("%s: got %q, want %q", id, got, want)
 		}
 	}
+
+	if _, err := db.Exec(`
+INSERT INTO comic_universes (id, name) VALUES ('dc', 'DC');
+INSERT INTO universe_continuities (id, universe_id, name) VALUES ('main', 'dc', 'Main');
+INSERT INTO chronology_sources (id, name, source_kind) VALUES ('list', 'List', 'curated');
+INSERT INTO chronology_placements
+    (id, continuity_id, source_id, book_id, title, series_name, series_start_year, issue_number, relative_order, source_item_key)
+VALUES
+    ('p1', 'main', 'list', 'flash-11', 'Flash #11', 'Flash', 1987, '11', 3, 'k1'),
+    ('p2', 'main', 'list', 'flash-2-small', 'Flash #2', 'Flash', 1987, '2', 1, 'k2'),
+    ('p3', 'main', 'list', NULL, 'Flash #3', 'Flash', 1987, '3', 2, 'k3');
+INSERT INTO chronology_match_results (placement_id, status)
+VALUES ('p1', 'matched'), ('p2', 'matched'), ('p3', 'missing')`); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, step := range []struct {
+		book          string
+		page, done, at int
+		want          string
+	}{
+		{"flash-2", 50, 1, 10, "arc Terminus: impulse-10, timeline Main: flash-11, series Flash: flash-9, "},
+		// A comic being read is not a recommendation.
+		{"impulse-10", 3, 0, 20, "timeline Main: flash-11, series Flash: flash-9, "},
+		{"impulse-10", 50, 1, 30, "arc Terminus: flash-10, timeline Main: flash-11, series Flash: flash-9, "},
+		// One comic is offered once, for the comic finished last.
+		{"flash-9", 50, 1, 40, "arc Loose: flash-11, series Flash: flash-10, "},
+	} {
+		if _, err := db.Exec(`
+INSERT OR REPLACE INTO reading_progress (book_id, current_page, completed, updated_at) VALUES (?, ?, ?, ?)`,
+			step.book, step.page, step.done, step.at); err != nil {
+			t.Fatal(err)
+		}
+
+		found, err := RecommendationsForUser(ctx, "", db)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		got := ""
+		for _, next := range found {
+			got += next.Kind + " " + next.Name + ": " + next.Book.ID + ", "
+		}
+
+		if got != step.want {
+			t.Errorf("%s at %d: got %q, want %q", step.book, step.at, got, step.want)
+		}
+	}
 }

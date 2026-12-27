@@ -100,6 +100,9 @@ The screenshots were taken with v0.6.0 and show a development library. Comic art
 - Use Hermes in English or German (Settings → Appearance) and filter the library by the language of the comics. Texts of new components need an entry in `frontend/src/i18n/german.ts`; a test finds missing ones.
 - Read PDF files like comics: covers, progress, cover recognition and reading orders included. Needs `pdfinfo` and `pdftoppm` from [Poppler](https://poppler.freedesktop.org/) on the `PATH` (included in the Docker image).
 - Single-page, double-page and vertical layouts, with manga reading direction, zoom and fullscreen. Swipe to turn the page. In fullscreen, tap the left or right side to turn the page and the middle to show the controls. After the last page, choose the next comic of the story arc or of the series.
+- The home page recommends what to read next: the comics that follow the ones you finished last in their story arc, in the timeline and in their series.
+- Hide the sidebar to get more room for your comics.
+- Add Hermes to the home screen of an iPad or iPhone to read in fullscreen without the close button that Safari shows (Share, then "Add to Home Screen").
 - Smooth page transitions, nearby-page prefetching and saved progress.
 - Continue Reading, with buttons to mark comics in progress as read or unread.
 - Several files of the same issue form a stack: choose the version to read. Administrators can delete the ones not needed.
