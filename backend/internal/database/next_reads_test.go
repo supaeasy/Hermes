@@ -119,7 +119,7 @@ VALUES (?, ?, ?, 'en', ?, 'filename', 7, ?)`, []any{book.id, book.name, book.num
 	}
 
 	if _, err := db.Exec(`
-INSERT INTO comic_universes (id, name) VALUES ('dc', 'DC');
+INSERT INTO comic_universes (id, name, kind) VALUES ('dc', 'DC', 'franchise');
 INSERT INTO universe_continuities (id, universe_id, name) VALUES ('main', 'dc', 'Main');
 INSERT INTO chronology_sources (id, name, source_kind) VALUES ('list', 'List', 'curated');
 INSERT INTO chronology_placements
@@ -134,9 +134,9 @@ VALUES ('p1', 'matched'), ('p2', 'matched'), ('p3', 'missing')`); err != nil {
 	}
 
 	for _, step := range []struct {
-		book          string
+		book           string
 		page, done, at int
-		want          string
+		want           string
 	}{
 		{"flash-2", 50, 1, 10, "arc Terminus: impulse-10, timeline Main: flash-11, series Flash: flash-9, "},
 		// A comic being read is not a recommendation.
