@@ -38,8 +38,6 @@ type Book = {
   pages: number;
 };
 
-const SAVE_FAILED = "Unable to save progress. Please retry.";
-
 /**
  * Coordinates image retrieval, fixed and adaptive spreads, vertical mode, navigation, progress persistence and fullscreen controls.
  * @param props - Book identifier and return callback.
@@ -316,12 +314,12 @@ export default function ReaderPage({
 
     try {
       await queueProgress(
-        ended ? firstPage : displayedStart.current || displayedPage,
+        ended && !vertical ? firstPage : displayedStart.current || displayedPage,
         ended || displayedPage === book.pages
       );
       return true;
     } catch {
-      setSaveStatus(SAVE_FAILED);
+      setSaveStatus("Unable to save progress. Please retry.");
       return false;
     }
   }
@@ -883,10 +881,8 @@ export default function ReaderPage({
         <NextComics
           bookId={bookId}
           title={book.name}
-          error={saveStatus === SAVE_FAILED ? saveStatus : ""}
-          onOpen={async next => {
-            if (await flushProgress()) onOpen(next);
-          }}
+          save={flushProgress}
+          onOpen={onOpen}
           onStay={() => setEnded(false)}
           onLeave={returnToLibrary}
           onTouchStart={onTouchStart}

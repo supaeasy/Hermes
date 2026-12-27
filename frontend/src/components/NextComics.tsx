@@ -38,12 +38,12 @@ export function NextChoices({ arcs, series, busy, onOpen }: {
 }
 
 /** Follows the last page of a comic and offers what to read next. */
-export default function NextComics({ bookId, title, error, onOpen, onStay, onLeave, onTouchStart, onTouchEnd }: {
+export default function NextComics({ bookId, title, save, onOpen, onStay, onLeave, onTouchStart, onTouchEnd }: {
   bookId: string;
   title: string;
-  /** Why the comic could not be left. */
-  error: string;
-  onOpen: (book: Book) => Promise<void>;
+  /** Stores the comic as finished and tells whether that worked. */
+  save: () => Promise<boolean>;
+  onOpen: (book: Book) => void;
   onStay: () => void;
   onLeave: () => void;
   onTouchStart: TouchEventHandler<HTMLElement>;
@@ -66,6 +66,19 @@ export default function NextComics({ bookId, title, error, onOpen, onStay, onLea
     return () => controller.abort();
   }, [bookId]);
 
+  async function leave(action: () => void) {
+    setBusy(true);
+    setFailure("");
+
+    if (await save()) {
+      action();
+    } else {
+      setFailure("Unable to save progress. Please retry.");
+    }
+
+    setBusy(false);
+  }
+
   return (
     <section
       className="next-comics"
@@ -77,16 +90,13 @@ export default function NextComics({ bookId, title, error, onOpen, onStay, onLea
         <h2 id="next-comics-heading" ref={heading} tabIndex={-1}>Finished</h2>
         <p translate="no">{title}</p>
 
-        {(error || failure) && <p role="alert">{error || failure}</p>}
+        {failure && <p role="alert">{failure}</p>}
 
         {next ? (
           <NextChoices
             {...next}
             busy={busy}
-            onOpen={book => {
-              setBusy(true);
-              void onOpen(book).finally(() => setBusy(false));
-            }}
+            onOpen={book => void leave(() => onOpen(book))}
           />
         ) : !failure && (
           <p role="status">Looking for the next comics...</p>
@@ -94,7 +104,7 @@ export default function NextComics({ bookId, title, error, onOpen, onStay, onLea
 
         <div className="next-comics-actions">
           <button type="button" onClick={onStay}>Back to the last page</button>
-          <button type="button" onClick={onLeave}>Back to library</button>
+          <button type="button" disabled={busy} onClick={() => void leave(onLeave)}>Back to library</button>
         </div>
       </div>
     </section>
