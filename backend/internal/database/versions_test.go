@@ -74,7 +74,7 @@ VALUES (?, ?, ?, ?, 'cbz', ?, 200, 20, 'default')
 			t.Fatalf("recently added: %+v %v", recent, err)
 		}
 
-		summary, err := ListSeriesForUser("owner", db, "", "", 100, 0)
+		summary, err := ListSeriesForUser("owner", db, "", "", 100, 0, false)
 		if err != nil || len(summary.Series) != 1 || summary.Series[0].BookCount != len(got) {
 			t.Fatalf("series: %+v %v", summary, err)
 		}

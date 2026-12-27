@@ -1,7 +1,7 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { getBook, type Book } from "../lib/api";
 import { useCover } from "../hooks/useCover";
-import PlanetaryAtlas from "./PlanetaryAtlas";
+import PlanetaryAtlas, { type AtlasView } from "./PlanetaryAtlas";
 import {
   getRealities,
   getRealityIssues,
@@ -144,7 +144,10 @@ export default function RealityExplorer({
   onOpen,
 }: Props) {
   const [realities, setRealities] = useState<RealitySummary[]>([]);
-  const [realityPage, setRealityPage] = useState(0);
+  // Kept here, because the atlas is removed while a reality is open.
+  const [atlasView, setAtlasView] = useState<AtlasView>({
+    search: "", list: false, page: 0,
+  });
   const [selected, setSelected] = useState<RealitySummary | null>(null);
   const [issuePage, setIssuePage] = useState(0);
   const [issues, setIssues] = useState<RealityIssuesResult | null>(null);
@@ -196,12 +199,7 @@ export default function RealityExplorer({
     setLoading(true);
     setError("");
 
-    getRealities(
-      franchise,
-      PAGE_SIZE,
-      realityPage * PAGE_SIZE,
-      controller.signal,
-    )
+    getRealities(franchise, controller.signal)
       .then(data => {
         if (controller.signal.aborted) return;
 
@@ -221,7 +219,7 @@ export default function RealityExplorer({
       });
 
     return () => controller.abort();
-  }, [franchise, realityPage, selected, revision]);
+  }, [franchise, selected, revision]);
 
   useEffect(() => {
     if (!selected) return;
@@ -393,35 +391,12 @@ export default function RealityExplorer({
         <>
           {realities.length === 0 ? (
             <div className="cosmic-empty">
-              No additional realities on this page.
+              No documented realities are available.
             </div>
           ) : (
-            <PlanetaryAtlas refreshing={loading} onRefresh={()=>setRevision(v=>v+1)} realities={realities} artwork={artwork} onExplore={selectReality} onTimeline={onTimeline} onOrders={onOrders} />
+            <PlanetaryAtlas view={atlasView} onView={setAtlasView} refreshing={loading} onRefresh={()=>setRevision(v=>v+1)} realities={realities} artwork={artwork} onExplore={selectReality} onTimeline={onTimeline} onOrders={onOrders} />
           )}
 
-          <div className="pagination">
-            <button
-              disabled={realityPage === 0}
-              onClick={() => {
-                setLoading(true);
-                setRealityPage(value => value - 1);
-              }}
-            >
-              Previous
-            </button>
-
-            <span>Page {realityPage + 1}</span>
-
-            <button
-              disabled={realities.length < PAGE_SIZE}
-              onClick={() => {
-                setLoading(true);
-                setRealityPage(value => value + 1);
-              }}
-            >
-              Next
-            </button>
-          </div>
         </>
       ) : issues ? (
         <>

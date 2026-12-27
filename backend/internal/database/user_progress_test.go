@@ -56,7 +56,7 @@ func TestUserProgressQueries(t *testing.T) {
 	if strings.Contains(progressSource("reader' OR 1=1 --"), "OR 1=1") {
 		t.Fatal("unescaped identifier")
 	}
-	if _, err := ListSeriesForUser("reader", db, "", "", 48, 0); err != nil {
+	if _, err := ListSeriesForUser("reader", db, "", "", 48, 0, false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := ListUniversesForUser("reader", db); err != nil {

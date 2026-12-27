@@ -916,7 +916,8 @@ export function getSeries(
   limit = 48,
   offset = 0,
   signal?: AbortSignal,
-  language = ""
+  language = "",
+  started = false
 ): Promise<SeriesListResult> {
   const params = new URLSearchParams({
     search,
@@ -930,6 +931,10 @@ export function getSeries(
 
   if (language) {
     params.set("language", language);
+  }
+
+  if (started) {
+    params.set("started", "1");
   }
 
   return request<SeriesListResult>(

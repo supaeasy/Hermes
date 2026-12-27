@@ -11,7 +11,7 @@ import (
 )
 
 // listSeries returns paginated series summaries with
-// optional library and language filtering and title search.
+// optional library, language and started filtering and title search.
 func (a *API) listSeries(
 	w http.ResponseWriter,
 	r *http.Request,
@@ -27,6 +27,7 @@ func (a *API) listSeries(
 		query.Get("search"),
 		limit,
 		offset,
+		query.Get("started") == "1",
 		query.Get("language"),
 	)
 

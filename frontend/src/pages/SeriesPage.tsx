@@ -25,6 +25,9 @@ const MAX_CACHED_QUERIES = 24;
 /** Remembers the language filter while a series is open. */
 const LANGUAGE_KEY = "hermes.series.language";
 
+/** Remembers whether only started series are shown. */
+const STARTED_KEY = "hermes.series.started";
+
 /** Session cache retained across navigation. */
 const seriesCache = new Map<string, SeriesListResult>();
 
@@ -35,9 +38,10 @@ function seriesCacheKey(
   libraryId: string,
   language: string,
   search: string,
-  page: number
+  page: number,
+  started: boolean
 ): string {
-  return JSON.stringify([libraryId, language, search, page]);
+  return JSON.stringify([libraryId, language, search, page, started]);
 }
 
 /**
@@ -53,9 +57,12 @@ export default function SeriesPage({
   const [language, setLanguage] = useState(
     () => sessionStorage.getItem(LANGUAGE_KEY) || ""
   );
+  const [started, setStarted] = useState(
+    () => sessionStorage.getItem(STARTED_KEY) === "1"
+  );
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
-  const initialCache = seriesCache.get(seriesCacheKey("", language, "", 0));
+  const initialCache = seriesCache.get(seriesCacheKey("", language, "", 0, started));
 
   const [series, setSeries] = useState<SeriesSummary[]>(
     () => initialCache?.series ?? []
@@ -92,12 +99,13 @@ export default function SeriesPage({
 
   useEffect(() => {
     sessionStorage.setItem(LANGUAGE_KEY, language);
-  }, [language]);
+    sessionStorage.setItem(STARTED_KEY, started ? "1" : "");
+  }, [language, started]);
 
   // Load cached results immediately and refresh from SQLite.
   useEffect(() => {
     const controller = new AbortController();
-    const key = seriesCacheKey(libraryId, language, search, page);
+    const key = seriesCacheKey(libraryId, language, search, page, started);
     const cached = seriesCache.get(key);
 
     const searchChanged = previousSearch.current !== search;
@@ -120,7 +128,8 @@ export default function SeriesPage({
           PAGE_SIZE,
           page * PAGE_SIZE,
           controller.signal,
-          language
+          language,
+          started
         );
 
         if (controller.signal.aborted) return;
@@ -169,7 +178,7 @@ export default function SeriesPage({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [libraryId, language, search, page, refreshKey, retryKey]);
+  }, [libraryId, language, search, page, started, refreshKey, retryKey]);
 
   const totalPages = Math.max(
     1,
@@ -225,6 +234,24 @@ export default function SeriesPage({
           >
             Refresh
           </button>
+        </div>
+
+        <div className="format-filters">
+          {[false, true].map(value => (
+            <button
+              key={String(value)}
+              className={started === value ? "filter-active" : ""}
+              aria-pressed={started === value}
+              onClick={() => {
+                if (started === value) return;
+                setLoading(true);
+                setStarted(value);
+                setPage(0);
+              }}
+            >
+              {value ? "Started" : "All series"}
+            </button>
+          ))}
         </div>
 
         <div className="format-filters">
@@ -288,6 +315,8 @@ export default function SeriesPage({
         <div className="library-message">
           {search || language
             ? "No matching series found."
+            : started
+            ? "No started series. Read a comic to see its series here."
             : "No series found. Metadata extraction may still be running."}
         </div>
       ) : (

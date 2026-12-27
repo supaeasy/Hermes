@@ -64,6 +64,8 @@ func SeriesOfBook(db *sql.DB, bookID string) (string, error) {
 // ListSeries returns available series with aggregate reading
 // progress, optional library filtering and title search. The optional
 // language (de or en) keeps series with at least one such book.
+// started keeps series with something read and something left to
+// read, the last read one first.
 //
 // No source archives are opened during this operation.
 func ListSeriesForUser(userID string,
@@ -72,6 +74,7 @@ func ListSeriesForUser(userID string,
 	search string,
 	limit int,
 	offset int,
+	started bool,
 	language ...string,
 ) (SeriesListResult, error) {
 	if limit <= 0 {
@@ -123,17 +126,25 @@ func ListSeriesForUser(userID string,
 		args = append(args, language[0])
 	}
 
+	having, order := "", ""
+
+	if started {
+		having = `
+HAVING MAX(rp.completed = 1 OR rp.current_page > 0) = 1
+   AND SUM(COALESCE(rp.completed, 0)) < COUNT(*)`
+		order = "MAX(rp.updated_at) DESC,"
+	}
+
 	query := `
 WITH current_books AS (
-    SELECT
-        s.id AS series_id,
-        b.id AS book_id,
-        b.title AS book_title,
-        COALESCE(o.number, m.number) AS book_number
-` + currentSeriesMembership + filter + `
+    SELECT s.id AS series_id, b.id AS book_id` + currentSeriesMembership + filter + `
 )
-SELECT COUNT(DISTINCT series_id)
-FROM current_books
+SELECT COUNT(*) FROM (
+    SELECT cb.series_id
+    FROM current_books cb
+    LEFT JOIN ` + progressSource(userID) + ` rp ON rp.book_id = cb.book_id
+    GROUP BY cb.series_id` + having + `
+)
 `
 
 	if err := db.QueryRow(
@@ -194,8 +205,8 @@ SELECT
 FROM ranked_books rb
 JOIN series s ON s.id = rb.series_id
 LEFT JOIN ` + progressSource(userID) + ` rp ON rp.book_id = rb.book_id
-GROUP BY s.id
-ORDER BY
+GROUP BY s.id` + having + `
+ORDER BY ` + order + `
     s.name COLLATE NOCASE,
     s.start_year,
     s.run_volume,
@@ -238,5 +249,5 @@ LIMIT ? OFFSET ?
 	return result, rows.Err()
 }
 func ListSeries(db *sql.DB, libraryID string, search string, limit int, offset int) (SeriesListResult, error) {
-	return ListSeriesForUser("", db, libraryID, search, limit, offset)
+	return ListSeriesForUser("", db, libraryID, search, limit, offset, false)
 }

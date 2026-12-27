@@ -99,6 +99,21 @@ var storyOrders = []storyOrder{
 		files: []string{"Marvel/Master Reading Order/CMRO/Misc/[Marvel] CMRO M2099 Reading Order.cbl"},
 	},
 	{
+		continuity: "marvel-earth-295", id: "cbro-earth-295",
+		name: "Comic Book Reading Orders", reference: cbro,
+		files: []string{"Marvel/Events/CBRO/1992-1999 - Part 5/[Marvel] Age of Apocalypse (WEB-CBRO).cbl"},
+	},
+	{
+		continuity: "marvel-earth-311", id: "cbro-earth-311",
+		name: "Comic Book Reading Orders", reference: cbro,
+		files: []string{"Marvel/Events/CBRO/2002-2007 - Part 7/[Marvel] Marvel 1602 (WEB-CBRO).cbl"},
+	},
+	{
+		continuity: "marvel-earth-811", id: "cbro-earth-811",
+		name: "Comic Book Reading Orders", reference: cbro,
+		files: []string{"Marvel/Events/CBRO/1972-1981 - Part 2/[Marvel] X-Men Days of Future Past (WEB-CBRO).cbl"},
+	},
+	{
 		continuity: "marvel-earth-6160", id: "cbh-earth-6160",
 		name: "Comic Book Herald", reference: cbh,
 		files: []string{"Marvel/Events/CBH/[Marvel] [2024-2026] The New Marvel Ultimate Universe 2.0 (CBH).cbl"},

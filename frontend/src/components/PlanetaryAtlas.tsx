@@ -114,9 +114,20 @@ export function atlasPosition(index: number, count: number) {
     y: 600 + Math.sin(angle) * (inner ? 245 : 430),
   };
 }
-export default function PlanetaryAtlas({realities, onExplore, onTimeline, onOrders, onRefresh, refreshing=false}: {realities: RealitySummary[]; onExplore:(reality: RealitySummary)=>void; onTimeline?:()=>void; onOrders?:()=>void; onRefresh?:()=>void; refreshing?:boolean; artwork?: {coverBookId:string;coverModified:number;coverSize:number}}) {
+/** Number of planets drawn at once. */
+const PLANETS = 16;
 
- const root=useRef<HTMLDivElement>(null);const [search,setSearch]=useState("");const [list,setList]=useState(false);
+/** Search, display mode and page of planets. */
+export type AtlasView = {
+  search: string;
+  list: boolean;
+  page: number;
+};
+
+export default function PlanetaryAtlas({view, onView, realities, onExplore, onTimeline, onOrders, onRefresh, refreshing=false}: {view: AtlasView; onView:(view: AtlasView)=>void; realities: RealitySummary[]; onExplore:(reality: RealitySummary)=>void; onTimeline?:()=>void; onOrders?:()=>void; onRefresh?:()=>void; refreshing?:boolean; artwork?: {coverBookId:string;coverModified:number;coverSize:number}}) {
+
+ const root=useRef<HTMLDivElement>(null);const {search,list}=view;
+ const setList=(list: boolean)=>onView({...view,list});
  const [selectedId,setSelectedId]=useState<number | null>(null);
 
  const selected = useMemo(
@@ -142,9 +153,12 @@ export default function PlanetaryAtlas({realities, onExplore, onTimeline, onOrde
    );
  }, [realities, search]);
 
+ const pages = Math.max(1, Math.ceil(filtered.length / PLANETS));
+ const page = Math.min(view.page, pages - 1);
+
  const nodes = useMemo(
-   () => filtered.slice(0, 16),
-   [filtered]
+   () => filtered.slice(page * PLANETS, (page + 1) * PLANETS),
+   [filtered, page]
  );
  const artworkAssignments = useMemo(() => {
    const fallback = assignPlanetArtwork(realities);
@@ -223,10 +237,10 @@ export default function PlanetaryAtlas({realities, onExplore, onTimeline, onOrde
         <path d="m16 16 5 5"/>
       </svg>
       <input type="search"
-        aria-label="Search realities on this page"
+        aria-label="Search all realities"
         placeholder="Search realities..."
         value={search}
-        onChange={e=>setSearch(e.target.value)}/>
+        onChange={e=>onView({...view,search:e.target.value,page:0})}/>
     </label>
 
     <div className="atlas-view-switch"
@@ -410,7 +424,13 @@ onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();setSelected(r
 {selected&&<><div className="atlas-stat"><strong>{selected.issueCount.toLocaleString()}</strong><span>catalog associations</span></div><p>Owned and read totals are not established for this reality. No completion percentage is inferred.</p><button className="journey-primary" onClick={()=>onExplore(selected)}>Explore reality →</button>{onTimeline&&<button onClick={onTimeline}>Open franchise Timeline</button>}{onOrders&&<button onClick={onOrders}>Choose a Reading Order</button>}</>}<p className="atlas-disclaimer">Orbits and planet surfaces are decorative. No relationship edges are asserted by this layout.</p>
 
 </aside>
-  </div><footer>Showing {list?filtered.length:nodes.length} of {filtered.length} realities on this page. {filtered.length>16&&!list&&"Use the list to see all results."} · Click a planet to select · Double-click to explore · Drag to pan · Scroll to zoom · Keyboard-accessible planets  <details className="atlas-source-information">
+  </div>
+  {!list && pages > 1 && <div className="pagination">
+    <button disabled={page===0} onClick={()=>onView({...view,page:page-1})}>Previous</button>
+    <span>Page {page + 1} of {pages}</span>
+    <button disabled={page+1>=pages} onClick={()=>onView({...view,page:page+1})}>Next</button>
+  </div>}
+  <footer>Showing {list?filtered.length:nodes.length} of {filtered.length} realities. {pages>1&&!list&&"Use the list to see all results."} · Click a planet to select · Double-click to explore · Drag to pan · Scroll to zoom · Keyboard-accessible planets  <details className="atlas-source-information">
     <summary>Catalog source and map information</summary>
     <p>Grand Comics Database. Planet artwork and orbital positions are decorative. Catalog associations do not establish chronology, ownership or divergence events.</p>
   </details>

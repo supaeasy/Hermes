@@ -453,23 +453,30 @@ export type RealityIssuesResult = {
   offset: number;
 };
 
-/** Loads documented realities for one supported franchise. */
-export function getRealities(
-  franchise: string,
-  limit = 48,
-  offset = 0,
-  signal?: AbortSignal,
-) {
-  const query = new URLSearchParams({
-    franchise,
-    limit: String(limit),
-    offset: String(offset),
-  });
+/** Largest page the server returns. */
+const REALITY_PAGE = 200;
 
-  return universeRequest<RealitySummary[]>(
-    `/api/realities?${query}`,
-    signal,
-  );
+/** Loads all documented realities of one supported franchise. */
+export async function getRealities(
+  franchise: string,
+  signal?: AbortSignal,
+): Promise<RealitySummary[]> {
+  const result: RealitySummary[] = [];
+
+  for (;;) {
+    const query = new URLSearchParams({
+      franchise,
+      limit: String(REALITY_PAGE),
+      offset: String(result.length),
+    });
+    const page = await universeRequest<RealitySummary[]>(
+      `/api/realities?${query}`,
+      signal,
+    );
+
+    result.push(...page);
+    if (page.length < REALITY_PAGE) return result;
+  }
 }
 
 /** Loads associated comics with current local ownership. */
