@@ -119,8 +119,8 @@ VALUES (?, ?, ?, 'en', ?, 'filename', 7, ?)`, []any{book.id, book.name, book.num
 	}
 
 	if _, err := db.Exec(`
-INSERT INTO comic_universes (id, name, kind) VALUES ('dc', 'DC', 'franchise');
-INSERT INTO universe_continuities (id, universe_id, name) VALUES ('main', 'dc', 'Main');
+INSERT INTO comic_universes (id, name, kind) VALUES ('test', 'Test', 'franchise');
+INSERT INTO universe_continuities (id, universe_id, name) VALUES ('main', 'test', 'Main');
 INSERT INTO chronology_sources (id, name, source_kind) VALUES ('list', 'List', 'curated');
 INSERT INTO chronology_placements
     (id, continuity_id, source_id, book_id, title, series_name, series_start_year, issue_number, relative_order, source_item_key)
