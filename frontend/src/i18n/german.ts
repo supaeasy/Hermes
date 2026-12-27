@@ -277,6 +277,15 @@ export const german: Record<string, string> = {
 
   // Reader
   "Back to library": "Zurück zur Bibliothek",
+  "Back to the last page": "Zurück zur letzten Seite",
+  "Choose the next comic": "Nächsten Comic auswählen",
+  "Finished": "Fertig gelesen",
+  "Continue the story arc": "Weiter im Handlungsbogen",
+  "Continue the series": "Weiter in der Serie",
+  "Already read": "Schon gelesen",
+  "Looking for the next comics...": "Die nächsten Comics werden gesucht ...",
+  "Your library has no comic that follows this one.": "In deiner Bibliothek gibt es keinen Comic, der auf diesen folgt.",
+  "Unable to look up the next comics": "Die nächsten Comics konnten nicht ermittelt werden",
   "Return to library": "Zurück zur Bibliothek",
   "Hide UI": "Bedienung ausblenden",
   "Hide controls (H)": "Bedienung ausblenden (H)",

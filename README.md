@@ -99,7 +99,7 @@ The screenshots were taken with v0.6.0 and show a development library. Comic art
 - Read CBZ and CBR archives directly, including multi-gigabyte omnibuses.
 - Use Hermes in English or German (Settings → Appearance) and filter the library by the language of the comics. Texts of new components need an entry in `frontend/src/i18n/german.ts`; a test finds missing ones.
 - Read PDF files like comics: covers, progress, cover recognition and reading orders included. Needs `pdfinfo` and `pdftoppm` from [Poppler](https://poppler.freedesktop.org/) on the `PATH` (included in the Docker image).
-- Single-page, double-page and vertical layouts, with manga reading direction, zoom and fullscreen. Swipe to turn the page. In fullscreen, tap the left or right side to turn the page and the middle to show the controls.
+- Single-page, double-page and vertical layouts, with manga reading direction, zoom and fullscreen. Swipe to turn the page. In fullscreen, tap the left or right side to turn the page and the middle to show the controls. After the last page, choose the next comic of the story arc or of the series.
 - Smooth page transitions, nearby-page prefetching and saved progress.
 - Continue Reading, with buttons to mark comics in progress as read or unread.
 - Several files of the same issue form a stack: choose the version to read. Administrators can delete the ones not needed.
@@ -365,6 +365,7 @@ Backend configuration is provided through environment variables. The SQLite data
 | `HERMES_COVER_WORKERS` | `4` | Maximum concurrent thumbnail generation operations, from 1 to 8. |
 | `HERMES_COVER_DECODER` | Native Go decoder | Set to `turbo` to opt into the external JPEG decoder. |
 | `HERMES_PUBLIC_ORIGIN` | `https://localhost` | Exact address in the browser, without a path. |
+| `HERMES_ADMIN_HOME_ONLY` | Unset | Set to `1` if Hermes is reachable from the internet: administrators then have their rights only in the home network. See [Authentication](docs/AUTHENTICATION.md#reachable-from-the-internet). |
 | `HERMES_PRIVATE_HTTP` | Unset | Set to `1` to allow plain HTTP with a private IP address. See [Authentication](docs/AUTHENTICATION.md#explicit-private-network-http-mode). |
 | `HERMES_ARTWORK_DIR` | `artwork` beside the cover cache | Covers chosen or uploaded by hand. Keep it on persistent storage. |
 | `HERMES_METADATA_DB` | `hermes-metadata.db` next to the database | Comic catalog. |

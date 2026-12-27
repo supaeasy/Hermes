@@ -6,6 +6,7 @@ import ReaderSettings from "../components/ReaderSettings";
 import JourneyReaderBar from "../components/JourneyReaderBar";
 import { saveJourneyResume } from "../lib/journeyApi";
 import { createProgressQueue } from "../lib/progressQueue";
+import NextComics from "../components/NextComics";
 import VerticalReader from "../components/VerticalReader";
 import {
   loadReaderPreferences,
@@ -36,6 +37,8 @@ type Book = {
   name: string;
   pages: number;
 };
+
+const SAVE_FAILED = "Unable to save progress. Please retry.";
 
 /**
  * Coordinates image retrieval, fixed and adaptive spreads, vertical mode, navigation, progress persistence and fullscreen controls.
@@ -89,7 +92,8 @@ export default function ReaderPage({
   }
   const [preferences, setPreferences] = useState(loadReaderPreferences);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [fullscreen, setFullscreen] = useState(false);
+  // The next comic opens in fullscreen again.
+  const [fullscreen, setFullscreen] = useState(() => !!document.fullscreenElement);
   const [immersive, setImmersive] = useState(false);
 
   useEffect(() => {
@@ -106,10 +110,6 @@ export default function ReaderPage({
 
     return () => {
       document.removeEventListener("fullscreenchange", syncFullscreen);
-
-      if (document.fullscreenElement) {
-        void document.exitFullscreen().catch(console.error);
-      }
     };
   }, []);
 
@@ -153,6 +153,11 @@ export default function ReaderPage({
       window.removeEventListener("pointerdown", hideLater);
     };
   }, [fullscreen, settingsOpen, immersive]);
+
+  // The choice of the next comic, shown after the last page.
+  const [ended, setEnded] = useState(false);
+  // A reading order has its own buttons for the next issue.
+  const canEnd = Boolean(onOpen) && !entry?.journey;
 
   const vertical = preferences.layout === "vertical";
   const [verticalStart, setVerticalStart] = useState<number | null>(null);
@@ -303,20 +308,29 @@ export default function ReaderPage({
   }, [vertical, book, displayedPage]);
 
   /**
+   * Saves the displayed page before the comic is left; past the last page it is finished.
+   * @returns Whether the comic can be left.
+   */
+  async function flushProgress() {
+    if (!book || (displayedPage < 1 && !ended)) return true;
+
+    try {
+      await queueProgress(
+        ended ? firstPage : displayedStart.current || displayedPage,
+        ended || displayedPage === book.pages
+      );
+      return true;
+    } catch {
+      setSaveStatus(SAVE_FAILED);
+      return false;
+    }
+  }
+
+  /**
    * Flushes displayed reading progress when applicable and exits fullscreen before returning to the library.
    */
   async function returnToLibrary() {
-    if (book && displayedPage > 0) {
-      try {
-        await queueProgress(
-          displayedStart.current || displayedPage,
-          displayedPage === book.pages
-        );
-      } catch {
-        setSaveStatus("Unable to save progress. Please retry.");
-        return;
-      }
-    }
+    if (!await flushProgress()) return;
 
     setImmersive(false);
     setSettingsOpen(false);
@@ -343,7 +357,12 @@ export default function ReaderPage({
    * Advances through the current fixed or adaptive spread, remembering adaptive transitions.
    */
   function navigateForward() {
-    if (!book) return;
+    if (!book || ended) return;
+
+    if (dimensionsReady && lastPage >= book.pages) {
+      setEnded(canEnd);
+      return;
+    }
 
     if (vertical) {
       navigate(page + 1);
@@ -370,6 +389,11 @@ export default function ReaderPage({
    */
   function navigateBackward() {
     if (!book) return;
+
+    if (ended) {
+      setEnded(false);
+      return;
+    }
 
     if (vertical) {
       navigate(page - 1);
@@ -607,6 +631,7 @@ export default function ReaderPage({
       ) return;
 
       if (e.key === "Escape") {
+        setEnded(false);
         setSettingsOpen(false);
         setImmersive(false);
         return;
@@ -631,7 +656,7 @@ export default function ReaderPage({
     window.addEventListener("keydown", onKey);
 
     return () => window.removeEventListener("keydown", onKey);
-  }, [book, page, preferences, settingsOpen, spreadKey, dimensionsReady]);
+  }, [book, page, preferences, settingsOpen, spreadKey, dimensionsReady, ended]);
 
   /**
    * Turns the page or toggles the controls while reading without distraction.
@@ -813,7 +838,13 @@ export default function ReaderPage({
               displayedStart.current = visible;
               setDisplayedPage(visible);
             }}
-          />
+          >
+            {canEnd && (
+              <div className="vertical-end">
+                <button type="button" onClick={() => setEnded(true)}>Choose the next comic</button>
+              </div>
+            )}
+          </VerticalReader>
         ) : !image.pages.length ? (
           <div className="loading">Loading page {page}...</div>
         ) : (
@@ -848,6 +879,21 @@ export default function ReaderPage({
         )}
       </main>
 
+      {ended && book && onOpen && (
+        <NextComics
+          bookId={bookId}
+          title={book.name}
+          error={saveStatus === SAVE_FAILED ? saveStatus : ""}
+          onOpen={async next => {
+            if (await flushProgress()) onOpen(next);
+          }}
+          onStay={() => setEnded(false)}
+          onLeave={returnToLibrary}
+          onTouchStart={onTouchStart}
+          onTouchEnd={onTouchEnd}
+        />
+      )}
+
       <footer>
         <div className="controls">
           <button onClick={navigateBackward}
@@ -856,7 +902,7 @@ export default function ReaderPage({
           <span>{sliderPage ?? spread.join("-")} / {book?.pages || 0}</span>
 
           <button onClick={navigateForward}
-            disabled={!book || !dimensionsReady || lastPage >= book.pages}>Next</button>
+            disabled={!book || !dimensionsReady || (!canEnd && lastPage >= book.pages)}>Next</button>
 
           <button onClick={() => setPreferences(p => ({ ...p, zoom: Math.max(50, p.zoom - 25) }))}>
             -

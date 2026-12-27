@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"net/url"
@@ -37,6 +38,45 @@ type authHTTP struct {
 	mu       sync.Mutex
 	attempts map[string][]time.Time
 	dummy    string
+
+	// adminHomeOnly leaves administrators only the rights of a reader
+	// outside the home network.
+	adminHomeOnly bool
+}
+
+// client returns the address of the browser and whether it is in the home
+// network. HTTPS always ends at a reverse proxy, whose own entry is the last
+// in X-Forwarded-For. Earlier entries come from the browser and prove nothing.
+func (h *authHTTP) client(r *http.Request) (address string, home bool) {
+	host, _, _ := net.SplitHostPort(r.RemoteAddr)
+
+	if !h.secure {
+		return host, auth.PrivateNetworkIP(host)
+	}
+
+	if !auth.PrivateNetworkIP(host) {
+		return host, false
+	}
+
+	entries := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
+	ip := net.ParseIP(strings.TrimSpace(entries[len(entries)-1]))
+
+	if ip == nil {
+		return host, false
+	}
+
+	return ip.String(), auth.PrivateNetworkIP(ip.String())
+}
+
+// restricted reports whether an administrator is outside the home network.
+func (h *authHTTP) restricted(r *http.Request, role string) bool {
+	if !h.adminHomeOnly || role != "admin" {
+		return false
+	}
+
+	_, home := h.client(r)
+
+	return !home
 }
 
 // Register exposes public authentication routes and a deny-by-default private API.
@@ -64,6 +104,10 @@ func (a *API) Register(mux *http.ServeMux) {
 	}
 	h := &authHTTP{db: a.db, origin: origin, secure: secure, cookie: "__Host-hermes", attempts: make(map[string][]time.Time)}
 	h.origins = privateOrigins
+	h.adminHomeOnly = os.Getenv("HERMES_ADMIN_HOME_ONLY") == "1"
+	if h.adminHomeOnly {
+		log.Println("Administrators have their rights only in the home network")
+	}
 	if auth.PrivateHTTPEnabled() {
 		h.cookie = "hermes_private"
 	} else if !secure {
@@ -123,8 +167,17 @@ func decodeAuth(w http.ResponseWriter, r *http.Request, v any) bool {
 	}
 	return true
 }
+
+// allow limits password checks per visitor to ten in a minute.
 func (h *authHTTP) allow(r *http.Request) bool {
-	host, _, _ := net.SplitHostPort(r.RemoteAddr)
+	address, _ := h.client(r)
+	host := address
+
+	// One IPv6 connection has a whole /64 network of addresses.
+	if ip := net.ParseIP(address); ip != nil && ip.To4() == nil {
+		host = ip.Mask(net.CIDRMask(64, 128)).String()
+	}
+
 	now := time.Now()
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -147,6 +200,11 @@ func (h *authHTTP) allow(r *http.Request) bool {
 		return false
 	}
 	h.attempts[host] = append(fresh, now)
+
+	if len(fresh) == 9 {
+		log.Printf("Sign-in: %s has used all attempts for this minute", address)
+	}
+
 	return true
 }
 func (h *authHTTP) login(w http.ResponseWriter, r *http.Request) {
@@ -182,7 +240,27 @@ func (h *authHTTP) login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 429, "Try again later")
 		return
 	}
-	if !ok || err != nil || disabled {
+
+	outside := h.restricted(r, u.Role)
+
+	// The answer never tells that only the network was wrong.
+	if !ok || err != nil || disabled || outside {
+		address, _ := h.client(r)
+
+		// A name without an account may be a password in the wrong field.
+		name := "an unknown account"
+		if err == nil {
+			name = u.Username
+		}
+
+		reason := "wrong name or password"
+		if ok && disabled {
+			reason = "account disabled"
+		} else if ok && outside {
+			reason = "administrators only from the home network"
+		}
+
+		log.Printf("Sign-in refused for %s from %s: %s", name, address, reason)
 		writeError(w, 401, "Invalid username or password")
 		return
 	}
@@ -216,6 +294,10 @@ func (h *authHTTP) protect(next *http.ServeMux) http.Handler {
 			}
 			return
 		}
+		outside := h.restricted(r, u.Role)
+		if outside {
+			u.Role = "reader"
+		}
 		r = r.WithContext(context.WithValue(r.Context(), identityKey{}, u))
 		if expected := r.Header.Get("X-Hermes-Account"); expected != "" && expected != u.ID {
 			writeError(w, 401, "Account changed; sign in again")
@@ -237,6 +319,10 @@ func (h *authHTTP) protect(next *http.ServeMux) http.Handler {
 			}
 			h.setCookie(w, "")
 			writeJSON(w, 200, map[string]bool{"ok": true})
+			return
+		}
+		if outside && r.URL.Path == "/api/account/password" {
+			writeError(w, 403, "Administrators can change their password only from the home network")
 			return
 		}
 		if strings.HasPrefix(r.URL.Path, "/api/account") || strings.HasPrefix(r.URL.Path, "/api/admin/") {

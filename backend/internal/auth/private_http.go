@@ -13,7 +13,9 @@ func PrivateHTTPEnabled() bool {
 	return os.Getenv("HERMES_PRIVATE_HTTP") == "1"
 }
 
-func privateNetworkIP(value string) bool {
+// PrivateNetworkIP reports whether an address belongs to a home network or a
+// Tailscale network.
+func PrivateNetworkIP(value string) bool {
 	ip := net.ParseIP(value)
 	if ip == nil {
 		return false
@@ -68,7 +70,7 @@ func PrivateHTTPOrigins() (map[string]struct{}, error) {
 			u.Fragment != "" || u.User != nil ||
 			u.Opaque != "" ||
 			strings.HasSuffix(u.Host, ":") ||
-			!privateNetworkIP(u.Hostname()) {
+			!PrivateNetworkIP(u.Hostname()) {
 
 			return nil, fmt.Errorf(
 				"private HTTP requires explicit private IP origins",
@@ -103,7 +105,7 @@ func GuardPrivateHTTP(
 		_, allowedHost := hosts[r.Host]
 
 		if err != nil ||
-			!privateNetworkIP(peer) ||
+			!PrivateNetworkIP(peer) ||
 			!allowedHost {
 
 			http.Error(w, "Private network access required", 403)

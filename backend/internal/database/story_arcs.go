@@ -235,6 +235,8 @@ func GetStoryArcForUser(ctx context.Context, userID string, db *sql.DB, name str
 		return StoryArc{}, err
 	}
 
+	slices.SortStableFunc(books, byTitleAndNumber)
+
 	placed := make(map[string]bool)
 
 	for _, issue := range list {
@@ -264,6 +266,18 @@ func GetStoryArcForUser(ctx context.Context, userID string, db *sql.DB, name str
 	}
 
 	return result, nil
+}
+
+// byTitleAndNumber puts #9 before #10.
+func byTitleAndNumber(a, b BookRecord) int {
+	left, leftNumber, _ := strings.Cut(strings.ToLower(a.Title), "#")
+	right, rightNumber, _ := strings.Cut(strings.ToLower(b.Title), "#")
+
+	if order := strings.Compare(left, right); order != 0 {
+		return order
+	}
+
+	return CompareIssueNumbers(leftNumber, rightNumber)
 }
 
 // booksByID loads the given comics by title. A version that another one

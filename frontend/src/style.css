@@ -500,3 +500,96 @@ input[type="range"] {
     animation: none !important;
   }
 }
+
+/* Choice of the next comic after the last page. */
+
+.next-comics {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  overflow-y: auto;
+  padding: 24px;
+  text-align: center;
+  background: #050505;
+  cursor: auto;
+}
+
+.next-comics > div {
+  width: min(760px, 100%);
+  margin: auto;
+}
+
+.next-comics h2 {
+  margin: 0 0 6px;
+  outline: none;
+}
+
+.next-comics p {
+  margin: 0 0 24px;
+  color: #a1a1aa;
+}
+
+.next-comics p[role="alert"] {
+  color: #f87171;
+}
+
+.next-comics-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 14px;
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+}
+
+.next-comics-choices button {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  text-align: left;
+}
+
+.next-comics-choices img {
+  flex: none;
+  width: 90px;
+  height: 135px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: #27272a;
+}
+
+.next-comics-choices span {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.next-comics-choices small {
+  color: #a1a1aa;
+}
+
+.next-comics-choices small:first-child {
+  color: #f5bd32;
+}
+
+.next-comics-choices strong {
+  margin-top: 4px;
+  font-size: 16px;
+}
+
+.next-comics-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.vertical-end {
+  padding: 40px 20px;
+  text-align: center;
+}

@@ -67,8 +67,20 @@ non-default port, without a path. Production mode requires HTTPS. Terminate TLS
 at your independently configured reverse proxy and expose frontend and `/api`
 under that same origin. Standalone builds compiled with the hermes_web build tag serve the
 embedded production frontend and API from the same executable.
-Hermes does not terminate TLS itself. Forwarded client-IP/scheme headers are deliberately not trusted.
-Rate limits use the direct connection IP, so proxy users share that limit.
+Hermes does not terminate TLS itself. With an HTTPS origin it reads the address of
+the browser from the last entry in `X-Forwarded-For`, which your proxy must add, and
+only from connections out of a private network. Sign-in attempts count per address
+(per /64 network with IPv6). Refused attempts are logged with their address; names
+without an account are not logged, because they may be passwords.
+
+### Reachable from the internet
+
+Set `HERMES_ADMIN_HOME_ONLY=1` to give administrators their rights only in the home
+network, which includes Tailscale. From elsewhere their sign-in is refused like a
+wrong password, and a session started at home can only read. If the proxy does not
+send `X-Forwarded-For`, this applies at home too. A home network that opens Hermes
+over its public IPv6 address also counts as elsewhere. Create a reader account for
+use on the road. Expose only the HTTPS port of the proxy, never the port of Hermes.
 
 For local development only:
 

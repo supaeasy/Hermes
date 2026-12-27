@@ -327,6 +327,15 @@ export function getStoryArc(name: string, signal?: AbortSignal) {
   return request<StoryArc>(`/api/story-arcs?name=${encodeURIComponent(name)}`, signal);
 }
 
+/** The comic that follows in a story arc or a series. */
+export type NextRead = { name: string; book: Book };
+
+/** Retrieves the comics that follow a book in its story arcs and its series. */
+export function getNextReads(id: string, signal?: AbortSignal) {
+  return request<{ arcs: NextRead[]; series: NextRead | null }>(
+    `/api/books/${encodeURIComponent(id)}/next`, signal);
+}
+
 /** Retrieves all files of the issue a book holds, itself included. */
 export function getBookVersions(id: string, signal?: AbortSignal) {
   return request<Book[]>(`/api/books/${encodeURIComponent(id)}/versions`, signal);

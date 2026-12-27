@@ -60,6 +60,8 @@
 .chronology-grid-cover {
   position: relative;
   display: block;
+  /* Older Safari does not stretch it inside a button. */
+  width: 100%;
   aspect-ratio: 2 / 3;
   border-radius: 8px;
   overflow: hidden;

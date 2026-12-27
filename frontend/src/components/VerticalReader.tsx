@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { pageUrl } from "../lib/api";
 
 /**
@@ -14,6 +14,8 @@ type Props = {
   } | null;
   zoom: number;
   onPageChange: (page: number) => void;
+  /** Shown below the last page. */
+  children?: ReactNode;
 };
 
 /**
@@ -27,6 +29,7 @@ export default function VerticalReader({
   navigation,
   zoom,
   onPageChange,
+  children,
 }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const [nearby, setNearby] = useState<Set<number>>(new Set());
@@ -258,6 +261,7 @@ export default function VerticalReader({
           </div>
         );
       })}
+      {children}
     </div>
   );
 }

@@ -99,6 +99,7 @@ func (a *API) registerPrivate(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/books/{id}", a.getBook)
 	mux.HandleFunc("DELETE /api/books/{id}", a.deleteVersion)
 	mux.HandleFunc("GET /api/books/{id}/versions", a.bookVersions)
+	mux.HandleFunc("GET /api/books/{id}/next", a.nextReads)
 	mux.HandleFunc("GET /api/books/{id}/candidates", a.matchCandidates)
 	mux.HandleFunc("GET /api/books/{id}/candidates/{issue}/similarity", a.matchSimilarity)
 	mux.HandleFunc("PUT /api/books/{id}/match", a.saveMatch)
@@ -260,6 +261,23 @@ func (a *API) getBook(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, 200, book)
+}
+
+// nextReads names the comics that follow in the story arcs and the series.
+func (a *API) nextReads(w http.ResponseWriter, r *http.Request) {
+	book, ok := a.findBook(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+
+	next, err := database.NextReadsForUser(r.Context(), userID(r), a.db, book.ID)
+	if err != nil {
+		log.Printf("Next comics: %v", err)
+		writeError(w, 500, "Unable to look up the next comics")
+		return
+	}
+
+	writeJSON(w, 200, next)
 }
 
 // cover delegates the cover endpoint to the thumbnail handler.
