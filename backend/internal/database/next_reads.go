@@ -36,7 +36,7 @@ func NextReadsForUser(ctx context.Context, userID string, db *sql.DB, id string)
 	}
 
 	for _, name := range arcs.books[id] {
-		arc, err := GetStoryArcForUser(ctx, userID, db, name)
+		arc, err := arcs.issues(ctx, userID, db, name)
 		if err != nil {
 			return result, err
 		}

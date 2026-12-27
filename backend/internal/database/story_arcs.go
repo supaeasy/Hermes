@@ -211,6 +211,11 @@ func GetStoryArcForUser(ctx context.Context, userID string, db *sql.DB, name str
 		return StoryArc{}, err
 	}
 
+	return arcs.issues(ctx, userID, db, name)
+}
+
+// issues returns one arc with the comics of the library.
+func (arcs storyArcs) issues(ctx context.Context, userID string, db *sql.DB, name string) (StoryArc, error) {
 	key := arcName(name)
 	list, listed := arcs.lists[key]
 	result := StoryArc{Name: strings.TrimSpace(name), Listed: listed, Issues: make([]StoryArcIssue, 0, len(list))}
