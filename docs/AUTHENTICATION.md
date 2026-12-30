@@ -63,7 +63,8 @@ does not reopen bootstrap, delete accounts, or modify reading progress.
 ## Server configuration
 
 Set `HERMES_PUBLIC_ORIGIN` to the exact browser origin, including scheme and any
-non-default port, without a path. Production mode requires HTTPS. Terminate TLS
+non-default port, without a path. Separate several HTTPS addresses with commas; every
+address has its own sign-in. Production mode requires HTTPS. Terminate TLS
 at your independently configured reverse proxy and expose frontend and `/api`
 under that same origin. Standalone builds compiled with the hermes_web build tag serve the
 embedded production frontend and API from the same executable.
@@ -81,6 +82,15 @@ wrong password, and a session started at home can only read. If the proxy does n
 send `X-Forwarded-For`, this applies at home too. A home network that opens Hermes
 over its public IPv6 address also counts as elsewhere. Create a reader account for
 use on the road. Expose only the HTTPS port of the proxy, never the port of Hermes.
+
+### Shared with guests over Tailscale
+
+Run Tailscale in a container of its own that serves only Hermes, and share that device.
+Guests then reach nothing else on your server. The
+[Docker repository](https://github.com/supaeasy/hermes-docker#sharing-over-tailscale)
+has a ready example. Add the address of the device to `HERMES_PUBLIC_ORIGIN` and create
+a reader account for every guest. With `HERMES_ADMIN_HOME_ONLY=1`, visitors through
+Tailscale Serve count as elsewhere, so administrators cannot sign in there.
 
 For local development only:
 

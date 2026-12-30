@@ -153,7 +153,7 @@ func (a *API) health(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, 200, map[string]any{
 		"status":       "ok",
-		"version":      "0.30.1",
+		"version":      "0.31.0",
 		"openArchives": a.cache.Count(),
 	})
 }

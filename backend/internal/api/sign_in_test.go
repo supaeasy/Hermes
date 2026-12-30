@@ -17,7 +17,7 @@ import (
 // Behind a proxy every visitor has own attempts, refusals are logged, and
 // administrators have no special rights outside the home network.
 func TestSignInBehindProxy(t *testing.T) {
-	t.Setenv("HERMES_PUBLIC_ORIGIN", "https://hermes.test")
+	t.Setenv("HERMES_PUBLIC_ORIGIN", "https://hermes.test, https://guests.test/")
 	t.Setenv("HERMES_DEV_HTTP", "")
 	t.Setenv("HERMES_ADMIN_HOME_ONLY", "1")
 
@@ -121,6 +121,37 @@ func TestSignInBehindProxy(t *testing.T) {
 		w := request(test.method, test.path, test.body, proxy, test.from, session, csrf)
 		if w.Code != test.status || !strings.Contains(w.Body.String(), test.want) {
 			t.Errorf("%s %s from %s: %d %s", test.method, test.path, test.from, w.Code, w.Body)
+		}
+	}
+
+	// Guests use a second address through Tailscale Serve, which names them. It
+	// signs readers in, but gives no administrator rights.
+	for _, test := range []struct {
+		user, origin, guest string
+		want                int
+	}{
+		{"reader", "https://guests.test", "guest@example.test", 200},
+		{"owner", "https://guests.test", "guest@example.test", 401},
+		{"owner", "https://hermes.test", "guest@example.test", 401},
+		{"owner", "https://hermes.test", "", 200},
+		{"reader", "https://other.test", "guest@example.test", 403},
+	} {
+		r := httptest.NewRequest("POST", "/api/auth/login",
+			strings.NewReader(`{"username":"`+test.user+`","password":"synthetic-password"}`))
+		r.RemoteAddr = proxy
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Origin", test.origin)
+		r.Header.Set("X-Forwarded-For", "100.70.20.11")
+
+		if test.guest != "" {
+			r.Header.Set("Tailscale-User-Login", test.guest)
+		}
+
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+
+		if w.Code != test.want {
+			t.Errorf("%s from %s as %q: %d %s", test.user, test.origin, test.guest, w.Code, w.Body)
 		}
 	}
 

@@ -10,7 +10,7 @@ A fast, self-hosted comic and manga library built for your own hardware.
 *Fork of [Olivierleone/Hermes](https://github.com/Olivierleone/Hermes) that identifies German and English comics
 and places them in their reading orders. Docker image: [supaeasy/hermes-docker](https://github.com/supaeasy/hermes-docker).*
 
-![Version](https://img.shields.io/badge/HERMES-v0.30.1-F5C344?style=for-the-badge&labelColor=17171B)
+![Version](https://img.shields.io/badge/HERMES-v0.31.0-F5C344?style=for-the-badge&labelColor=17171B)
 ![Go](https://img.shields.io/badge/Go-Backend-00ADD8?style=for-the-badge&logo=go&logoColor=white&labelColor=17171B)
 ![React](https://img.shields.io/badge/React-Frontend-61DAFB?style=for-the-badge&logo=react&labelColor=17171B)
 ![SQLite](https://img.shields.io/badge/SQLite-Database-003B57?style=for-the-badge&logo=sqlite&logoColor=white&labelColor=17171B)
@@ -369,7 +369,7 @@ Backend configuration is provided through environment variables. The SQLite data
 | `HERMES_BACKGROUND_WORKERS` | `2` | Background generation workers, from 1 to 8. |
 | `HERMES_COVER_WORKERS` | `4` | Maximum concurrent thumbnail generation operations, from 1 to 8. |
 | `HERMES_COVER_DECODER` | Native Go decoder | Set to `turbo` to opt into the external JPEG decoder. |
-| `HERMES_PUBLIC_ORIGIN` | `https://localhost` | Exact address in the browser, without a path. |
+| `HERMES_PUBLIC_ORIGIN` | `https://localhost` | Exact address in the browser, without a path. Separate several HTTPS addresses with commas. |
 | `HERMES_ADMIN_HOME_ONLY` | Unset | Set to `1` if Hermes is reachable from the internet: administrators then have their rights only in the home network. See [Authentication](docs/AUTHENTICATION.md#reachable-from-the-internet). |
 | `HERMES_PRIVATE_HTTP` | Unset | Set to `1` to allow plain HTTP with a private IP address. See [Authentication](docs/AUTHENTICATION.md#explicit-private-network-http-mode). |
 | `HERMES_ARTWORK_DIR` | `artwork` beside the cover cache | Covers chosen or uploaded by hand. Keep it on persistent storage. |

@@ -32,7 +32,6 @@ func identity(r *http.Request) auth.Identity {
 type authHTTP struct {
 	origins  map[string]struct{}
 	db       *sql.DB
-	origin   string
 	secure   bool
 	cookie   string
 	mu       sync.Mutex
@@ -69,6 +68,8 @@ func (h *authHTTP) client(r *http.Request) (address string, home bool) {
 }
 
 // restricted reports whether an administrator is outside the home network.
+// Tailscale Serve is open to invited guests, so it counts as outside. It sets the
+// header itself, and a visitor who adds one only loses rights.
 func (h *authHTTP) restricted(r *http.Request, role string) bool {
 	if !h.adminHomeOnly || role != "admin" {
 		return false
@@ -76,24 +77,32 @@ func (h *authHTTP) restricted(r *http.Request, role string) bool {
 
 	_, home := h.client(r)
 
-	return !home
+	return !home || r.Header.Get("Tailscale-User-Login") != ""
 }
 
 // Register exposes public authentication routes and a deny-by-default private API.
 func (a *API) Register(mux *http.ServeMux) {
 	private := http.NewServeMux()
 	a.registerPrivate(private)
-	origin := strings.TrimRight(os.Getenv("HERMES_PUBLIC_ORIGIN"), "/")
-	if origin == "" {
-		origin = "https://localhost"
+	configured := os.Getenv("HERMES_PUBLIC_ORIGIN")
+	if configured == "" {
+		configured = "https://localhost"
 	}
-	u, err := url.Parse(origin)
 	secure := os.Getenv("HERMES_DEV_HTTP") != "1" && !auth.PrivateHTTPEnabled()
-	valid := err == nil && u.Host != "" && u.Path == "" && u.RawQuery == "" && u.Fragment == "" && u.User == nil && ((secure && u.Scheme == "https") || (!secure && u.Scheme == "http" && (u.Hostname() == "localhost" || net.ParseIP(u.Hostname()).IsLoopback())))
-	var privateOrigins map[string]struct{}
+	valid := true
+	origins := make(map[string]struct{})
+	for _, origin := range strings.Split(configured, ",") {
+		origin = strings.TrimRight(strings.TrimSpace(origin), "/")
+		u, err := url.Parse(origin)
+		if err != nil || u.Host == "" || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil || !((secure && u.Scheme == "https") || (!secure && u.Scheme == "http" && (u.Hostname() == "localhost" || net.ParseIP(u.Hostname()).IsLoopback()))) {
+			valid = false
+			break
+		}
+		origins[origin] = struct{}{}
+	}
 	if auth.PrivateHTTPEnabled() {
 		var privateErr error
-		privateOrigins, privateErr = auth.PrivateHTTPOrigins()
+		origins, privateErr = auth.PrivateHTTPOrigins()
 		valid = privateErr == nil
 	}
 	if !valid {
@@ -102,8 +111,7 @@ func (a *API) Register(mux *http.ServeMux) {
 		})
 		return
 	}
-	h := &authHTTP{db: a.db, origin: origin, secure: secure, cookie: "__Host-hermes", attempts: make(map[string][]time.Time)}
-	h.origins = privateOrigins
+	h := &authHTTP{db: a.db, origins: origins, secure: secure, cookie: "__Host-hermes", attempts: make(map[string][]time.Time)}
 	h.adminHomeOnly = os.Getenv("HERMES_ADMIN_HOME_ONLY") == "1"
 	if h.adminHomeOnly {
 		log.Println("Administrators have their rights only in the home network")
@@ -113,6 +121,7 @@ func (a *API) Register(mux *http.ServeMux) {
 	} else if !secure {
 		h.cookie = "hermes_dev"
 	}
+	var err error
 	h.dummy, err = auth.HashPassword("unavailable-account-password")
 	if err != nil {
 		mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { writeError(w, 503, "Authentication unavailable") })
@@ -146,12 +155,8 @@ func (h *authHTTP) setCookie(w http.ResponseWriter, token string) {
 	http.SetCookie(w, &http.Cookie{Name: h.cookie, Value: token, Path: "/", HttpOnly: true, Secure: h.secure, SameSite: http.SameSiteStrictMode, MaxAge: max})
 }
 func (h *authHTTP) originOK(r *http.Request) bool {
-	origin := r.Header.Get("Origin")
-	if h.origins != nil {
-		_, ok := h.origins[origin]
-		return ok
-	}
-	return origin == h.origin
+	_, ok := h.origins[r.Header.Get("Origin")]
+	return ok
 }
 func decodeAuth(w http.ResponseWriter, r *http.Request, v any) bool {
 	if strings.Split(r.Header.Get("Content-Type"), ";")[0] != "application/json" {
