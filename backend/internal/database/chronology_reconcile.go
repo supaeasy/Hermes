@@ -366,6 +366,10 @@ VALUES (?)
 		}
 	}
 
+	if err := reconcileContainedBooks(tx); err != nil {
+		return 0, err
+	}
+
 	if err := reconcileCBLMatches(tx); err != nil {
 		return 0, err
 	}

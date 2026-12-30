@@ -105,6 +105,7 @@ The screenshots were taken with v0.6.0 and show a development library. Comic art
 - Add Hermes to the home screen of an iPad or iPhone to read in fullscreen without the close button that Safari shows (Share, then "Add to Home Screen").
 - Smooth page transitions, nearby-page prefetching and saved progress.
 - Continue Reading, with buttons to mark comics in progress as read or unread.
+- Finishing a translation or a collection also marks the original issues in your library as read.
 - Several files of the same issue form a stack: choose the version to read. Administrators can delete the ones not needed.
 - Administrators can delete a comic from its menu.
 - The series list can be limited to the series you have started, the last read one first.

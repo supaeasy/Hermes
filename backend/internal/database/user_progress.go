@@ -46,10 +46,10 @@ func SaveProgressForUser(userID string, db *sql.DB, bookID string, page int, com
 		return err
 	}
 
-	// An issue is read, whichever version was open.
+	// An issue is read, whichever version or collection was open.
 	_, err = db.Exec(`INSERT INTO user_reading_progress(user_id,book_id,current_page,completed,updated_at)
- SELECT ?,id,1,1,unixepoch() FROM books WHERE id<>? AND id IN `+sameVersions()+`
- ON CONFLICT(user_id,book_id) DO UPDATE SET completed=1`, userID, bookID, bookID)
+ SELECT ?,id,1,1,unixepoch() FROM books WHERE id<>? AND (id IN `+sameVersions()+` OR id IN `+containedBooks()+`)
+ ON CONFLICT(user_id,book_id) DO UPDATE SET completed=1`, userID, bookID, bookID, bookID, bookID)
 	return err
 }
 func MarkCompletedForUser(userID string, db *sql.DB, bookID string) error {
@@ -64,6 +64,15 @@ func MarkCompletedForUser(userID string, db *sql.DB, bookID string) error {
 	return SaveProgressForUser(userID, db, bookID, page, true)
 }
 func ResetProgressForUser(userID string, db *sql.DB, bookID string) error {
-	_, err := db.Exec(`DELETE FROM user_reading_progress WHERE user_id=? AND (book_id=? OR book_id IN `+sameVersions()+`)`, userID, bookID, bookID)
+	if _, err := db.Exec(`DELETE FROM user_reading_progress WHERE user_id=? AND (book_id=? OR book_id IN `+sameVersions()+`)`, userID, bookID, bookID); err != nil {
+		return err
+	}
+
+	// Its contents were read only as part of it: they were never opened,
+	// and no other finished collection contains them.
+	_, err := db.Exec(`DELETE FROM user_reading_progress
+ WHERE user_id=? AND current_page=1 AND completed=1 AND book_id IN `+containedBooks()+`
+ AND book_id NOT IN (SELECT c.book_id FROM contained_books c JOIN user_reading_progress p ON p.book_id=c.collection_id
+  WHERE p.user_id=? AND p.completed=1)`, userID, bookID, bookID, userID)
 	return err
 }

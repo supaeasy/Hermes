@@ -75,6 +75,14 @@ CREATE TABLE IF NOT EXISTS collected_edition_issues (
         ON DELETE CASCADE
 ) WITHOUT ROWID;
 
+-- Comics of their own that are also part of a collection.
+CREATE TABLE IF NOT EXISTS contained_books (
+    collection_id TEXT NOT NULL REFERENCES books(id) ON UPDATE CASCADE ON DELETE CASCADE,
+    book_id TEXT NOT NULL REFERENCES books(id) ON UPDATE CASCADE ON DELETE CASCADE,
+
+    PRIMARY KEY(collection_id, book_id)
+) WITHOUT ROWID;
+
 CREATE INDEX IF NOT EXISTS idx_collected_issues_match
 ON collected_edition_issues(match_key);
 
