@@ -3665,6 +3665,19 @@ button.library-brand:focus-visible {
   font-weight: 600;
 }
 
+.version-row[data-suggested] {
+  background: var(--theme-selected);
+}
+
+.match-details > .match-suggested {
+  color: var(--theme-accent);
+  font-weight: 600;
+}
+
+.match-details > .match-page {
+  width: 110px;
+}
+
 .match-cover-missing {
   display: grid;
   place-items: center;

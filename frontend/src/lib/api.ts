@@ -700,6 +700,8 @@ export type CoverRecognitionResult = {
   startYear: number | null;
   distance: number;
   reason: string;
+  /** Issue the intensive check suggests, 0 if none. Series etc. name it. */
+  suggestedIssue: number;
   contents: string;
 };
 
@@ -764,6 +766,8 @@ export type MatchCandidate = {
   publisher: string;
   date: string;
   language: string;
+  /** Page whose cover the intensive check found to be this issue, or 0. */
+  suggestedPage: number;
 };
 
 export type MatchSimilarity = "same" | "similar" | "different";
@@ -819,6 +823,14 @@ export function controlCoverRecognition(
   return libraryRequest<CoverRecognitionStatus>(
     `/api/covers/recognition/${action}`,
     { method: "POST" }
+  );
+}
+
+/** Turns down the suggestion of the intensive check. */
+export function rejectSuggestion(bookId: string) {
+  return libraryRequest<CoverRecognitionStatus>(
+    `/api/covers/recognition/intensive?book=${encodeURIComponent(bookId)}`,
+    { method: "DELETE" }
   );
 }
 

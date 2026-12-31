@@ -8,6 +8,8 @@ import {
   getBook,
   getMatchCandidates,
   getMatchSimilarity,
+  pageUrl,
+  rejectSuggestion,
   type Book,
   type MatchCandidate,
   type MatchSimilarity,
@@ -30,18 +32,19 @@ export function candidateLabel(issue: MatchCandidate): string {
 }
 
 /** One catalog issue with its published cover, loaded when in view. */
-export function CandidateRow({ bookId, issue, busy, onAssign }: {
+export function CandidateRow({ bookId, issue, busy, onAssign, onReject }: {
   bookId: string;
   issue: MatchCandidate;
   busy: boolean;
   onAssign: () => void;
+  onReject: () => void;
 }) {
   const [failed, setFailed] = useState(false);
   const [similarity, setSimilarity] = useState<MatchSimilarity | null>(null);
   const year = Number(issue.date.slice(0, 4));
 
   return (
-    <li className="version-row">
+    <li className="version-row" data-suggested={issue.suggestedPage > 0 || undefined}>
       {failed ? (
         <div className="match-cover-missing">Cover unavailable</div>
       ) : (
@@ -61,20 +64,31 @@ export function CandidateRow({ bookId, issue, busy, onAssign }: {
       )}
 
       <div className="match-details">
+        {issue.suggestedPage > 0 && <span className="match-suggested">Suggested by the intensive check</span>}
         <strong translate="no">{candidateLabel(issue)}</strong>
         {issue.title && <span translate="no">{issue.title}</span>}
         <span>
           <span translate="no">{[issue.publisher, year || ""].filter(Boolean).join(", ")}</span>
           {issue.language && <> &middot; <span>{issue.language === "de" ? "German" : "English"}</span></>}
         </span>
-        {similarity && (
+        {issue.suggestedPage > 0 ? (
+          <>
+            <span>Fits page {issue.suggestedPage} of your comic</span>
+            {issue.suggestedPage > 1 && (
+              <img className="match-page" src={pageUrl(bookId, issue.suggestedPage)} alt="" />
+            )}
+          </>
+        ) : similarity && (
           <span className="match-similarity" data-kind={similarity}>{SIMILARITY[similarity]}</span>
         )}
 
         <div className="version-actions">
           <button type="button" className="browse-library" disabled={busy} onClick={onAssign}>
-            Assign this issue
+            {issue.suggestedPage > 0 ? "Yes, this is it" : "Assign this issue"}
           </button>
+          {issue.suggestedPage > 0 && (
+            <button type="button" disabled={busy} onClick={onReject}>No, does not fit</button>
+          )}
         </div>
       </div>
     </li>
@@ -98,6 +112,7 @@ export default function MatchDialog({ bookId, file, onClose, onSaved }: {
   const [candidates, setCandidates] = useState<MatchCandidate[] | null>(null);
   const [own, setOwn] = useState(false);
   const [assigned, setAssigned] = useState("");
+  const [rejected, setRejected] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -152,6 +167,21 @@ export default function MatchDialog({ bookId, file, onClose, onSaved }: {
     }
   }
 
+  async function reject(issueId: number) {
+    setBusy(true);
+    setError("");
+
+    try {
+      await rejectSuggestion(bookId);
+      setRejected(true);
+      setCandidates(list => list && list.filter(issue => issue.issueId !== issueId));
+    } catch (failure) {
+      setError(messageOf(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function assignOwn(entry: OwnSeries) {
     const number = entry.number.trim();
     const label = seriesLabel({ name: entry.series.trim(), startYear: entry.startYear });
@@ -160,7 +190,7 @@ export default function MatchDialog({ bookId, file, onClose, onSaved }: {
 
   function close() {
     if (busy) return;
-    if (assigned) onSaved();
+    if (assigned || rejected) onSaved();
     onClose();
   }
 
@@ -235,6 +265,7 @@ export default function MatchDialog({ bookId, file, onClose, onSaved }: {
                   issue={issue}
                   busy={busy}
                   onAssign={() => void assign(() => assignMatch(bookId, issue.issueId), candidateLabel(issue))}
+                  onReject={() => void reject(issue.issueId)}
                 />
               ))}
             </ul>

@@ -278,7 +278,8 @@ export default function CoverRecognitionSettings() {
                 {view === "unmatched" && (
                   <p>
                     The intensive check compares the first 6 pages with more covers and
-                    also accepts similar titles. It only runs when you start it.
+                    also accepts similar titles. It only runs when you start it, and you decide
+                    on its suggestions.
                   </p>
                 )}
                 <ul className="recognition-results">
@@ -288,22 +289,28 @@ export default function CoverRecognitionSettings() {
                       <strong>
                         {view === "matched"
                           ? [issueLabel(result), result.publisher].filter(Boolean).join(", ")
-                          : REASONS[result.reason] ?? "Not identified"}
+                          : result.suggestedIssue > 0
+                            ? "Suggestion found, please confirm"
+                            : REASONS[result.reason] ?? "Not identified"}
                       </strong>
+                      {result.suggestedIssue > 0 && (
+                        <span translate="no">
+                          {[issueLabel(result), result.publisher].filter(Boolean).join(", ")}
+                        </span>
+                      )}
                       {result.reason === "name" && (
                         <span>Identified by name, because this cover is not published</span>
-                      )}
-                      {view === "matched" && result.reason === "intensive" && (
-                        <span>Found by the intensive check, please compare</span>
                       )}
                       {result.reason === "manual" && <span>Assigned by hand</span>}
                       {result.reason === "own" && <span>Own series</span>}
                       {result.contents && <span>Contains {result.contents}</span>}
                       <div className="generation-actions">
                         <button type="button" onClick={() => setMatching(result)}>
-                          {view === "matched" ? "Change issue" : "Assign an issue"}
+                          {view === "matched"
+                            ? "Change issue"
+                            : result.suggestedIssue > 0 ? "View suggestion" : "Assign an issue"}
                         </button>
-                        {view === "unmatched" && result.reason !== "range" && (
+                        {view === "unmatched" && result.reason !== "range" && !result.suggestedIssue && (
                           <button
                             type="button"
                             disabled={busy || status.intensive.includes(result.bookId)}

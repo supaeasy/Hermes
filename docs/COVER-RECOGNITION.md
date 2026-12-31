@@ -26,9 +26,10 @@ one by one or all together. This never starts by itself. It
   requests per comic.
 
 Later pages must fit more closely than the first one, and those of a translation only count for
-issues in its language, because it shows the covers of its originals inside. Comics found this way
-come first in the list of identified ones, so that you can compare them. The queue is lost when
-Hermes restarts. Collections of several issues are not checked.
+issues in its language, because it shows the covers of its originals inside. The result is only a
+suggestion: it comes first in the list of unidentified comics, next to the page that fits, and
+nothing is assigned until you confirm it. The queue is lost when Hermes restarts, suggestions are
+kept. Collections of several issues are not checked.
 
 ## Assigning an issue by hand
 

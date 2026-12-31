@@ -13,7 +13,7 @@ const status = {
 
 const result = {
   bookId: "a", file: "a.cbr", series: "Lobo", number: "1",
-  publisher: "Dino Verlag", startYear: 1997, distance: 16, reason: "", contents: "",
+  publisher: "Dino Verlag", startYear: 1997, distance: 16, reason: "", suggestedIssue: 0, contents: "",
 };
 
 describe("cover recognition labels", () => {
