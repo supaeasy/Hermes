@@ -117,7 +117,8 @@ func intensiveQuery(relativePath string) query {
 	folder := path.Dir(relativePath)
 
 	q := choiceQuery(relativePath)
-	if len(q.tokens) == 0 {
+	if !wordPattern.MatchString(strings.Join(q.tokens, " ")) {
+		// A file such as "02.cbr" is named by its folder.
 		q = choiceQuery(path.Base(folder) + " " + path.Base(relativePath))
 	}
 
