@@ -16,6 +16,8 @@ type coverGenerationStatus struct {
 	Paused        bool `json:"paused"`
 	ReaderBusy    bool `json:"readerBusy"`
 	ActiveReaders int  `json:"activeReaders"`
+
+	Failures []database.CoverFailure `json:"failures"`
 }
 
 // getCoverGenerationStatus reports current background
@@ -33,11 +35,19 @@ func (a *API) getCoverGenerationStatus(
 		return
 	}
 
+	failures, err := database.ListCoverFailures(a.db)
+	if err != nil {
+		log.Printf("Cover generation failures: %v", err)
+		writeError(w, 500, "Unable to retrieve generation statistics")
+		return
+	}
+
 	writeJSON(w, 200, coverGenerationStatus{
 		CoverQueueStats: stats,
 		Paused:          coverqueue.Generation.Paused(),
 		ReaderBusy:      activity.Reader.Busy(),
 		ActiveReaders:   activity.Reader.Active(),
+		Failures:        failures,
 	})
 }
 

@@ -7,6 +7,13 @@ import {
 } from "../lib/api";
 import type { CoverGenerationStats } from "../lib/api";
 
+/** Explains the usual reason in plain words and keeps any other as it is. */
+export function failureText(error: string): string {
+  return error === "unrecognized archive signature"
+    ? "The file is damaged or is not a CBZ, CBR or PDF."
+    : error;
+}
+
 /**
  * Displays live cover queue progress and manual generation
  * controls using the application's selected theme.
@@ -222,6 +229,23 @@ export default function CoverGenerationSettings() {
               </p>
             )}
           </div>
+
+          {stats.failures.length > 0 && (
+            <div className="generation-panel">
+              <h3>Comics without a cover</h3>
+              {stats.failed > stats.failures.length && (
+                <p>Only the latest 100 are listed.</p>
+              )}
+              <ul className="recognition-results">
+                {stats.failures.map(failure => (
+                  <li key={failure.bookId}>
+                    <strong translate="no">{failure.file}</strong>
+                    <span>{failureText(failure.error)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <div className="generation-panel">
             <h3>Reader priority</h3>

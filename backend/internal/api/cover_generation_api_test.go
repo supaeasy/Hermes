@@ -105,6 +105,19 @@ func TestGenerationRetryAPI(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	var status coverGenerationStatus
+
+	if err := json.Unmarshal(
+		libraryRequest(t, mux, "GET", "/api/covers/status", nil, 200).Body.Bytes(), &status,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(status.Failures) != 1 || status.Failures[0].BookID != book.ID ||
+		status.Failures[0].File != book.RelativePath || status.Failures[0].Error != "test failure" {
+		t.Fatalf("failed comic was not named: %+v", status.Failures)
+	}
+
 	response := libraryRequest(
 		t, mux, "POST", "/api/covers/retry", nil, 200,
 	)

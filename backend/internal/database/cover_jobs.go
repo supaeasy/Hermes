@@ -297,6 +297,49 @@ type CoverQueueStats struct {
 	Failed    int64 `json:"failed"`
 }
 
+// CoverFailure names a comic whose cover could not be generated.
+type CoverFailure struct {
+	BookID string `json:"bookId"`
+	File   string `json:"file"`
+	Error  string `json:"error"`
+}
+
+// ListCoverFailures returns the latest failed jobs of the archives
+// counted by GetCoverQueueStats.
+// shortcut: 100 entries, page the list if a library ever fails in bulk.
+func ListCoverFailures(db *sql.DB) ([]CoverFailure, error) {
+	rows, err := db.Query(`
+SELECT b.id, b.relative_path, j.last_error
+FROM cover_jobs j
+JOIN books b ON b.id = j.book_id
+WHERE j.status = 'failed'
+  AND b.available = 1
+  AND b.modified = j.modified
+  AND b.size = j.size
+  AND lower(b.format) IN ('cbz', 'cbr', 'pdf')
+ORDER BY j.updated_at DESC, b.relative_path
+LIMIT 100
+`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	failures := make([]CoverFailure, 0)
+
+	for rows.Next() {
+		var f CoverFailure
+
+		if err := rows.Scan(&f.BookID, &f.File, &f.Error); err != nil {
+			return nil, err
+		}
+
+		failures = append(failures, f)
+	}
+
+	return failures, rows.Err()
+}
+
 // GetCoverQueueStats retrieves current generation statistics
 // using a single database query.
 //

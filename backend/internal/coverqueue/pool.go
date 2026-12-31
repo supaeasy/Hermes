@@ -166,8 +166,8 @@ func (p *Pool) process(job database.CoverJob) {
 
 	if err != nil {
 		log.Printf(
-			"Cover job %d failed: %v",
-			job.ID, err,
+			"Cover of %s failed: %v",
+			originalJob.Path, err,
 		)
 
 		if updateErr := database.FailCoverJob(

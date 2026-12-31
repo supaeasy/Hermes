@@ -621,6 +621,8 @@ export type CoverGenerationStats = {
   paused: boolean;
   readerBusy: boolean;
   activeReaders: number;
+  /** The latest comics without a cover, at most 100. */
+  failures: { bookId: string; file: string; error: string }[];
 };
 
 /**
