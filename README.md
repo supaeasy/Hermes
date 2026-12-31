@@ -10,7 +10,7 @@ A fast, self-hosted comic and manga library built for your own hardware.
 *Fork of [Olivierleone/Hermes](https://github.com/Olivierleone/Hermes) that identifies German and English comics
 and places them in their reading orders. Docker image: [supaeasy/hermes-docker](https://github.com/supaeasy/hermes-docker).*
 
-![Version](https://img.shields.io/badge/HERMES-v0.33.3-F5C344?style=for-the-badge&labelColor=17171B)
+![Version](https://img.shields.io/badge/HERMES-v0.34.0-F5C344?style=for-the-badge&labelColor=17171B)
 ![Go](https://img.shields.io/badge/Go-Backend-00ADD8?style=for-the-badge&logo=go&logoColor=white&labelColor=17171B)
 ![React](https://img.shields.io/badge/React-Frontend-61DAFB?style=for-the-badge&logo=react&labelColor=17171B)
 ![SQLite](https://img.shields.io/badge/SQLite-Database-003B57?style=for-the-badge&logo=sqlite&logoColor=white&labelColor=17171B)
@@ -37,7 +37,7 @@ Built with Go, SQLite, React and TypeScript, Hermes works with existing media di
 
 Based on Hermes v0.6.0. The [release notes](https://github.com/supaeasy/Hermes/releases) list every change.
 
-- **[Cover recognition](docs/COVER-RECOGNITION.md):** compares the first page with covers of the Grand Comics Database and fills in series, number, publisher, year and language. Comics it cannot identify are assigned by hand from a list of similar issues.
+- **[Cover recognition](docs/COVER-RECOGNITION.md):** compares the first page with covers of the Grand Comics Database and fills in series, number, publisher, year and language. Comics it cannot identify get an intensive check on request, or are assigned by hand from a list of similar issues.
 - **Originals inside translations and collections:** a German issue or a trade paperback counts as the American issues it contains, in reading orders, timelines and realities.
 - **[Databases](docs/DATABASES.md) from the settings:** the comic catalog and community reading lists are downloaded and updated in Hermes.
 - **New timeline:** a grid, and a line map with one line per series, story arcs and all issues behind each point.

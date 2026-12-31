@@ -8,7 +8,7 @@ import {
 const status = {
   total: 3, matched: 1, unmatched: 1, pending: 1, state: "idle" as const,
   linkable: 0, linked: 0, linkPending: 0,
-  current: "", message: "", waitSeconds: 0, login: true,
+  current: "", message: "", waitSeconds: 0, login: true, intensive: [],
 };
 
 const result = {
@@ -31,5 +31,6 @@ describe("cover recognition labels", () => {
   it("leaves out unknown parts of an issue", () => {
     expect(issueLabel(result)).toBe("Lobo (1997) #1");
     expect(issueLabel({ ...result, startYear: null, number: "" })).toBe("Lobo");
+    expect(issueLabel({ ...result, series: "", reason: "intensive" })).toBe("Not found by the intensive check either");
   });
 });

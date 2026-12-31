@@ -686,6 +686,8 @@ export type CoverRecognitionStatus = {
   message: string;
   waitSeconds: number;
   login: boolean;
+  /** Ids of the comics waiting for the intensive check. */
+  intensive: string[];
 };
 
 /** One identified comic, or one that needs attention. */
@@ -816,6 +818,14 @@ export function controlCoverRecognition(
 ) {
   return libraryRequest<CoverRecognitionStatus>(
     `/api/covers/recognition/${action}`,
+    { method: "POST" }
+  );
+}
+
+/** Compares more pages and similar titles for one comic or all unidentified. */
+export function checkIntensively(bookId = "") {
+  return libraryRequest<CoverRecognitionStatus>(
+    `/api/covers/recognition/intensive?book=${encodeURIComponent(bookId)}`,
     { method: "POST" }
   );
 }

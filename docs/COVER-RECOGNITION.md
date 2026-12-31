@@ -15,6 +15,21 @@ How it works:
 4. Translated comics join the DC or Marvel universe through the originals they reprint according
    to the catalog, or through an original series with the same title.
 
+## Intensive check
+
+Comics that were not identified can be checked more thoroughly under Settings → Cover Recognition,
+one by one or all together. This never starts by itself. It
+
+- compares the first six pages, since a variant cover often follows the first one,
+- accepts titles that share only a part of the words and takes publisher and language from the folder,
+- compares up to 16 candidates and 40 covers of each, instead of 8 and 12. That costs up to 16 GCD
+  requests per comic.
+
+Later pages must fit more closely than the first one, and those of a translation only count for
+issues in its language, because it shows the covers of its originals inside. Comics found this way
+come first in the list of identified ones, so that you can compare them. The queue is lost when
+Hermes restarts. Collections of several issues are not checked.
+
 ## Assigning an issue by hand
 
 Administrators can choose the issue of any comic: under Settings → Cover Recognition, or with

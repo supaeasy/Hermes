@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import MatchDialog from "./MatchDialog";
 import {
+  checkIntensively,
   controlCoverRecognition,
   getCoverRecognition,
   getCoverRecognitionResults,
@@ -14,6 +15,7 @@ const REASONS: Record<string, string> = {
   range: "Collection of several issues",
   title: "Title or number not found in the catalog",
   cover: "No published cover looks the same",
+  intensive: "Not found by the intensive check either",
 };
 
 /** Describes the live worker state in a few words. */
@@ -85,6 +87,7 @@ export default function CoverRecognitionSettings() {
 
   // Reload the visible list only when its count changes.
   const count = status?.[view];
+  const queued = status?.intensive.length;
 
   useEffect(() => {
     if (count === undefined) return;
@@ -100,14 +103,14 @@ export default function CoverRecognitionSettings() {
       });
 
     return () => controller.abort();
-  }, [view, count, reload]);
+  }, [view, count, queued, reload]);
 
-  async function control(action: "pause" | "resume" | "retry") {
+  async function control(request: () => Promise<CoverRecognitionStatus>) {
     setBusy(true);
     setError("");
 
     try {
-      setStatus(await controlCoverRecognition(action));
+      setStatus(await request());
     } catch (e) {
       setError(String(e));
     } finally {
@@ -186,6 +189,10 @@ export default function CoverRecognitionSettings() {
               </p>
             )}
 
+            {status.intensive.length > 0 && (
+              <p>Waiting for the intensive check: {status.intensive.length}</p>
+            )}
+
             {status.state === "waiting" && (
               <p>
                 {status.message}. Continues in {waitLabel(status.waitSeconds)}.
@@ -204,9 +211,9 @@ export default function CoverRecognitionSettings() {
                 type="button"
                 className="library-dialog-primary"
                 disabled={busy}
-                onClick={() => void control(
+                onClick={() => void control(() => controlCoverRecognition(
                   status.state === "paused" ? "resume" : "pause"
-                )}
+                ))}
               >
                 {status.state === "paused" ? "Start recognition" : "Pause recognition"}
               </button>
@@ -215,7 +222,7 @@ export default function CoverRecognitionSettings() {
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => void control("resume")}
+                  onClick={() => void control(() => controlCoverRecognition("resume"))}
                 >
                   Continue now
                 </button>
@@ -224,9 +231,17 @@ export default function CoverRecognitionSettings() {
               <button
                 type="button"
                 disabled={busy || status.unmatched === 0}
-                onClick={() => void control("retry")}
+                onClick={() => void control(() => controlCoverRecognition("retry"))}
               >
                 Check unidentified again
+              </button>
+
+              <button
+                type="button"
+                disabled={busy || status.unmatched === 0}
+                onClick={() => void control(checkIntensively)}
+              >
+                Intensive check for all
               </button>
             </div>
           </div>
@@ -260,6 +275,12 @@ export default function CoverRecognitionSettings() {
                     ? "The least similar covers come first."
                     : "Choose the right issue from similar ones, or search the catalog."}
                 </p>
+                {view === "unmatched" && (
+                  <p>
+                    The intensive check compares the first 6 pages with more covers and
+                    also accepts similar titles. It only runs when you start it.
+                  </p>
+                )}
                 <ul className="recognition-results">
                   {results.map(result => (
                     <li key={result.bookId}>
@@ -272,12 +293,26 @@ export default function CoverRecognitionSettings() {
                       {result.reason === "name" && (
                         <span>Identified by name, because this cover is not published</span>
                       )}
+                      {view === "matched" && result.reason === "intensive" && (
+                        <span>Found by the intensive check, please compare</span>
+                      )}
                       {result.reason === "manual" && <span>Assigned by hand</span>}
                       {result.reason === "own" && <span>Own series</span>}
                       {result.contents && <span>Contains {result.contents}</span>}
-                      <button type="button" onClick={() => setMatching(result)}>
-                        {view === "matched" ? "Change issue" : "Assign an issue"}
-                      </button>
+                      <div className="generation-actions">
+                        <button type="button" onClick={() => setMatching(result)}>
+                          {view === "matched" ? "Change issue" : "Assign an issue"}
+                        </button>
+                        {view === "unmatched" && result.reason !== "range" && (
+                          <button
+                            type="button"
+                            disabled={busy || status.intensive.includes(result.bookId)}
+                            onClick={() => void control(() => checkIntensively(result.bookId))}
+                          >
+                            {status.intensive.includes(result.bookId) ? "Queued" : "Intensive check"}
+                          </button>
+                        )}
+                      </div>
                     </li>
                   ))}
                 </ul>
