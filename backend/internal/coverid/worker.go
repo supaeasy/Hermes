@@ -33,6 +33,7 @@ const (
 
 	// Bounds the requests spent on one comic.
 	maxCandidates = 8
+	maxCovers     = 12
 )
 
 // Worker identifies comics one after another in the background.
@@ -45,6 +46,11 @@ type Worker struct {
 	known   map[string]map[int64]bool
 	control control
 	read    textReader
+
+	// Comics waiting for the intensive check, the first is in progress.
+	intensiveMu       sync.Mutex
+	intensive         []string
+	intensiveFailures int
 
 	metronMu    sync.Mutex
 	metronError string
@@ -168,6 +174,10 @@ func (w *Worker) Run(ctx context.Context) {
 // position. Comics without a generated cover are skipped until
 // the next pass.
 func (w *Worker) step(ctx context.Context, after string) (string, error) {
+	if waiting := w.intensiveQueue(); len(waiting) > 0 {
+		return after, w.intensiveStep(ctx, waiting[0])
+	}
+
 	book, err := database.NextBookForCoverMatch(ctx, w.db, w.version, after)
 	if err != nil {
 		return after, err
@@ -189,17 +199,22 @@ func (w *Worker) step(ctx context.Context, after string) (string, error) {
 		return book.RelativePath, err
 	}
 
+	return book.RelativePath, w.save(ctx, book, match)
+}
+
+// save stores and logs the result of a check.
+func (w *Worker) save(ctx context.Context, book database.BookRecord, match database.CoverMatch) error {
 	match.BookID, match.Modified, match.Size = book.ID, book.Modified, book.Size
 	match.Version = w.version
 
 	if err := database.SaveCoverMatch(ctx, w.db, match); err != nil {
-		return book.RelativePath, err
+		return err
 	}
 
 	// Otherwise these count as still to be linked until all are identified.
 	if ownStories.MatchString(match.Series) {
 		if _, err := database.SetNoOriginals(ctx, w.db, book.ID); err != nil {
-			return book.RelativePath, err
+			return err
 		}
 	}
 
@@ -213,7 +228,7 @@ func (w *Worker) step(ctx context.Context, after string) (string, error) {
 		log.Printf("Cover recognition: no match for %q (%s)", book.RelativePath, match.Reason)
 	}
 
-	return book.RelativePath, nil
+	return nil
 }
 
 // localHashes reads the generated cover of a comic.
@@ -265,38 +280,10 @@ func (w *Worker) identify(ctx context.Context, name string, local []hash) (datab
 	title := strings.Join(q.tokens, " ")
 	ranked := q.rank(candidates, w.known[title])
 
-	var best *scored
-	var uncovered []offline.CoverCandidate
-	distance := maxDistance + 1
-	matchedScore := 0
-
-	for i := range ranked[:min(len(ranked), maxCandidates)] {
-		c := &ranked[i]
-
-		// Equally likely editions still have to be compared.
-		if best != nil && c.score < matchedScore {
-			break
-		}
-
-		covers, err := w.client.covers(ctx, c.SeriesID, c.Number)
-		if err != nil {
-			return match, err
-		}
-
-		if len(covers) == 0 {
-			uncovered = append(uncovered, c.CoverCandidate)
-		}
-
-		for _, published := range covers {
-			for _, own := range local {
-				if d := own.distance(published); d < distance {
-					if best == nil {
-						matchedScore = c.score
-					}
-					best, distance = c, d
-				}
-			}
-		}
+	best, distance, uncovered, err := w.compare(ctx, ranked[:min(len(ranked), maxCandidates)], maxCovers,
+		func(_ offline.CoverCandidate, published hash) int { return nearest(local, published) })
+	if err != nil {
+		return match, err
 	}
 
 	if best == nil {
@@ -317,6 +304,47 @@ func (w *Worker) identify(ctx context.Context, name string, local []hash) (datab
 	w.known[title][best.SeriesID] = true
 
 	return w.matchOf(ctx, best.CoverCandidate, distance)
+}
+
+// compare returns the candidate with the closest cover, nil if none is
+// close enough, and the candidates without a published one.
+func (w *Worker) compare(
+	ctx context.Context,
+	ranked []scored,
+	limit int,
+	distanceTo func(offline.CoverCandidate, hash) int,
+) (best *scored, distance int, uncovered []offline.CoverCandidate, err error) {
+	distance = maxDistance + 1
+	matchedScore := 0
+
+	for i := range ranked {
+		c := &ranked[i]
+
+		// Equally likely editions still have to be compared.
+		if best != nil && c.score < matchedScore {
+			break
+		}
+
+		covers, err := w.client.covers(ctx, c.SeriesID, c.Number, limit)
+		if err != nil {
+			return nil, 0, nil, err
+		}
+
+		if len(covers) == 0 {
+			uncovered = append(uncovered, c.CoverCandidate)
+		}
+
+		for _, published := range covers {
+			if d := distanceTo(c.CoverCandidate, published); d < distance {
+				if best == nil {
+					matchedScore = c.score
+				}
+				best, distance = c, d
+			}
+		}
+	}
+
+	return best, distance, uncovered, nil
 }
 
 func (w *Worker) matchOf(

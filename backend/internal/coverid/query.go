@@ -66,6 +66,8 @@ const (
 	reasonCover = "cover"
 	// Identified, but without comparing covers.
 	reasonName = "name"
+	// Checked again by hand with more pages and candidates.
+	reasonIntensive = "intensive"
 	// Chosen by an administrator.
 	reasonManual = database.ManualMatch
 )

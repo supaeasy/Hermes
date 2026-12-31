@@ -58,6 +58,19 @@ func choiceQuery(name string) query {
 	return q
 }
 
+// numbers returns the possible readings of the number.
+func (q query) numbers() []string {
+	var numbers []string
+
+	for _, number := range []string{q.number, q.decimal} {
+		if number != "" {
+			numbers = append(numbers, number)
+		}
+	}
+
+	return numbers
+}
+
 // Choices lists the catalog issues closest to a search or, without one,
 // to the name of the comic. It sends no requests.
 func (w *Worker) Choices(ctx context.Context, book database.BookRecord, search string) ([]Choice, error) {
@@ -70,14 +83,7 @@ func (w *Worker) Choices(ctx context.Context, book database.BookRecord, search s
 
 	q := choiceQuery(name)
 
-	var numbers []string
-	for _, number := range []string{q.number, q.decimal} {
-		if number != "" {
-			numbers = append(numbers, number)
-		}
-	}
-
-	candidates, err := w.provider.FindSimilarIssues(ctx, q.tokens, numbers)
+	candidates, err := w.provider.FindSimilarIssues(ctx, q.tokens, q.numbers())
 	if err != nil {
 		return nil, err
 	}
@@ -118,10 +124,8 @@ func Similarity(book database.BookRecord, issueID int64) (string, error) {
 	}
 
 	distance := 256
-	for _, own := range local {
-		for _, other := range publishedHashes(published) {
-			distance = min(distance, own.distance(other))
-		}
+	for _, other := range publishedHashes(published) {
+		distance = min(distance, nearest(local, other))
 	}
 
 	switch {

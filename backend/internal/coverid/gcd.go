@@ -21,8 +21,6 @@ import (
 const (
 	maxResponse    = 8 << 20
 	maxCoverPixels = 16_000_000
-	// Some issues have dozens of variant covers.
-	maxCovers = 12
 )
 
 // requestError is a failed request. A wait set by the server or
@@ -108,8 +106,8 @@ func (c *client) get(ctx context.Context, target string, login bool) ([]byte, er
 }
 
 // covers returns the hashes of an issue's published covers,
-// including variants.
-func (c *client) covers(ctx context.Context, seriesID int64, number string) ([]hash, error) {
+// including variants. Some issues have dozens, so limit bounds them.
+func (c *client) covers(ctx context.Context, seriesID int64, number string, limit int) ([]hash, error) {
 	target := c.base.JoinPath("api/v2/issues/")
 	target.RawQuery = url.Values{
 		"series": {strconv.FormatInt(seriesID, 10)},
@@ -135,7 +133,7 @@ func (c *client) covers(ctx context.Context, seriesID int64, number string) ([]h
 	var failed error
 
 	for i, issue := range list.Results {
-		if i == maxCovers {
+		if i == limit {
 			break
 		}
 

@@ -42,6 +42,17 @@ func (h hash) distance(other hash) int {
 	return total
 }
 
+// nearest returns the smallest distance to a published cover.
+func nearest(local []hash, published hash) int {
+	result := 256
+
+	for _, h := range local {
+		result = min(result, h.distance(published))
+	}
+
+	return result
+}
+
 // fronts returns the image and, if it is wider than a page, the
 // front cover at each of the given sides.
 func fronts(img image.Image, sides ...imaging.Anchor) []image.Image {

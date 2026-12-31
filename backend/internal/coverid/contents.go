@@ -277,9 +277,8 @@ func (w *Worker) namedIssues(ctx context.Context, relativePath string) ([]databa
 	return w.provider.IssueRange(ctx, title, start, first, last)
 }
 
-// printedIssues reads the original issues from the first and the last
-// pages of a comic.
-func (w *Worker) printedIssues(ctx context.Context, book database.BookRecord) ([]database.CollectedIssue, error) {
+// openArchive opens a comic for reading its pages.
+func (w *Worker) openArchive(book database.BookRecord) (archive.Book, error) {
 	book, err := database.GetBook(w.db, book.ID)
 	if err != nil {
 		return nil, err
@@ -290,10 +289,15 @@ func (w *Worker) printedIssues(ctx context.Context, book database.BookRecord) ([
 		return nil, err
 	}
 
-	comic, err := archive.OpenAuthorized(archive.AuthorizedSource{
+	return archive.OpenAuthorized(archive.AuthorizedSource{
 		Path: source.Path, RootPath: source.RootPath, LibraryID: source.LibraryID,
 	}, book.Size, book.Modified)
+}
 
+// printedIssues reads the original issues from the first and the last
+// pages of a comic.
+func (w *Worker) printedIssues(ctx context.Context, book database.BookRecord) ([]database.CollectedIssue, error) {
+	comic, err := w.openArchive(book)
 	if err != nil {
 		return nil, err
 	}
@@ -401,10 +405,8 @@ func printedOriginals(
 	return nil, failed
 }
 
-// grayPage prepares a page for text recognition, which misses
-// coloured text on coloured ground, light text on dark ground and
-// small print.
-func grayPage(comic archive.Book, index int) ([]byte, error) {
+// decodePage reads one page of a comic.
+func decodePage(comic archive.Book, index int) (image.Image, error) {
 	reader, err := comic.OpenPage(index)
 	if err != nil {
 		return nil, err
@@ -427,6 +429,15 @@ func grayPage(comic archive.Book, index int) ([]byte, error) {
 	}
 
 	img, _, err := image.Decode(bytes.NewReader(data))
+
+	return img, err
+}
+
+// grayPage prepares a page for text recognition, which misses
+// coloured text on coloured ground, light text on dark ground and
+// small print.
+func grayPage(comic archive.Book, index int) ([]byte, error) {
+	img, err := decodePage(comic, index)
 	if err != nil {
 		return nil, err
 	}

@@ -78,6 +78,7 @@ func (a *API) registerPrivate(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/covers/retry", a.retryCoverGeneration)
 	mux.HandleFunc("GET /api/covers/recognition", a.coverRecognitionStatus)
 	mux.HandleFunc("GET /api/covers/recognition/results", a.coverRecognitionResults)
+	mux.HandleFunc("POST /api/covers/recognition/intensive", a.checkIntensively)
 	mux.HandleFunc("POST /api/covers/recognition/pause", a.controlCoverRecognition(
 		func(w *coverid.Worker) error { w.Pause(); return nil }))
 	mux.HandleFunc("POST /api/covers/recognition/resume", a.controlCoverRecognition(

@@ -31,6 +31,8 @@ type Status struct {
 	// WaitSeconds is the remaining time in the waiting state.
 	WaitSeconds int  `json:"waitSeconds"`
 	Login       bool `json:"login"`
+	// Intensive lists the comics waiting for the intensive check.
+	Intensive []string `json:"intensive"`
 }
 
 // control holds the live state shared with HTTP handlers.
@@ -114,6 +116,7 @@ func (w *Worker) Status() (Status, error) {
 	result := Status{
 		CoverMatchStats: stats, ContentsStats: contents, State: c.state, Current: c.current,
 		Message: c.message, Login: w.client.username != "",
+		Intensive: w.intensiveQueue(),
 	}
 
 	if c.state == StateWaiting {

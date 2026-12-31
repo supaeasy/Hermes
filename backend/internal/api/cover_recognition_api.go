@@ -19,8 +19,9 @@ func (a *API) coverRecognitionStatus(w http.ResponseWriter, r *http.Request) {
 
 	if a.coverRecognition == nil {
 		writeJSON(w, 200, coverid.Status{
-			State:   coverid.StateOff,
-			Message: "Set HERMES_COVER_RECOGNITION=1 and download the comic catalog under Settings, Databases.",
+			State:     coverid.StateOff,
+			Intensive: []string{},
+			Message:   "Set HERMES_COVER_RECOGNITION=1 and download the comic catalog under Settings, Databases.",
 		})
 		return
 	}
@@ -53,6 +54,14 @@ func (a *API) controlCoverRecognition(
 
 		a.coverRecognitionStatus(w, r)
 	}
+}
+
+// checkIntensively starts the intensive check of the comic ?book= or of
+// all comics that were not identified.
+func (a *API) checkIntensively(w http.ResponseWriter, r *http.Request) {
+	a.controlCoverRecognition(func(worker *coverid.Worker) error {
+		return worker.CheckIntensively(r.Context(), r.URL.Query().Get("book"))
+	})(w, r)
 }
 
 // coverRecognitionResults lists identified comics, or with

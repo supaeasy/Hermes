@@ -358,7 +358,7 @@ SELECT b.id, b.relative_path, c.series, c.number,
         FROM collected_edition_issues ci WHERE ci.book_id = b.id
     ), '')`+coverMatchBooks+`
   AND c.book_id IS NOT NULL AND `+identified+` = ?
-ORDER BY c.reason != 'name', c.distance DESC, b.relative_path
+ORDER BY c.reason NOT IN ('name', 'intensive'), c.distance DESC, b.relative_path
 LIMIT 1000
 `, version, matched)
 
@@ -400,11 +400,21 @@ func RetryCoverMatches(db *sql.DB) (int64, error) {
 // BooksWithoutCoverMatch lists comics that are in the catalog by
 // name but whose cover equals no published one.
 func BooksWithoutCoverMatch(ctx context.Context, db *sql.DB, version string) ([]BookRecord, error) {
+	return coverMatchList(ctx, db, `c.reason IN ('cover', 'intensive')`, version)
+}
+
+// UnidentifiedBooks lists comics that recognition did not identify, or
+// only the given one. Collections and own series are left out.
+func UnidentifiedBooks(ctx context.Context, db *sql.DB, version, bookID string) ([]BookRecord, error) {
+	return coverMatchList(ctx, db, `c.reason NOT IN ('range', 'own') AND ? IN ('', b.id)`, version, bookID)
+}
+
+func coverMatchList(ctx context.Context, db *sql.DB, condition string, args ...any) ([]BookRecord, error) {
 	rows, err := db.QueryContext(ctx, `
 SELECT b.id, b.relative_path, b.modified, b.size`+coverMatchBooks+`
-  AND c.issue_id = 0 AND c.reason = 'cover'
+  AND c.issue_id = 0 AND `+condition+`
 ORDER BY b.relative_path
-`, version)
+`, args...)
 
 	if err != nil {
 		return nil, err
