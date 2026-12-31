@@ -46,9 +46,9 @@ func TestParseName(t *testing.T) {
 		"Action Comics 0231 (2013) (digital-Empire).cbr":                                         "action comics|231|2013||en",
 		"Batman.und.Superman.Identity.Crisis.1v7.(Deutsch).pdf":                                  "batman superman identity crisis|1|0||de",
 		"LTB_001_-_Der_Kolumbusfalter__(Ehapa_1967)_(Nachdruck_1981).cbr":                        "lustiges taschenbuch|1|1967|ehapa|de",
-		"ltb045.cbz":                                                                             "lustiges taschenbuch|45|0||",
-		"LTB Enten-Edition 5.cbz":                                                                "lustiges taschenbuch enten edition|5|0||",
-		"(Panini) 2012.cbr":                                                                      "2012||0|panini|de",
+		"ltb045.cbz":              "lustiges taschenbuch|45|0||",
+		"LTB Enten-Edition 5.cbz": "lustiges taschenbuch enten edition|5|0||",
+		"(Panini) 2012.cbr":       "2012||0|panini|de",
 	} {
 		q, got := parseName(name)
 		if got == "" {
