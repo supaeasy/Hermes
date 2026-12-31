@@ -11,6 +11,7 @@ import (
 	"log"
 	"os"
 	"os/exec"
+	"path"
 	"regexp"
 	"runtime"
 	"slices"
@@ -47,6 +48,9 @@ const (
 )
 
 var namedRange = regexp.MustCompile(`#?(\d{1,4})\s*-\s*#?(\d{1,4})`)
+
+// folderYear is the start year in a folder such as "JLA (1997)".
+var folderYear = regexp.MustCompile(`\(((?:19|20)\d\d)\)$`)
 
 // Mode 3 keeps lines together, mode 11 finds scattered text.
 // A local threshold (Sauvola) reads dark print on coloured ground,
@@ -125,6 +129,27 @@ func (w *Worker) linkNext(ctx context.Context) error {
 		return err
 	}
 
+	return w.linkBook(ctx, book, issueID)
+}
+
+// linkCollections looks up collections with unknown contents again. That
+// takes no time, since only their names are read.
+func (w *Worker) linkCollections(ctx context.Context) error {
+	books, err := database.CollectionsWithoutContents(ctx, w.db)
+	if err != nil {
+		return err
+	}
+
+	for _, book := range books {
+		if err := w.linkBook(ctx, book, 0); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (w *Worker) linkBook(ctx context.Context, book database.BookRecord, issueID int64) error {
 	// Reading takes minutes and would not replace issues entered by hand.
 	if source, err := database.ContentsSource(ctx, w.db, book.ID); err != nil {
 		return err
@@ -227,9 +252,10 @@ func (w *Worker) originalIssues(
 }
 
 // namedIssues reads names such as "JLA 11-15 (1997) (TPB)", where
-// the year is the start of the series.
-func (w *Worker) namedIssues(ctx context.Context, name string) ([]database.CollectedIssue, error) {
-	name = cleanName(name)
+// the year is the start of the series. Organizing moves the year from
+// the name to the folder.
+func (w *Worker) namedIssues(ctx context.Context, relativePath string) ([]database.CollectedIssue, error) {
+	name := cleanName(relativePath)
 
 	match := namedRange.FindStringSubmatchIndex(name)
 	if match == nil {
@@ -241,6 +267,8 @@ func (w *Worker) namedIssues(ctx context.Context, name string) ([]database.Colle
 
 	start := 0
 	if year := yearPattern.FindStringSubmatch(name[match[1]:]); year != nil {
+		start, _ = strconv.Atoi(year[1])
+	} else if year := folderYear.FindStringSubmatch(path.Dir(relativePath)); year != nil {
 		start, _ = strconv.Atoi(year[1])
 	}
 

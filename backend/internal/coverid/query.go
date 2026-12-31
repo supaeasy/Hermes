@@ -32,6 +32,7 @@ var (
 	orderPattern      = regexp.MustCompile(`^\d{3}\s+`)
 	volumePattern     = regexp.MustCompile(`(?i)\bvol\.?\s*\d+`)
 	rangePattern      = regexp.MustCompile(`\d\s*-\s*#?\d`)
+	titlePattern      = regexp.MustCompile(`^(.*?\s#?(\d{1,4}))\s+-\s+(\d{1,4})(?:\D.*)?$`)
 	releasePattern    = regexp.MustCompile(`(?i)\s+comic\s+ebook\b.*$`)
 	hashNumberPattern = regexp.MustCompile(`#\s*(\d{1,4}(?:\.\d)?)`)
 	houseNamePattern  = regexp.MustCompile(`(?i)^(?:dc|marvel|image) comics\s+-\s+`)
@@ -124,6 +125,14 @@ func parseName(relativePath string) (query, string) {
 	body = releasePattern.ReplaceAllString(body, "")
 	body = orderPattern.ReplaceAllString(strings.TrimSpace(body), "")
 	body = houseNamePattern.ReplaceAllString(body, "")
+
+	// "131 - 60 Jahre Mickey" is a title after the number, not a range.
+	if match := titlePattern.FindStringSubmatch(body); match != nil {
+		first, _ := strconv.Atoi(match[2])
+		if second, _ := strconv.Atoi(match[3]); second <= first {
+			body = match[1]
+		}
+	}
 
 	if rangePattern.MatchString(body) {
 		return query{}, reasonRange

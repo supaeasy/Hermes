@@ -61,6 +61,24 @@ func TestParseName(t *testing.T) {
 	}
 }
 
+func TestTitleAfterNumber(t *testing.T) {
+	for name, want := range map[string]string{
+		"LTB_131_-_60_Jahre_Mickey.cbr":         "131",
+		"LTB_021_-_7-0_fuer_Onkel_Dagobert.cbr": "21",
+		"LTB_300_-_300_(c2c).cbr":               "300",
+		"JLA 11 - 15 (1997) (Digital).cbz":      reasonRange,
+	} {
+		q, got := parseName(name)
+		if got == "" {
+			got = q.number
+		}
+
+		if got != want {
+			t.Errorf("%s: got %q, want %q", name, got, want)
+		}
+	}
+}
+
 // artwork draws a reproducible cover of large random blocks.
 func artwork(seed int64) image.Image {
 	random := rand.New(rand.NewSource(seed))
@@ -286,10 +304,64 @@ func TestNamedIssues(t *testing.T) {
 		"050.Batman.Beyond.Vol.2.#1-2.(1999).(TPB).cbz":           "Batman Beyond #1, Batman Beyond #2",
 		"New Years Evil - X (1998), Batman Beyond 1-2 (1999).cbz": "Batman Beyond #1, Batman Beyond #2",
 		"Batman Beyond 1-2 (2010) (TPB).cbz":                      "", // Other series.
+		"Library/DC/Hitman (1996)/Hitman Vol. 2 #1-2.cbz":         "Hitman #1, Hitman #2",
 	} {
 		issues, err := worker.namedIssues(context.Background(), name)
 		if got := describeIssues(issues); err != nil || got != want {
 			t.Errorf("%s: got %q, want %q, %v", name, got, want, err)
+		}
+	}
+}
+
+// A collection keeps its contents when it is checked again, and gets
+// them back if they were lost.
+func TestCollectionContents(t *testing.T) {
+	db, err := database.Open(filepath.Join(t.TempDir(), "hermes.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+
+	if _, err := db.Exec(`
+INSERT INTO books (id, title, path, relative_path, format, size, modified, library_id)
+VALUES ('hitman', 'Hitman', '/c/H.cbz', 'Library/DC/Hitman (1996)/Hitman #1-2.cbz', 'cbz', 5, 7, 'default')`); err != nil {
+		t.Fatal(err)
+	}
+
+	worker := Worker{db: db, provider: testCatalog(t)}
+	ctx := context.Background()
+
+	check := func(version string) {
+		t.Helper()
+
+		if err := database.SaveCoverMatch(ctx, db, database.CoverMatch{
+			BookID: "hitman", Modified: 7, Size: 5, Version: version, Reason: reasonRange,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	check("1")
+
+	for range 2 {
+		if err := worker.linkCollections(ctx); err != nil {
+			t.Fatal(err)
+		}
+
+		check("2")
+
+		if _, _, err := database.NextBookForContents(ctx, db, worker.contentsVersion()); !errors.Is(err, sql.ErrNoRows) {
+			t.Fatalf("contents looked up again: %v", err)
+		}
+
+		var count int
+		if err := db.QueryRow(`SELECT COUNT(*) FROM collected_edition_issues
+WHERE json_extract(reference_json, '$.startYear') = 1996`).Scan(&count); err != nil || count != 2 {
+			t.Fatalf("%d issues, %v", count, err)
+		}
+
+		if _, err := db.Exec(`DELETE FROM collected_editions`); err != nil {
+			t.Fatal(err)
 		}
 	}
 }

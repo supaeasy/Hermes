@@ -22,7 +22,7 @@ const (
 	gcdAddress = "https://www.comics.org"
 
 	// Raise algorithm to check unmatched comics again.
-	algorithm = "4"
+	algorithm = "5"
 
 	idleInterval  = 5 * time.Minute
 	pauseInterval = time.Second
@@ -84,6 +84,10 @@ func (w *Worker) Run(ctx context.Context) {
 
 	if err := w.addFranchises(ctx); err != nil && ctx.Err() == nil {
 		log.Printf("Cover recognition franchises: %v", err)
+	}
+
+	if err := w.linkCollections(ctx); err != nil && ctx.Err() == nil {
+		log.Printf("Original issues of collections: %v", err)
 	}
 
 	for ctx.Err() == nil {

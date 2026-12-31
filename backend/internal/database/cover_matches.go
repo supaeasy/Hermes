@@ -135,6 +135,35 @@ LIMIT 1
 	return book, issueID, err
 }
 
+// CollectionsWithoutContents lists collections of several issues whose
+// contents are not known.
+func CollectionsWithoutContents(ctx context.Context, db *sql.DB) ([]BookRecord, error) {
+	rows, err := db.QueryContext(ctx, `
+SELECT b.id, b.relative_path, b.modified, b.size`+openOriginals+`
+  AND c.reason = 'range'
+ORDER BY b.relative_path
+`)
+	if err != nil {
+		return nil, err
+	}
+
+	defer rows.Close()
+
+	var books []BookRecord
+
+	for rows.Next() {
+		var book BookRecord
+
+		if err := rows.Scan(&book.ID, &book.RelativePath, &book.Modified, &book.Size); err != nil {
+			return nil, err
+		}
+
+		books = append(books, book)
+	}
+
+	return books, rows.Err()
+}
+
 // SetContentsVersion marks the contents of a comic as looked up.
 func SetContentsVersion(ctx context.Context, db *sql.DB, bookID, version string) error {
 	_, err := db.ExecContext(ctx,
@@ -517,8 +546,9 @@ SELECT issue_id, reason, contents FROM cover_matches WHERE book_id = ? AND modif
 		}
 	}
 
-	// That a comic has no originals stays true for the same result.
-	if previous != m.IssueID || contents == nil || *contents != noOriginals {
+	// The same result needs no new search for originals, and that a
+	// comic has none stays true.
+	if previous != m.IssueID || (reason != m.Reason && (contents == nil || *contents != noOriginals)) {
 		contents = nil
 	}
 
