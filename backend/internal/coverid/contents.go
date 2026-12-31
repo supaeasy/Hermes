@@ -111,6 +111,12 @@ func (w *Worker) contentsVersion() string {
 	return contentsAlgorithm + ":" + strconv.FormatBool(w.read != nil) + ":" + w.provider.Snapshot
 }
 
+// ownStories matches German series that reprint no US issues.
+// shortcut: only the best known ones, others are marked by hand. Extend
+// it when that becomes tedious; missing reprints in the catalog prove
+// nothing, not even for Spawn.
+var ownStories = regexp.MustCompile(`^(?:Lustiges? Taschenb|Fix und Foxi|Mosaik\b|Yps\b)`)
+
 // linkNext finds the original issues in the next translated comic
 // or collection, so that reading orders and realities know them.
 func (w *Worker) linkNext(ctx context.Context) error {
@@ -124,6 +130,12 @@ func (w *Worker) linkNext(ctx context.Context) error {
 		return err
 	} else if source == database.ManualContents {
 		return database.SetContentsVersion(ctx, w.db, book.ID, w.contentsVersion())
+	}
+
+	if issue, err := w.provider.CandidateIssue(ctx, issueID); err == nil && ownStories.MatchString(issue.Series) {
+		if marked, err := database.SetNoOriginals(ctx, w.db, book.ID); err != nil || marked {
+			return err
+		}
 	}
 
 	w.control.set(StateReading, book.RelativePath, "", 0)

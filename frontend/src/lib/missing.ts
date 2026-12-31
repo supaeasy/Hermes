@@ -24,7 +24,7 @@ export type MissingOverview = {
 };
 
 /** One comic to look for. The term is an ISBN where there is one. */
-export type WantedComic = { key: string; title: string; term: string; isbn: string; holds: string };
+export type WantedComic = { key: string; title: string; term: string; isbn: string; holds: string; name: string };
 
 /** A series or story arc with gaps. */
 export type MissingRow = {
@@ -85,7 +85,7 @@ function searchTerm(series: string, number: string, suffix: string) {
     .filter(Boolean).join(" ");
 }
 
-const shortPublisher = (name: string) => name.replace(/ (Deutschland|Verlag|Publications)$/, "");
+const shortPublisher = (name: string) => name.replace(/^Egmont (?=Ehapa)| (Deutschland|Verlag|Publications)$/g, "");
 
 /** Lists series and story arcs, those with the fewest gaps first. */
 export function missingRows(overview: MissingOverview): { series: MissingRow[]; arcs: MissingRow[] } {
@@ -102,6 +102,7 @@ export function missingRows(overview: MissingOverview): { series: MissingRow[]; 
         title: `${withNumber(withYear(edition.series, edition.startYear), edition.number)} · ${shortPublisher(edition.publisher)}`,
         term: edition.isbn || searchTerm(edition.series, edition.number, shortPublisher(edition.publisher)),
         isbn: edition.isbn,
+        name: "",
         holds: byNumber ? issueRanges(held.map(issue => issue.number)) : held.map(issue => issue.label).join(", "),
       }));
 
@@ -123,6 +124,7 @@ export function missingRows(overview: MissingOverview): { series: MissingRow[]; 
         term: issue.isbn || searchTerm(series.name, issue.number,
           series.language === "de" ? shortPublisher(series.publisher) : String(series.startYear ?? "")),
         isbn: issue.isbn,
+        name: issue.title,
         holds: "",
       })),
       editions: editionsOf(missing.map(issue => ({ ...issue, label: "" })), true),
@@ -149,6 +151,7 @@ export function missingRows(overview: MissingOverview): { series: MissingRow[]; 
           title: withNumber(withYear(issue.series, issue.startYear), issue.number),
           term: searchTerm(issue.series, issue.number, String(issue.startYear)),
           isbn: "",
+          name: "",
           holds: "",
         })),
         editions: editionsOf(missing.map(issue => ({

@@ -40,6 +40,7 @@ var (
 	issueRangePattern = regexp.MustCompile(`\d+\s*-\s*#?\d+`)
 	volumeToken       = regexp.MustCompile(`^v0*(\d{1,3})$`)
 	yearToken         = regexp.MustCompile(`^(?:19[3-9]|20[0-4])\d$`)
+	ltbPattern        = regexp.MustCompile(`(?i)\bltb(\d|\b)`)
 	englishPattern    = regexp.MustCompile(`(?i)digital|empire|dcp|novus|webrip|bettyboop|minutemen`)
 
 	// Name in the archive -> part of the publisher name at GCD.
@@ -68,7 +69,8 @@ const (
 	reasonManual = database.ManualMatch
 )
 
-// cleanName returns the file name with ordinary spaces.
+// cleanName returns the file name with ordinary spaces and the title
+// that the catalog uses for "LTB".
 func cleanName(relativePath string) string {
 	stem := path.Base(strings.ReplaceAll(relativePath, "\\", "/"))
 	stem = strings.TrimSuffix(stem, path.Ext(stem))
@@ -77,7 +79,9 @@ func cleanName(relativePath string) string {
 		stem = strings.ReplaceAll(stem, ".", " ")
 	}
 
-	return strings.ReplaceAll(stem, "_", " ")
+	stem = strings.ReplaceAll(stem, "_", " ")
+
+	return ltbPattern.ReplaceAllString(stem, "Lustiges Taschenbuch $1")
 }
 
 // edition returns the German publisher and the language a name

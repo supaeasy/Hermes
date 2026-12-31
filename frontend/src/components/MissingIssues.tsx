@@ -58,6 +58,7 @@ export default function MissingIssues({ seriesId, refreshKey }: { seriesId: stri
               </span>
               <span className="chronology-grid-title" translate="no">
                 #{issue.number}{issue.date ? ` · ${issue.date.slice(0, 7).replace("-00", "")}` : ""}
+                {issue.title && <><br />{issue.title}</>}
               </span>
             </div>
           ))}

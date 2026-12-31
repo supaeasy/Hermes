@@ -22,7 +22,7 @@ const (
 	gcdAddress = "https://www.comics.org"
 
 	// Raise algorithm to check unmatched comics again.
-	algorithm = "3"
+	algorithm = "4"
 
 	idleInterval  = 5 * time.Minute
 	pauseInterval = time.Second

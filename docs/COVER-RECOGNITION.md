@@ -6,7 +6,8 @@ and language. It was built for German editions but works for every language in t
 How it works:
 
 1. The archive name supplies a title and number. The local catalog lists all issues that fit,
-   ordered by publisher, year and language hints in the name.
+   ordered by publisher, year and language hints in the name. `LTB` in a name stands for
+   "Lustiges Taschenbuch".
 2. The first page is compared with the covers of up to eight candidates from the
    [Grand Comics Database](https://www.comics.org/) (GCD). Only an equal cover counts as a match.
 3. Metadata extraction then uses the matched issue. Embedded `ComicInfo.xml` data and manual
@@ -43,6 +44,8 @@ These are guesses, so nothing is stored before you save. The imprint pages of th
 there, the search field accepts names and ranges such as `Nightwing (2011) 22-23`, and **Contains no
 US issues** removes the label. **Edit metadata → Originals → Add original issues** opens the same window
 for comics that already have some; those stay linked.
+
+German series without US originals are not searched: Lustiges Taschenbuch, Fix und Foxi, Mosaik and Yps.
 
 ## Setup
 

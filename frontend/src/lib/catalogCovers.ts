@@ -57,6 +57,7 @@ export function catalogCoverURL(issueId: number, cachedOnly = false): string {
 export type CatalogIssue = {
   catalogIssueId: number;
   number: string;
+  title: string;
   date: string;
   isbn: string;
 };

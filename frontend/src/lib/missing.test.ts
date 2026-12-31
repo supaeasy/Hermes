@@ -14,12 +14,12 @@ const overview: MissingOverview = {
     {
       series: { id: 1, name: "Batman / Superman: World's Finest", publisher: "DC", startYear: 2022, language: "en" },
       total: 5,
-      missing: [1, 2, 3].map(id => ({ catalogIssueId: id, number: `${id}`, date: "", isbn: "" })),
+      missing: [1, 2, 3].map(id => ({ catalogIssueId: id, number: `${id}`, title: "", date: "", isbn: "" })),
     },
     {
       series: { id: 2, name: "Spawn", publisher: "Panini Deutschland", startYear: 2007, language: "de" },
       total: 9,
-      missing: [{ catalogIssueId: 9, number: "87", date: "", isbn: "" }],
+      missing: [{ catalogIssueId: 9, number: "87", title: "", date: "", isbn: "" }],
     },
   ],
   arcs: [{
@@ -52,6 +52,17 @@ it("lists the smallest gaps first, with search terms and German editions", () =>
   expect(arcs[0].gaps).toBe("Pandora (2013) #1–2, Aquaman (2011) #17");
   expect(arcs[0].editions.map(edition => edition.holds)).toEqual(["Pandora #1"]);
   expect(missingText(series)).toBe("Spawn (2007): #87\nBatman / Superman: World's Finest (2022): #1–3");
+});
+
+it("names the title of an issue and shortens the publisher", () => {
+  const { series } = missingRows({
+    ...overview, arcs: [], editions: [], series: [{
+      series: { id: 3, name: "Lustiges Taschenbuch", publisher: "Egmont Ehapa", startYear: 1967, language: "de" },
+      total: 2, missing: [{ catalogIssueId: 1, number: "61", title: "Ohne Donald geht es nicht", date: "", isbn: "" }],
+    }],
+  });
+
+  expect(series[0].issues[0]).toMatchObject({ name: "Ohne Donald geht es nicht", term: "Lustiges Taschenbuch 61 Ehapa" });
 });
 
 it("opens only websites with a place for the term", () => {

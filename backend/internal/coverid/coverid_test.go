@@ -45,6 +45,9 @@ func TestParseName(t *testing.T) {
 		"Spawn Nr. 12.pdf":                                                                       "spawn|12|0||",
 		"Action Comics 0231 (2013) (digital-Empire).cbr":                                         "action comics|231|2013||en",
 		"Batman.und.Superman.Identity.Crisis.1v7.(Deutsch).pdf":                                  "batman superman identity crisis|1|0||de",
+		"LTB_001_-_Der_Kolumbusfalter__(Ehapa_1967)_(Nachdruck_1981).cbr":                        "lustiges taschenbuch|1|1967|ehapa|de",
+		"ltb045.cbz":                                                                             "lustiges taschenbuch|45|0||",
+		"LTB Enten-Edition 5.cbz":                                                                "lustiges taschenbuch enten edition|5|0||",
 		"(Panini) 2012.cbr":                                                                      "2012||0|panini|de",
 	} {
 		q, got := parseName(name)
@@ -171,6 +174,8 @@ INSERT INTO issues VALUES (1601, 160, '1', '', '2022-05-00', '', NULL, 1), (1602
     (1611, 161, '1', 'Blood', '2012-07-00', '', NULL, 1), (1612, 161, '2', 'Guts', '2013-01-00', '', NULL, 2),
     (1621, 162, '1', '', '2011-11-00', '', NULL, 1), (1631, 163, '231', '', '1957-08-00', '', NULL, 231),
     (1641, 164, '23.1', '', '2013-11-00', '', NULL, 1);
+INSERT INTO series VALUES (170, 'Lustiges Taschenbuch', 2, 1967, 0, 22, '');
+INSERT INTO issues VALUES (1701, 170, '1', '"Der Kolumbusfalter" und andere Abenteuer', '1967-10-01', '', NULL, 1);
 CREATE TABLE issue_details (issue_id INTEGER PRIMARY KEY, title TEXT, imprint TEXT, writer TEXT,
     penciller TEXT, inker TEXT, colorist TEXT, letterer TEXT, cover_artist TEXT, editor TEXT, genre TEXT,
     characters TEXT, teams TEXT, story_arc TEXT, summary TEXT, age_rating TEXT);
@@ -546,6 +551,26 @@ VALUES ('lobo', 7, 5, 2, 'completed');
 
 	if err := worker.linkNext(ctx); !errors.Is(err, sql.ErrNoRows) {
 		t.Fatalf("automatic contents reset: %v", err)
+	}
+
+	// A series without US issues is not read, and no original is missing.
+	if err := database.SaveCoverMatch(ctx, db, database.CoverMatch{
+		BookID: "lobo", Modified: 7, Size: 5, Version: "x", IssueID: 1701,
+		Series: "Lustiges Taschenbuch", Number: "1", Publisher: "Egmont Ehapa", Language: "de",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := db.Exec(`DELETE FROM collected_editions; UPDATE cover_matches SET contents = NULL`); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := worker.linkNext(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	if none, err := database.HasNoOriginals(ctx, db, "lobo"); err != nil || !none {
+		t.Fatalf("original issues of a German series expected: %v", err)
 	}
 
 	// Unsuccessful results can be repeated, matches stay.

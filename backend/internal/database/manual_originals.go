@@ -13,7 +13,7 @@ import (
 const ManualContents = "Entered by hand"
 
 // noOriginals in cover_matches.contents marks a comic that contains no
-// US issues, as an administrator found.
+// US issues, as an administrator found or its series is known for.
 const noOriginals = "none"
 
 // ContentsSource returns where the original issues of a comic come
@@ -90,8 +90,7 @@ ORDER BY o.number, o.book_id, i.position
 	return result, rows.Err()
 }
 
-// HasNoOriginals tells whether an administrator found that a comic
-// contains no US issues.
+// HasNoOriginals tells whether a comic is known to contain no US issues.
 func HasNoOriginals(ctx context.Context, db *sql.DB, bookID string) (bool, error) {
 	var none bool
 

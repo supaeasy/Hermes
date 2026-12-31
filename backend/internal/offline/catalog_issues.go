@@ -89,6 +89,7 @@ type CatalogSeries struct {
 type CatalogIssue struct {
 	ID     int64  `json:"catalogIssueId"`
 	Number string `json:"number"`
+	Title  string `json:"title"`
 	Date   string `json:"date"`
 	ISBN   string `json:"isbn"`
 }
@@ -111,7 +112,7 @@ WHERE i.id = ?`, issueID).Scan(
 	}
 
 	rows, err := p.db.QueryContext(ctx, `
-SELECT id, number, COALESCE(key_date, ''), COALESCE(valid_isbn, '')
+SELECT id, number, title, COALESCE(key_date, ''), COALESCE(valid_isbn, '')
 FROM issues
 WHERE series_id = ? AND variant_of_id IS NULL
 ORDER BY sort_code, id`, series.ID)
@@ -125,7 +126,7 @@ ORDER BY sort_code, id`, series.ID)
 
 	for rows.Next() {
 		var issue CatalogIssue
-		if err := rows.Scan(&issue.ID, &issue.Number, &issue.Date, &issue.ISBN); err != nil {
+		if err := rows.Scan(&issue.ID, &issue.Number, &issue.Title, &issue.Date, &issue.ISBN); err != nil {
 			return series, nil, err
 		}
 
