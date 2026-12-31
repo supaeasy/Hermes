@@ -58,11 +58,12 @@ export type CatalogIssue = {
   catalogIssueId: number;
   number: string;
   date: string;
+  isbn: string;
 };
 
 /** Issues of the catalog series a local series belongs to. */
 export type MissingIssues = {
-  series: { id: number; name: string; publisher: string; startYear: number | null };
+  series: { id: number; name: string; publisher: string; startYear: number | null; language: string };
   total: number;
   missing: CatalogIssue[];
 };

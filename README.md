@@ -10,7 +10,7 @@ A fast, self-hosted comic and manga library built for your own hardware.
 *Fork of [Olivierleone/Hermes](https://github.com/Olivierleone/Hermes) that identifies German and English comics
 and places them in their reading orders. Docker image: [supaeasy/hermes-docker](https://github.com/supaeasy/hermes-docker).*
 
-![Version](https://img.shields.io/badge/HERMES-v0.30.1-F5C344?style=for-the-badge&labelColor=17171B)
+![Version](https://img.shields.io/badge/HERMES-v0.32.0-F5C344?style=for-the-badge&labelColor=17171B)
 ![Go](https://img.shields.io/badge/Go-Backend-00ADD8?style=for-the-badge&logo=go&logoColor=white&labelColor=17171B)
 ![React](https://img.shields.io/badge/React-Frontend-61DAFB?style=for-the-badge&logo=react&labelColor=17171B)
 ![SQLite](https://img.shields.io/badge/SQLite-Database-003B57?style=for-the-badge&logo=sqlite&logoColor=white&labelColor=17171B)
@@ -42,6 +42,7 @@ Based on Hermes v0.6.0. The [release notes](https://github.com/supaeasy/Hermes/r
 - **[Databases](docs/DATABASES.md) from the settings:** the comic catalog and community reading lists are downloaded and updated in Hermes.
 - **New timeline:** a grid, and a line map with one line per series, story arcs and all issues behind each point.
 - **Story arcs:** comics name their arcs, and each arc lists all its issues, owned or not.
+- **Missing issues:** one list of what your series and story arcs lack, with German editions that fill the gaps and ready search terms.
 - **Stacks:** several files of the same issue appear as one comic with a choice of versions.
 - **Favourites:** every account marks its own comics with a heart and can filter by them.
 - **[Organizing](docs/ORGANIZING.md):** identified comics are sorted into folders by publisher and series.
@@ -110,6 +111,7 @@ The screenshots were taken with v0.6.0 and show a development library. Comic art
 - Administrators can delete a comic from its menu.
 - The series list can be limited to the series you have started, the last read one first.
 - Series pages list the issues that are still missing.
+- **Missing issues** lists the gaps of all series and of the story arcs you have begun, the smallest gaps first. For missing original issues it names the German editions that reprint them. Copy a search term, an ISBN or the whole list, or open the term on a search page of your choice (Settings → My Account). Series you do not collect can be hidden. Needs the comic catalog.
 
 ### 🌌 Multiverse & timelines
 

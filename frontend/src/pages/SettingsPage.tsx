@@ -3,6 +3,7 @@ import { isAdministrator, currentAccount } from "../lib/authSession";
 import AccountSettings from "../components/AccountSettings";
 import LibraryDialog from "../components/LibraryDialog";
 import AppearanceSettings from "../components/AppearanceSettings";
+import SearchPageSetting from "../components/SearchPageSetting";
 import CoverGenerationSettings from "../components/CoverGenerationSettings";
 import CoverRecognitionSettings from "../components/CoverRecognitionSettings";
 import DatabaseSettings from "../components/DatabaseSettings";
@@ -161,6 +162,7 @@ export default function SettingsPage({
       </div>
 
       {section === "account" && user && <AccountSettings user={user} section="account" />}
+      {section === "account" && <SearchPageSetting />}
       {section === "administration" && user?.role === "admin" && <AccountSettings user={user} section="administration" />}
       {section === "libraries" && isAdministrator() && (
       <section className="settings-section">

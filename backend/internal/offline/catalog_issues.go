@@ -114,7 +114,7 @@ WHERE i.id = ?`, issueID).Scan(
 SELECT id, number, COALESCE(key_date, ''), COALESCE(valid_isbn, '')
 FROM issues
 WHERE series_id = ? AND variant_of_id IS NULL
-ORDER BY COALESCE(NULLIF(sort_code, 0), id), id`, series.ID)
+ORDER BY sort_code, id`, series.ID)
 	if err != nil {
 		return series, nil, err
 	}

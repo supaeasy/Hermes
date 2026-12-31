@@ -15,6 +15,7 @@ import ReadNext from "../components/ReadNext";
 import RecentlyAdded from "../components/RecentlyAdded";
 import LibrarySidebar from "../components/LibrarySidebar";
 import SidebarAccount from "../components/SidebarAccount";
+import MissingPage from "./MissingPage";
 import SettingsPage from "./SettingsPage";
 import SeriesPage from "./SeriesPage";
 import SeriesDetailPage from "./SeriesDetailPage";
@@ -130,10 +131,10 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
   const [openOriginals, setOpenOriginals] = useState(() => sessionStorage.getItem("hermes.library.originals") === "open");
   const [favourites, setFavourites] = useState(() => sessionStorage.getItem("hermes.library.favourites") === "only");
   const [openOriginalsCount, setOpenOriginalsCount] = useState(0);
-  const [view, setView] = useState<"home" | "library" | "reading" | "settings" | "series" | "universe">(() => {
+  const [view, setView] = useState<"home" | "library" | "reading" | "settings" | "series" | "missing" | "universe">(() => {
     const saved = sessionStorage.getItem("hermes.library.view");
 
-    return saved === "library" || saved === "reading" || saved === "settings" || saved === "series" || saved === "universe" ? saved
+    return saved === "library" || saved === "reading" || saved === "settings" || saved === "series" || saved === "missing" || saved === "universe" ? saved
       : "home";
   });
   const [page, setPage] = useState(() => Math.max(0, parseInt(sessionStorage.getItem("hermes.library.page") || "0", 10) || 0));
@@ -427,6 +428,14 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
     window.scrollTo(0, 0);
   }
 
+  /** Opens the comics that series and story arcs lack. */
+  function goMissing() {
+    setMobileNavOpen(false);
+    setSelectedLibraryId("");
+    setView("missing");
+    window.scrollTo(0, 0);
+  }
+
   /**
    * Opens application settings without an active collection.
    */
@@ -683,6 +692,15 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
         </button>
 
         <button
+          type="button"
+          className={view === "missing" ? "sidebar-active" : "sidebar-link"}
+          aria-current={view === "missing" ? "page" : undefined}
+          onClick={goMissing}
+        >
+          Missing issues
+        </button>
+
+        <button
           className={view === "reading" ? "sidebar-active" : "sidebar-link"}
           onClick={goReading}
         >
@@ -749,7 +767,7 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
 
         <div className="sidebar-bottom">
           <SidebarAccount onOpen={() => { setAccountNavigation(value => value + 1); goSettings(); }} />
-          Hermes v0.30.1
+          Hermes v0.32.0
         </div>
       </aside>
 
@@ -835,6 +853,8 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
             )}
           </>
         )}
+
+        {view === "missing" && <MissingPage refreshKey={refreshKey + librariesRefreshKey} />}
 
         {view === "reading" && (
           <ContinueReading

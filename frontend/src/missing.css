@@ -1,0 +1,159 @@
+/* Comics missing from series and story arcs. */
+
+.missing-list {
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--theme-border);
+}
+
+.missing-row {
+  border-top: 1px solid var(--theme-border);
+}
+
+.missing-row summary,
+.missing-row li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.missing-row summary {
+  padding: 14px 4px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.missing-row summary::-webkit-details-marker {
+  display: none;
+}
+
+.missing-row summary::before {
+  content: "›";
+  width: 10px;
+  color: var(--theme-muted);
+  font-size: 20px;
+  line-height: 1;
+}
+
+.missing-row[open] summary::before {
+  transform: rotate(90deg);
+}
+
+.missing-title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.missing-title small {
+  display: block;
+  margin-top: 3px;
+  color: var(--theme-muted);
+  font-size: 12px;
+}
+
+/* Long lists of numbers are complete once the row is open. */
+.missing-row:not([open]) summary small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.missing-row .series-detail-progress {
+  width: 90px;
+  color: var(--theme-accent);
+}
+
+.missing-row .series-detail-progress > span {
+  display: block;
+  height: 100%;
+  background: currentColor;
+}
+
+.missing-count {
+  width: 130px;
+  color: var(--theme-muted);
+  font-size: 13px;
+  text-align: right;
+}
+
+.missing-row h3 {
+  margin: 10px 0 4px 26px;
+  color: var(--theme-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.missing-row ul {
+  margin: 0;
+  padding: 0 0 8px 26px;
+  list-style: none;
+}
+
+.missing-row li {
+  padding: 7px 0;
+  font-size: 14px;
+}
+
+.library-shell .missing-row li button,
+.missing-row li a {
+  box-sizing: border-box;
+  min-width: 78px;
+  padding: 7px 12px;
+  border: 1px solid var(--theme-border);
+  border-radius: 8px;
+  background: var(--theme-surface);
+  color: var(--theme-text);
+  font-size: 13px;
+  text-align: center;
+  text-decoration: none;
+}
+
+.missing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 0 16px 26px;
+}
+
+.missing-note {
+  color: var(--theme-muted);
+  font-size: 13px;
+}
+
+.settings-page .search-page {
+  margin-top: 32px;
+}
+
+.search-page-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 24px;
+}
+
+@media (max-width: 600px) {
+  .missing-row .series-detail-progress {
+    display: none;
+  }
+
+  .missing-count {
+    width: 84px;
+  }
+
+  .missing-row h3 {
+    margin-left: 0;
+  }
+
+  .missing-row ul,
+  .missing-actions {
+    padding-left: 0;
+  }
+
+  .missing-row li {
+    flex-wrap: wrap;
+  }
+
+  .missing-row li .missing-title {
+    flex-basis: 100%;
+  }
+}

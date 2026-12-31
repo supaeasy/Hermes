@@ -26,6 +26,7 @@ func TestMissingList(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// The catalog numbers the order from 0, so #3 comes first.
 	// Edition 20 reprints #3 and only a short story of #4; 21 is owned.
 	if _, err := catalog.Exec(`
 CREATE TABLE metadata_info (key TEXT PRIMARY KEY, value TEXT);
@@ -40,7 +41,7 @@ INSERT INTO series VALUES (1, 'Dial H', 1, 2012, 25, ''), (2, 'Bei Anruf Held', 
 CREATE TABLE issues (id INTEGER PRIMARY KEY, series_id INTEGER, number TEXT, title TEXT,
     key_date TEXT, valid_isbn TEXT, variant_of_id INTEGER, sort_code INTEGER);
 INSERT INTO issues VALUES
-    (1, 1, '1', '', '', '', NULL, 1), (2, 1, '2', '', '', '', NULL, 2), (3, 1, '3', '', '', '', NULL, 3),
+    (1, 1, '1', '', '', '', NULL, 1), (2, 1, '2', '', '', '', NULL, 2), (3, 1, '3', '', '', '', NULL, 0),
     (4, 1, '4', '', '', '', NULL, 4), (5, 1, '3', 'Variant', '', '', 3, 5), (6, 1, '6', '', '', '', NULL, 6),
     (20, 2, '1', '', '', '9783862017249', NULL, 1), (21, 2, '2', '', '', '', NULL, 2),
     (30, 3, '1', '', '', '', NULL, 1);

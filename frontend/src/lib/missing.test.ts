@@ -1,0 +1,62 @@
+import { expect, it } from "vitest";
+import {
+  issueRanges, missingRows, missingText, searchLink, validSearchPage, type MissingOverview,
+} from "./missing";
+
+it("shortens issue numbers", () => {
+  expect(issueRanges(["14", "15", "16", "16.1", "17", "19"])).toBe("#14–16, 16.1, 17, 19");
+  expect(issueRanges(["99", "100", "0", "1"])).toBe("#99–100, 0–1");
+  expect(issueRanges(["[nn]"])).toBe("");
+});
+
+const overview: MissingOverview = {
+  series: [
+    {
+      series: { id: 1, name: "Batman / Superman: World's Finest", publisher: "DC", startYear: 2022, language: "en" },
+      total: 5,
+      missing: [1, 2, 3].map(id => ({ catalogIssueId: id, number: `${id}`, date: "", isbn: "" })),
+    },
+    {
+      series: { id: 2, name: "Spawn", publisher: "Panini Deutschland", startYear: 2007, language: "de" },
+      total: 9,
+      missing: [{ catalogIssueId: 9, number: "87", date: "", isbn: "" }],
+    },
+  ],
+  arcs: [{
+    name: "Trinity War", total: 4,
+    missing: [
+      { series: "Pandora", startYear: 2013, number: "1", catalogIssueId: 3 },
+      { series: "Pandora", startYear: 2013, number: "2", catalogIssueId: 0 },
+      { series: "Aquaman", startYear: 2011, number: "17", catalogIssueId: 0 },
+    ],
+  }],
+  editions: [
+    { catalogIssueId: 20, series: "Finest", startYear: 2023, number: "[nn]", publisher: "Panini Deutschland", isbn: "", originals: [3] },
+    { catalogIssueId: 21, series: "Finest", startYear: 2023, number: "1", publisher: "Dino Verlag", isbn: "978", originals: [1, 2, 77] },
+  ],
+  complete: 0,
+  unmatched: 0,
+};
+
+it("lists the smallest gaps first, with search terms and German editions", () => {
+  const { series, arcs } = missingRows(overview);
+
+  expect(series.map(row => row.title)).toEqual(["Spawn (2007)", "Batman / Superman: World's Finest (2022)"]);
+  expect(series[0].issues[0].term).toBe("Spawn 87 Panini");
+  expect(series[1].issues[0].term).toBe("Batman Superman World's Finest 1 2022");
+  expect(series[1].editions.map(({ title, term, holds }) => [title, term, holds])).toEqual([
+    ["Finest (2023) #1 · Dino", "978", "#1–2"],
+    ["Finest (2023) · Panini", "Finest Panini", "#3"],
+  ]);
+
+  expect(arcs[0].gaps).toBe("Pandora (2013) #1–2, Aquaman (2011) #17");
+  expect(arcs[0].editions.map(edition => edition.holds)).toEqual(["Pandora #1"]);
+  expect(missingText(series)).toBe("Spawn (2007): #87\nBatman / Superman: World's Finest (2022): #1–3");
+});
+
+it("opens only websites with a place for the term", () => {
+  expect(validSearchPage("https://example.com/?q={q}")).toBe(true);
+  expect(validSearchPage("https://example.com/")).toBe(false);
+  expect(validSearchPage("javascript:alert('{q}')")).toBe(false);
+  expect(searchLink("https://example.com/?q={q}", "A & $& 1")).toBe("https://example.com/?q=A%20%26%20%24%26%201");
+});
