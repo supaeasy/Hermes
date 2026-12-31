@@ -1,7 +1,6 @@
 package api
 
 import (
-	"database/sql"
 	"errors"
 	"log"
 	"net/http"
@@ -89,55 +88,4 @@ func (a *API) addCatalogIssues(r *http.Request, nodes []database.ChronologyNode)
 
 		node.CatalogIssueID = id
 	}
-}
-
-// missingIssues lists the catalog issues of a series that are not in
-// the library, judged by their numbers.
-func (a *API) missingIssues(w http.ResponseWriter, r *http.Request) {
-	if a.offlineProvider == nil {
-		writeError(w, 409, "The comic catalog is not installed")
-		return
-	}
-
-	issue, numbers, identified, err := database.SeriesCatalogIssues(r.Context(), a.db, r.PathValue("id"))
-	if errors.Is(err, sql.ErrNoRows) {
-		writeError(w, 404, "Series not identified")
-		return
-	}
-
-	if err != nil {
-		log.Printf("Missing issues: %v", err)
-		writeError(w, 500, "Unable to list missing issues")
-		return
-	}
-
-	series, issues, err := a.offlineProvider.SeriesIssues(r.Context(), issue)
-	if err != nil {
-		log.Printf("Missing issues: %v", err)
-		writeError(w, 500, "Unable to list missing issues")
-		return
-	}
-
-	// Issues inside collections are in the library, too.
-	collected, err := database.CollectedNumbers(r.Context(), a.db, series.Name, series.StartYear)
-	if err != nil {
-		log.Printf("Missing issues: %v", err)
-		writeError(w, 500, "Unable to list missing issues")
-		return
-	}
-
-	missing := make([]offline.CatalogIssue, 0)
-	for _, item := range issues {
-		number := database.NormalizeIssueNumber(item.Number)
-
-		if !identified[item.ID] && !numbers[number] && !collected[number] {
-			missing = append(missing, item)
-		}
-	}
-
-	writeJSON(w, 200, map[string]any{
-		"series":  series,
-		"total":   len(issues),
-		"missing": missing,
-	})
 }

@@ -82,6 +82,7 @@ type CatalogSeries struct {
 	Name      string `json:"name"`
 	Publisher string `json:"publisher"`
 	StartYear *int   `json:"startYear"`
+	Language  string `json:"language"`
 }
 
 // CatalogIssue is one issue of a catalog series.
@@ -89,6 +90,7 @@ type CatalogIssue struct {
 	ID     int64  `json:"catalogIssueId"`
 	Number string `json:"number"`
 	Date   string `json:"date"`
+	ISBN   string `json:"isbn"`
 }
 
 // SeriesIssues lists the series of an issue and all its issues in
@@ -97,18 +99,19 @@ func (p *Provider) SeriesIssues(ctx context.Context, issueID int64) (CatalogSeri
 	var series CatalogSeries
 
 	if err := p.db.QueryRowContext(ctx, `
-SELECT s.id, s.name, COALESCE(pub.name, ''), s.year_began
+SELECT s.id, s.name, COALESCE(pub.name, ''), s.year_began,
+    CASE s.language_id WHEN 25 THEN 'en' WHEN 22 THEN 'de' ELSE '' END
 FROM issues i
 JOIN series s ON s.id = i.series_id
 LEFT JOIN publishers pub ON pub.id = s.publisher_id
 WHERE i.id = ?`, issueID).Scan(
-		&series.ID, &series.Name, &series.Publisher, &series.StartYear,
+		&series.ID, &series.Name, &series.Publisher, &series.StartYear, &series.Language,
 	); err != nil {
 		return series, nil, err
 	}
 
 	rows, err := p.db.QueryContext(ctx, `
-SELECT id, number, COALESCE(key_date, '')
+SELECT id, number, COALESCE(key_date, ''), COALESCE(valid_isbn, '')
 FROM issues
 WHERE series_id = ? AND variant_of_id IS NULL
 ORDER BY COALESCE(NULLIF(sort_code, 0), id), id`, series.ID)
@@ -122,7 +125,7 @@ ORDER BY COALESCE(NULLIF(sort_code, 0), id), id`, series.ID)
 
 	for rows.Next() {
 		var issue CatalogIssue
-		if err := rows.Scan(&issue.ID, &issue.Number, &issue.Date); err != nil {
+		if err := rows.Scan(&issue.ID, &issue.Number, &issue.Date, &issue.ISBN); err != nil {
 			return series, nil, err
 		}
 
