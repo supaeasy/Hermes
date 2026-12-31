@@ -199,22 +199,17 @@ func (w *Worker) step(ctx context.Context, after string) (string, error) {
 		return book.RelativePath, err
 	}
 
-	return book.RelativePath, w.save(ctx, book, match)
-}
-
-// save stores and logs the result of a check.
-func (w *Worker) save(ctx context.Context, book database.BookRecord, match database.CoverMatch) error {
 	match.BookID, match.Modified, match.Size = book.ID, book.Modified, book.Size
 	match.Version = w.version
 
 	if err := database.SaveCoverMatch(ctx, w.db, match); err != nil {
-		return err
+		return book.RelativePath, err
 	}
 
 	// Otherwise these count as still to be linked until all are identified.
 	if ownStories.MatchString(match.Series) {
 		if _, err := database.SetNoOriginals(ctx, w.db, book.ID); err != nil {
-			return err
+			return book.RelativePath, err
 		}
 	}
 
@@ -228,7 +223,7 @@ func (w *Worker) save(ctx context.Context, book database.BookRecord, match datab
 		log.Printf("Cover recognition: no match for %q (%s)", book.RelativePath, match.Reason)
 	}
 
-	return nil
+	return book.RelativePath, nil
 }
 
 // localHashes reads the generated cover of a comic.
@@ -281,7 +276,7 @@ func (w *Worker) identify(ctx context.Context, name string, local []hash) (datab
 	ranked := q.rank(candidates, w.known[title])
 
 	best, distance, uncovered, err := w.compare(ctx, ranked[:min(len(ranked), maxCandidates)], maxCovers,
-		func(_ offline.CoverCandidate, published hash) int { return nearest(local, published) })
+		func(_ offline.CoverCandidate, published hash) (int, int) { return nearest(local, published), 1 })
 	if err != nil {
 		return match, err
 	}
@@ -307,12 +302,13 @@ func (w *Worker) identify(ctx context.Context, name string, local []hash) (datab
 }
 
 // compare returns the candidate with the closest cover, nil if none is
-// close enough, and the candidates without a published one.
+// close enough, and the candidates without a published one. distanceTo
+// also names the page that is closest.
 func (w *Worker) compare(
 	ctx context.Context,
 	ranked []scored,
 	limit int,
-	distanceTo func(offline.CoverCandidate, hash) int,
+	distanceTo func(offline.CoverCandidate, hash) (distance, page int),
 ) (best *scored, distance int, uncovered []offline.CoverCandidate, err error) {
 	distance = maxDistance + 1
 	matchedScore := 0
@@ -335,11 +331,12 @@ func (w *Worker) compare(
 		}
 
 		for _, published := range covers {
-			if d := distanceTo(c.CoverCandidate, published); d < distance {
+			if d, page := distanceTo(c.CoverCandidate, published); d < distance {
 				if best == nil {
 					matchedScore = c.score
 				}
 				best, distance = c, d
+				best.page = page
 			}
 		}
 	}

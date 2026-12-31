@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"hermes/internal/coverid"
+	"hermes/internal/database"
 )
 
 // SetCoverRecognition attaches the optional background worker.
@@ -64,6 +65,13 @@ func (a *API) checkIntensively(w http.ResponseWriter, r *http.Request) {
 	})(w, r)
 }
 
+// rejectSuggestion leaves the comic ?book= unidentified.
+func (a *API) rejectSuggestion(w http.ResponseWriter, r *http.Request) {
+	a.controlCoverRecognition(func(*coverid.Worker) error {
+		return database.RejectCoverSuggestion(r.Context(), a.db, r.URL.Query().Get("book"))
+	})(w, r)
+}
+
 // coverRecognitionResults lists identified comics, or with
 // ?status=unmatched the ones that need attention.
 func (a *API) coverRecognitionResults(w http.ResponseWriter, r *http.Request) {
@@ -75,6 +83,7 @@ func (a *API) coverRecognitionResults(w http.ResponseWriter, r *http.Request) {
 	}
 
 	entries, err := a.coverRecognition.Results(
+		r.Context(),
 		r.URL.Query().Get("status") != "unmatched",
 	)
 

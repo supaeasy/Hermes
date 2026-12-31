@@ -577,7 +577,7 @@ VALUES ('lobo', 7, 5, 2, 'completed');
 		t.Fatalf("unexpected status: %+v", current)
 	}
 
-	results, err := worker.Results(true)
+	results, err := worker.Results(ctx, true)
 	if err != nil || len(results) != 1 || results[0].Series != "Lobo" || results[0].Contents != "Lobo #1" {
 		t.Fatalf("results: %+v, %v", results, err)
 	}
@@ -599,7 +599,7 @@ VALUES ('lobo', 7, 5, 2, 'completed');
 			t.Fatal(err)
 		}
 
-		if results, err := worker.Results(true); err != nil || len(results) != 1 || results[0].Contents != want {
+		if results, err := worker.Results(ctx, true); err != nil || len(results) != 1 || results[0].Contents != want {
 			t.Fatalf("contents: %+v, %v, want %s", results, err, want)
 		}
 	}

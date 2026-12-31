@@ -1,6 +1,9 @@
 package coverid
 
 import (
+	"context"
+	"database/sql"
+	"errors"
 	"sync"
 	"time"
 
@@ -92,9 +95,35 @@ func (w *Worker) Retry() (int64, error) {
 	return count, err
 }
 
-// Results lists matches or the comics that were not identified.
-func (w *Worker) Results(matched bool) ([]database.CoverMatchEntry, error) {
-	return database.ListCoverMatches(w.db, w.version, matched)
+// Results lists matches or the comics that were not identified. Those
+// with a suggestion name the suggested issue.
+func (w *Worker) Results(ctx context.Context, matched bool) ([]database.CoverMatchEntry, error) {
+	entries, err := database.ListCoverMatches(w.db, w.version, matched)
+	if err != nil {
+		return nil, err
+	}
+
+	for i := range entries {
+		e := &entries[i]
+		if e.SuggestedIssue == 0 {
+			continue
+		}
+
+		issue, err := w.provider.CandidateIssue(ctx, e.SuggestedIssue)
+		if errors.Is(err, sql.ErrNoRows) {
+			// A newer catalog may have dropped it.
+			e.SuggestedIssue = 0
+			continue
+		}
+
+		if err != nil {
+			return nil, err
+		}
+
+		e.Series, e.Number, e.Publisher, e.StartYear = issue.Series, issueNumber(issue.Number), issue.Publisher, issue.StartYear
+	}
+
+	return entries, nil
 }
 
 // Status combines the live state with stored results.

@@ -26,6 +26,10 @@ type CoverMatch struct {
 	Reason    string
 	// Franchise is the universe of a translated issue, if known.
 	Franchise string
+	// SuggestedIssue waits for the decision of an administrator, who can
+	// compare it with SuggestedPage. The comic is not identified until then.
+	SuggestedIssue int64
+	SuggestedPage  int
 }
 
 // ManualMatch is the reason of an issue chosen by an administrator.
@@ -70,6 +74,8 @@ CREATE TABLE IF NOT EXISTS cover_matches (
 		{"reason", "TEXT NOT NULL DEFAULT ''"},
 		{"franchise", "TEXT"},
 		{"contents", "TEXT"},
+		{"suggested_issue", "INTEGER NOT NULL DEFAULT 0"},
+		{"suggested_page", "INTEGER NOT NULL DEFAULT 0"},
 	} {
 		var exists bool
 
@@ -296,7 +302,7 @@ JOIN book_metadata m ON m.book_id = b.id
 LEFT JOIN cover_matches c ON c.book_id = b.id
     AND c.modified = b.modified
     AND c.size = b.size
-    AND (c.issue_id > 0 OR c.reason = 'own' OR c.version = ?)
+    AND (c.issue_id > 0 OR c.reason = 'own' OR c.suggested_issue > 0 OR c.version = ?)
 WHERE b.available = 1
   AND l.type IN ('comics', 'mixed')
   AND lower(b.format) IN ('cbz', 'cbr', 'pdf')
@@ -342,23 +348,25 @@ type CoverMatchEntry struct {
 	StartYear *int   `json:"startYear"`
 	Distance  int    `json:"distance"`
 	Reason    string `json:"reason"`
+
+	SuggestedIssue int64 `json:"suggestedIssue"`
 	// Contents names the original issues inside.
 	Contents string `json:"contents"`
 }
 
 // ListCoverMatches returns matches, least certain first, or the
-// comics that were not identified.
+// comics that were not identified, those with a suggestion first.
 func ListCoverMatches(db *sql.DB, version string, matched bool) ([]CoverMatchEntry, error) {
 	rows, err := db.Query(`
 SELECT b.id, b.relative_path, c.series, c.number,
-    c.publisher, c.start_year, c.distance, c.reason,
+    c.publisher, c.start_year, c.distance, c.reason, c.suggested_issue,
     COALESCE((
         SELECT group_concat(json_extract(ci.reference_json, '$.series')
             || ' #' || json_extract(ci.reference_json, '$.number'), ', ')
         FROM collected_edition_issues ci WHERE ci.book_id = b.id
     ), '')`+coverMatchBooks+`
   AND c.book_id IS NOT NULL AND `+identified+` = ?
-ORDER BY c.reason NOT IN ('name', 'intensive'), c.distance DESC, b.relative_path
+ORDER BY c.suggested_issue = 0, c.reason != 'name', c.distance DESC, b.relative_path
 LIMIT 1000
 `, version, matched)
 
@@ -375,7 +383,7 @@ LIMIT 1000
 
 		if err := rows.Scan(
 			&e.BookID, &e.File, &e.Series, &e.Number,
-			&e.Publisher, &e.StartYear, &e.Distance, &e.Reason, &e.Contents,
+			&e.Publisher, &e.StartYear, &e.Distance, &e.Reason, &e.SuggestedIssue, &e.Contents,
 		); err != nil {
 			return nil, err
 		}
@@ -387,9 +395,9 @@ LIMIT 1000
 }
 
 // RetryCoverMatches forgets unsuccessful results. Collections and own
-// series are never compared with covers.
+// series are never compared with covers, and suggestions wait for a decision.
 func RetryCoverMatches(db *sql.DB) (int64, error) {
-	result, err := db.Exec(`DELETE FROM cover_matches WHERE issue_id = 0 AND reason NOT IN ('range', 'own')`)
+	result, err := db.Exec(`DELETE FROM cover_matches WHERE issue_id = 0 AND reason NOT IN ('range', 'own') AND suggested_issue = 0`)
 	if err != nil {
 		return 0, err
 	}
@@ -400,13 +408,38 @@ func RetryCoverMatches(db *sql.DB) (int64, error) {
 // BooksWithoutCoverMatch lists comics that are in the catalog by
 // name but whose cover equals no published one.
 func BooksWithoutCoverMatch(ctx context.Context, db *sql.DB, version string) ([]BookRecord, error) {
-	return coverMatchList(ctx, db, `c.reason IN ('cover', 'intensive')`, version)
+	return coverMatchList(ctx, db, `c.reason = 'cover'`, version)
 }
 
-// UnidentifiedBooks lists comics that recognition did not identify, or
-// only the given one. Collections and own series are left out.
+// CoverSuggestion returns the issue and page an administrator has to
+// decide on, zero if there is none.
+func CoverSuggestion(ctx context.Context, db *sql.DB, book BookRecord) (issueID int64, page int, err error) {
+	err = db.QueryRowContext(ctx, `
+SELECT suggested_issue, suggested_page FROM cover_matches
+WHERE book_id = ? AND modified = ? AND size = ?
+`, book.ID, book.Modified, book.Size).Scan(&issueID, &page)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		err = nil
+	}
+
+	return issueID, page, err
+}
+
+// RejectCoverSuggestion leaves the comic unidentified.
+func RejectCoverSuggestion(ctx context.Context, db *sql.DB, bookID string) error {
+	_, err := db.ExecContext(ctx,
+		`UPDATE cover_matches SET suggested_issue = 0, suggested_page = 0 WHERE book_id = ?`, bookID)
+
+	return err
+}
+
+// UnidentifiedBooks lists comics that recognition did not identify and
+// that have no suggestion, or only the given one. Collections and own
+// series are left out.
 func UnidentifiedBooks(ctx context.Context, db *sql.DB, version, bookID string) ([]BookRecord, error) {
-	return coverMatchList(ctx, db, `c.reason NOT IN ('range', 'own') AND ? IN ('', b.id)`, version, bookID)
+	return coverMatchList(ctx, db, `c.reason NOT IN ('range', 'own')
+  AND (b.id = ? OR (? = '' AND c.suggested_issue = 0))`, version, bookID, bookID)
 }
 
 func coverMatchList(ctx context.Context, db *sql.DB, condition string, args ...any) ([]BookRecord, error) {
@@ -565,11 +598,12 @@ SELECT issue_id, reason, contents FROM cover_matches WHERE book_id = ? AND modif
 	if _, err := tx.Exec(`
 INSERT OR REPLACE INTO cover_matches (
     book_id, modified, size, version, issue_id, series, number,
-    publisher, language, start_year, year, distance, reason, franchise, contents
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    publisher, language, start_year, year, distance, reason, franchise, contents,
+    suggested_issue, suggested_page
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `, m.BookID, m.Modified, m.Size, m.Version, m.IssueID, m.Series, m.Number,
 		m.Publisher, m.Language, m.StartYear, m.Year, m.Distance, m.Reason,
-		m.Franchise, contents,
+		m.Franchise, contents, m.SuggestedIssue, m.SuggestedPage,
 	); err != nil {
 		return err
 	}

@@ -66,7 +66,7 @@ const (
 	reasonCover = "cover"
 	// Identified, but without comparing covers.
 	reasonName = "name"
-	// Checked again by hand with more pages and candidates.
+	// Not identified, but the intensive check may have a suggestion.
 	reasonIntensive = "intensive"
 	// Chosen by an administrator.
 	reasonManual = database.ManualMatch
@@ -179,6 +179,8 @@ func parseName(relativePath string) (query, string) {
 type scored struct {
 	offline.CoverCandidate
 	score int
+	// page has the closest cover, counted from 1.
+	page int
 }
 
 func issueYear(date string) int {
@@ -238,7 +240,7 @@ func (q query) rank(
 			}
 		}
 
-		result = append(result, scored{c, score})
+		result = append(result, scored{CoverCandidate: c, score: score})
 	}
 
 	sort.SliceStable(result, func(i, j int) bool {

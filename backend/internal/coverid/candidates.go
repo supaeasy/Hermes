@@ -3,6 +3,8 @@ package coverid
 import (
 	"bytes"
 	"context"
+	"database/sql"
+	"errors"
 	"image"
 	"log"
 	"strings"
@@ -29,6 +31,9 @@ type Choice struct {
 	Publisher string `json:"publisher"`
 	Date      string `json:"date"`
 	Language  string `json:"language"`
+	// SuggestedPage is the page whose cover the intensive check found to be
+	// this issue, zero for all other issues.
+	SuggestedPage int `json:"suggestedPage"`
 }
 
 // choiceQuery reads more from a name than parseName, because nothing is
@@ -72,7 +77,8 @@ func (q query) numbers() []string {
 }
 
 // Choices lists the catalog issues closest to a search or, without one,
-// to the name of the comic. It sends no requests.
+// to the name of the comic. Then a suggestion comes first. It sends no
+// requests.
 func (w *Worker) Choices(ctx context.Context, book database.BookRecord, search string) ([]Choice, error) {
 	name := book.RelativePath
 
@@ -91,8 +97,32 @@ func (w *Worker) Choices(ctx context.Context, book database.BookRecord, search s
 	ranked := q.rank(candidates, nil)
 	result := make([]Choice, 0, maxChoices)
 
+	var suggested int64
+
+	if search == "" {
+		issueID, page, err := database.CoverSuggestion(ctx, w.db, book)
+		if err != nil {
+			return nil, err
+		}
+
+		if issueID > 0 {
+			issue, err := w.provider.CandidateIssue(ctx, issueID)
+			if err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return nil, err
+			}
+
+			if err == nil {
+				choice := choiceOf(issue)
+				choice.SuggestedPage = page
+				result, suggested = append(result, choice), issueID
+			}
+		}
+	}
+
 	for _, c := range ranked[:min(len(ranked), maxChoices)] {
-		result = append(result, choiceOf(c.CoverCandidate))
+		if c.IssueID != suggested {
+			result = append(result, choiceOf(c.CoverCandidate))
+		}
 	}
 
 	return result, nil

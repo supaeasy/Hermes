@@ -23,7 +23,8 @@ import (
 )
 
 // The intensive check finds a comic with a wrong title by the variant
-// cover on a later page, but only when it is asked for.
+// cover on a later page, but only when it is asked for, and it leaves the
+// decision to the administrator.
 func TestIntensiveCheck(t *testing.T) {
 	failing := false
 	published := map[string]int64{"10": 5, "20": 2}
@@ -145,7 +146,7 @@ VALUES (?, ?, 'filename', ?, ?)`, id, name, modified, size); err != nil {
 	unmatched := func(want map[string]string) {
 		t.Helper()
 
-		results, err := worker.Results(false)
+		results, err := worker.Results(ctx, false)
 		if err != nil || len(results) != len(want) {
 			t.Fatalf("results: %+v, %v", results, err)
 		}
@@ -198,15 +199,80 @@ VALUES (?, ?, 'filename', ?, ?)`, id, name, modified, size); err != nil {
 		}
 	}
 
-	unmatched(map[string]string{"translated": reasonIntensive})
+	if len(worker.intensiveQueue()) != 0 {
+		t.Fatal("finished comics still queued")
+	}
 
-	results, err := worker.Results(true)
-	if err != nil || len(results) != 1 || results[0].Publisher != "Dino Verlag" || results[0].Reason != reasonIntensive {
+	// Nothing is identified yet.
+	unmatched(map[string]string{"variant": reasonIntensive, "translated": reasonIntensive})
+
+	results, err := worker.Results(ctx, false)
+	if err != nil || results[0].BookID != "variant" || results[0].SuggestedIssue != 200 ||
+		results[0].Publisher != "Dino Verlag" || results[1].SuggestedIssue != 0 {
 		t.Fatalf("results: %+v, %v", results, err)
 	}
 
-	if len(worker.intensiveQueue()) != 0 {
-		t.Fatal("finished comics still queued")
+	book, err := database.GetBook(db, "variant")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	suggested := func(issue int64, page int) {
+		t.Helper()
+
+		choices, err := worker.Choices(ctx, book, "")
+		if err != nil || len(choices) == 0 || choices[0].SuggestedPage != page || page > 0 && choices[0].IssueID != issue {
+			t.Fatalf("choices: %+v, %v", choices, err)
+		}
+
+		for _, choice := range choices[1:] {
+			if choice.IssueID == issue && page > 0 {
+				t.Fatal("suggestion listed twice")
+			}
+		}
+	}
+
+	suggested(200, 3)
+
+	// It waits for the decision, whatever is checked again.
+	if _, err := worker.Retry(); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := worker.CheckIntensively(ctx, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	if queue := worker.intensiveQueue(); len(queue) != 0 {
+		t.Fatalf("queue: %v", queue)
+	}
+
+	suggested(200, 3)
+
+	if err := database.RejectCoverSuggestion(ctx, db, "variant"); err != nil {
+		t.Fatal(err)
+	}
+
+	suggested(0, 0)
+
+	if err := worker.CheckIntensively(ctx, "variant"); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := worker.step(ctx, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	suggested(200, 3)
+
+	if err := worker.Assign(ctx, book, 200); err != nil {
+		t.Fatal(err)
+	}
+
+	suggested(0, 0)
+
+	if match, err := database.GetCoverMatch(db, book); err != nil || match.IssueID != 200 || match.Reason != reasonManual {
+		t.Fatalf("not assigned: %+v, %v", match, err)
 	}
 }
 
