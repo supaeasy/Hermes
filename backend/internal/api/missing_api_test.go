@@ -41,9 +41,9 @@ INSERT INTO series VALUES (1, 'Dial H', 1, 2012, 25, ''), (2, 'Bei Anruf Held', 
 CREATE TABLE issues (id INTEGER PRIMARY KEY, series_id INTEGER, number TEXT, title TEXT,
     key_date TEXT, valid_isbn TEXT, variant_of_id INTEGER, sort_code INTEGER);
 INSERT INTO issues VALUES
-    (1, 1, '1', '', '', '', NULL, 1), (2, 1, '2', '', '', '', NULL, 2), (3, 1, '3', '', '', '', NULL, 0),
+    (1, 1, '1', '', '', '', NULL, 1), (2, 1, '2', '', '', '', NULL, 2), (3, 1, '3', '', '2012-09-00', '', NULL, 0),
     (4, 1, '4', '', '', '', NULL, 4), (5, 1, '3', 'Variant', '', '', 3, 5), (6, 1, '6', '', '', '', NULL, 6),
-    (20, 2, '1', '', '', '9783862017249', NULL, 1), (21, 2, '2', '', '', '', NULL, 2),
+    (20, 2, '1', '', '2013-06-18', '9783862017249', NULL, 1), (21, 2, '2', '', '', '', NULL, 2),
     (30, 3, '1', '', '', '', NULL, 1);
 CREATE TABLE stories (id INTEGER PRIMARY KEY, issue_id INTEGER, type_id INTEGER, page_count NUMERIC, page_count_uncertain INTEGER);
 INSERT INTO stories VALUES (31, 3, 19, 20, 0), (41, 4, 19, 18, 0), (42, 4, 19, 4, 0), (61, 6, 19, 20, 0),
@@ -178,13 +178,14 @@ SELECT ?1, 7, 5, 'v', ?2, ?3, ?4, '', '', 0 WHERE ?2 != 0`, []any{id, issue, ser
 	}
 
 	if len(got.Arcs) != 1 || got.Arcs[0].Name != "Begun" || got.Arcs[0].Total != 2 ||
-		len(got.Arcs[0].Missing) != 1 || got.Arcs[0].Missing[0].CatalogIssueID != 3 {
+		len(got.Arcs[0].Missing) != 1 || got.Arcs[0].Missing[0].CatalogIssueID != 3 ||
+		got.Arcs[0].Missing[0].Date != "2012-09-00" {
 		t.Errorf("arcs %+v", got.Arcs)
 	}
 
 	encoded, _ = json.Marshal(got.Editions)
 	if want := `[{"catalogIssueId":20,"series":"Bei Anruf Held","startYear":2013,"number":"1",` +
-		`"publisher":"Panini","isbn":"9783862017249","originals":[3]}]`; string(encoded) != want {
+		`"publisher":"Panini","isbn":"9783862017249","date":"2013-06-18","originals":[3]}]`; string(encoded) != want {
 		t.Errorf("editions %s, want %s", encoded, want)
 	}
 }

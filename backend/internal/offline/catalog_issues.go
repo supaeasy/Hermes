@@ -2,6 +2,7 @@ package offline
 
 import (
 	"context"
+	"encoding/json"
 	"strconv"
 	"strings"
 )
@@ -58,6 +59,38 @@ LIMIT 2`, s.id, number)
 	}
 
 	return found, nil
+}
+
+// IssueDates returns the publication dates that the catalog knows.
+func (p *Provider) IssueDates(ctx context.Context, issueIDs []int64) (map[int64]string, error) {
+	wanted, err := json.Marshal(issueIDs)
+	if err != nil {
+		return nil, err
+	}
+
+	rows, err := p.db.QueryContext(ctx, `
+SELECT id, key_date FROM issues
+WHERE id IN (SELECT value FROM json_each(?)) AND key_date != ''`, string(wanted))
+	if err != nil {
+		return nil, err
+	}
+
+	defer rows.Close()
+
+	dates := make(map[int64]string)
+
+	for rows.Next() {
+		var id int64
+		var date string
+
+		if err := rows.Scan(&id, &date); err != nil {
+			return nil, err
+		}
+
+		dates[id] = date
+	}
+
+	return dates, rows.Err()
 }
 
 // IssueReference parses links such as https://www.comics.org/issue/42/.

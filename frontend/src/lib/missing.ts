@@ -1,4 +1,5 @@
 import { authFetch, preferenceStorage } from "./authSession";
+import { currentLanguage } from "../i18n/language";
 import type { MissingIssues } from "./catalogCovers";
 
 /** Everything the library lacks, compared with the comic catalog. */
@@ -7,7 +8,7 @@ export type MissingOverview = {
   arcs: {
     name: string;
     total: number;
-    missing: { series: string; startYear: number; number: string; catalogIssueId: number }[];
+    missing: { series: string; startYear: number; number: string; date: string; catalogIssueId: number }[];
   }[];
   /** German comics that reprint missing original issues. */
   editions: {
@@ -17,6 +18,7 @@ export type MissingOverview = {
     number: string;
     publisher: string;
     isbn: string;
+    date: string;
     originals: number[];
   }[];
   complete: number;
@@ -24,7 +26,7 @@ export type MissingOverview = {
 };
 
 /** One comic to look for. The term is an ISBN where there is one. */
-export type WantedComic = { key: string; title: string; term: string; isbn: string; holds: string; name: string };
+export type WantedComic = { key: string; title: string; term: string; isbn: string; holds: string; name: string; date: string };
 
 /** A series or story arc with gaps. */
 export type MissingRow = {
@@ -49,6 +51,18 @@ export async function getMissingOverview(signal?: AbortSignal): Promise<MissingO
   }
 
   return response.json();
+}
+
+/** Writes 1999-08-00 as "August 1999"; the catalog often knows no day. */
+export function issueDate(date: string): string {
+  const [year, month, day] = date.split("-").map(Number);
+
+  if (!year) return "";
+  if (!month || month > 12) return String(year);
+
+  return new Intl.DateTimeFormat(currentLanguage(), {
+    year: "numeric", month: "long", day: day ? "numeric" : undefined, timeZone: "UTC",
+  }).format(Date.UTC(year, month - 1, day || 1));
 }
 
 const hasNumber = (number: string) => number !== "" && !/^\[?nn\]?$/i.test(number);
@@ -103,6 +117,7 @@ export function missingRows(overview: MissingOverview): { series: MissingRow[]; 
         term: edition.isbn || searchTerm(edition.series, edition.number, shortPublisher(edition.publisher)),
         isbn: edition.isbn,
         name: "",
+        date: issueDate(edition.date),
         holds: byNumber ? issueRanges(held.map(issue => issue.number)) : held.map(issue => issue.label).join(", "),
       }));
 
@@ -125,6 +140,7 @@ export function missingRows(overview: MissingOverview): { series: MissingRow[]; 
           series.language === "de" ? shortPublisher(series.publisher) : String(series.startYear ?? "")),
         isbn: issue.isbn,
         name: issue.title,
+        date: issueDate(issue.date),
         holds: "",
       })),
       editions: editionsOf(missing.map(issue => ({ ...issue, label: "" })), true),
@@ -152,6 +168,7 @@ export function missingRows(overview: MissingOverview): { series: MissingRow[]; 
           term: searchTerm(issue.series, issue.number, String(issue.startYear)),
           isbn: "",
           name: "",
+          date: issueDate(issue.date),
           holds: "",
         })),
         editions: editionsOf(missing.map(issue => ({

@@ -224,6 +224,7 @@ function Comics({ comics, actions }: { comics: WantedComic[]; actions: Actions }
         <li key={comic.key}>
           <span className="missing-title">
             <span translate="no">{comic.title}</span>
+            {comic.date && <span className="missing-date" translate="no"> · {comic.date}</span>}
             {comic.name && <small translate="no">{comic.name}</small>}
             {comic.holds && <small>{`Holds ${comic.holds}`}</small>}
             <small translate="no">{comic.isbn ? `ISBN ${comic.isbn}` : comic.term}</small>

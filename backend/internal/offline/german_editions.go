@@ -13,6 +13,7 @@ type GermanEdition struct {
 	Number    string  `json:"number"`
 	Publisher string  `json:"publisher"`
 	ISBN      string  `json:"isbn"`
+	Date      string  `json:"date"`
 	Originals []int64 `json:"originals"`
 }
 
@@ -63,7 +64,7 @@ WITH stories_in AS (
       AND r.origin_issue_id IN (SELECT value FROM json_each(?1))
 )
 SELECT c.edition, c.original, s.name, s.year_began, i.number,
-    COALESCE(pub.name, ''), COALESCE(i.valid_isbn, '')
+    COALESCE(pub.name, ''), COALESCE(i.valid_isbn, ''), COALESCE(i.key_date, '')
 FROM complete c
 JOIN issues i ON i.id = c.edition
 JOIN series s ON s.id = i.series_id
@@ -81,7 +82,7 @@ ORDER BY s.name COLLATE NOCASE, s.id, i.sort_code, c.edition, c.original`, strin
 
 		if err := rows.Scan(
 			&edition.ID, &original, &edition.Series, &edition.StartYear,
-			&edition.Number, &edition.Publisher, &edition.ISBN,
+			&edition.Number, &edition.Publisher, &edition.ISBN, &edition.Date,
 		); err != nil {
 			return nil, err
 		}

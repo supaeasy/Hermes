@@ -1,7 +1,18 @@
-import { expect, it } from "vitest";
+import { afterEach, expect, it } from "vitest";
+import { setLanguage } from "../i18n/language";
 import {
-  issueRanges, missingRows, missingText, searchLink, validSearchPage, type MissingOverview,
+  issueDate, issueRanges, missingRows, missingText, searchLink, validSearchPage, type MissingOverview,
 } from "./missing";
+
+afterEach(() => setLanguage("en"));
+
+it("writes dates as precisely as the catalog knows them", () => {
+  expect(["1999-08-00", "2022-06-21", "1987-00-00", ""].map(issueDate))
+    .toEqual(["August 1999", "June 21, 2022", "1987", ""]);
+
+  setLanguage("de");
+  expect(issueDate("2022-06-21")).toBe("21. Juni 2022");
+});
 
 it("shortens issue numbers", () => {
   expect(issueRanges(["14", "15", "16", "16.1", "17", "19"])).toBe("#14–16, 16.1, 17, 19");
@@ -25,14 +36,14 @@ const overview: MissingOverview = {
   arcs: [{
     name: "Trinity War", total: 4,
     missing: [
-      { series: "Pandora", startYear: 2013, number: "1", catalogIssueId: 3 },
-      { series: "Pandora", startYear: 2013, number: "2", catalogIssueId: 0 },
-      { series: "Aquaman", startYear: 2011, number: "17", catalogIssueId: 0 },
+      { series: "Pandora", startYear: 2013, number: "1", date: "", catalogIssueId: 3 },
+      { series: "Pandora", startYear: 2013, number: "2", date: "", catalogIssueId: 0 },
+      { series: "Aquaman", startYear: 2011, number: "17", date: "", catalogIssueId: 0 },
     ],
   }],
   editions: [
-    { catalogIssueId: 20, series: "Finest", startYear: 2023, number: "[nn]", publisher: "Panini Deutschland", isbn: "", originals: [3] },
-    { catalogIssueId: 21, series: "Finest", startYear: 2023, number: "1", publisher: "Dino Verlag", isbn: "978", originals: [1, 2, 77] },
+    { catalogIssueId: 20, series: "Finest", startYear: 2023, number: "[nn]", publisher: "Panini Deutschland", isbn: "", date: "", originals: [3] },
+    { catalogIssueId: 21, series: "Finest", startYear: 2023, number: "1", publisher: "Dino Verlag", isbn: "978", date: "2023-05-23", originals: [1, 2, 77] },
   ],
   complete: 0,
   unmatched: 0,

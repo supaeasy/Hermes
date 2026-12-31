@@ -23,6 +23,7 @@ type arcGapIssue struct {
 	Series         string `json:"series"`
 	StartYear      int    `json:"startYear"`
 	Number         string `json:"number"`
+	Date           string `json:"date"`
 	CatalogIssueID int64  `json:"catalogIssueId"`
 }
 
@@ -193,6 +194,17 @@ func (a *API) findAllGaps(ctx context.Context) (missingOverview, error) {
 		}
 
 		overview.Arcs = append(overview.Arcs, gap)
+	}
+
+	dates, err := a.offlineProvider.IssueDates(ctx, wanted)
+	if err != nil {
+		return overview, err
+	}
+
+	for _, arc := range overview.Arcs {
+		for i := range arc.Missing {
+			arc.Missing[i].Date = dates[arc.Missing[i].CatalogIssueID]
+		}
 	}
 
 	overview.Editions, err = a.offlineProvider.GermanEditions(ctx, wanted)

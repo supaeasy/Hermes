@@ -51,6 +51,10 @@
   font-size: 12px;
 }
 
+.missing-date {
+  color: var(--theme-muted);
+}
+
 /* Long lists of numbers are complete once the row is open. */
 .missing-row:not([open]) summary small {
   overflow: hidden;

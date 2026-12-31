@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getMissingIssues, type MissingIssues as Missing } from "../lib/catalogCovers";
+import { issueDate } from "../lib/missing";
 import CatalogCover, { CatalogCoverToggle } from "./CatalogCover";
 import "../chronology-grid.css";
 
@@ -57,7 +58,7 @@ export default function MissingIssues({ seriesId, refreshKey }: { seriesId: stri
                 <span className="chronology-grid-status chronology-grid-absent">Not owned</span>
               </span>
               <span className="chronology-grid-title" translate="no">
-                #{issue.number}{issue.date ? ` · ${issue.date.slice(0, 7).replace("-00", "")}` : ""}
+                #{issue.number}{issue.date ? ` · ${issueDate(issue.date)}` : ""}
                 {issue.title && <><br />{issue.title}</>}
               </span>
             </div>
