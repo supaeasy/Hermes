@@ -196,6 +196,13 @@ func (w *Worker) step(ctx context.Context, after string) (string, error) {
 		return book.RelativePath, err
 	}
 
+	// Otherwise these count as still to be linked until all are identified.
+	if ownStories.MatchString(match.Series) {
+		if _, err := database.SetNoOriginals(ctx, w.db, book.ID); err != nil {
+			return book.RelativePath, err
+		}
+	}
+
 	if match.IssueID > 0 {
 		start := "?"
 		if match.StartYear != nil {

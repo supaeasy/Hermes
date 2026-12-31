@@ -649,6 +649,31 @@ VALUES ('lobo', 7, 5, 2, 'completed');
 	if count, err := worker.Retry(); err != nil || count != 0 {
 		t.Fatalf("retry removed %d matches, %v", count, err)
 	}
+
+	// Recognition alone settles that this series has no originals.
+	if _, err := db.Exec(`
+INSERT INTO books (id, title, path, relative_path, format, size, modified, library_id)
+VALUES ('ltb', 'LTB 1', '/c/LTB 1.cbr', 'LTB 1.cbr', 'cbr', 5, 7, 'default');
+INSERT INTO book_metadata (book_id, title, source, source_modified, source_size)
+VALUES ('ltb', 'LTB 1', 'filename', 7, 5);
+`); err != nil {
+		t.Fatal(err)
+	}
+
+	cover.Reset()
+	jpeg.Encode(&cover, artwork(1), nil)
+
+	if err := os.WriteFile(thumbnail.CoverPath("ltb", 7, 5), cover.Bytes(), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := worker.step(ctx, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	if none, err := database.HasNoOriginals(ctx, db, "ltb"); err != nil || !none {
+		t.Fatalf("recognised comic still to be linked: %v", err)
+	}
 }
 
 // A translated issue without credits takes them from its original.
