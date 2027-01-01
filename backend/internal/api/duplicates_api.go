@@ -8,6 +8,8 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -219,6 +221,10 @@ func (a *API) bookGroups(r *http.Request, groups [][]string) ([][]database.BookR
 
 		result = append(result, books)
 	}
+
+	slices.SortFunc(result, func(a, b []database.BookRecord) int {
+		return strings.Compare(a[0].RelativePath, b[0].RelativePath)
+	})
 
 	return result, nil
 }
