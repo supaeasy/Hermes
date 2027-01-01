@@ -218,6 +218,9 @@ INSERT INTO issues VALUES (1401, 140, '1', '', '2014-06-00', '', NULL, 1), (1411
     (1461, 146, '1', '', '1999-02-00', '', NULL, 1), (1471, 147, '1', '', '1998-02-00', '', NULL, 1),
     (1481, 148, '1', '', '1998-02-00', '', NULL, 1), (1491, 149, '7.4', '', '2013-11-00', '', NULL, 1),
     (1501, 150, '22', '', '2013-09-00', '', NULL, 1), (1511, 151, '1', '', '2017-04-00', '', NULL, 1);
+INSERT INTO series VALUES (156, 'Green Lantern', 1, 2005, 0, 25, ''), (157, 'Green Lantern Corps', 1, 2006, 0, 25, '');
+INSERT INTO issues VALUES (1561, 156, '1', '', '2005-06-00', '', NULL, 1), (1571, 157, '1', '', '2009-04-00', '', NULL, 1),
+    (1572, 157, '2', '', '2009-05-00', '', NULL, 2), (1573, 157, '3', '', '2009-06-00', '', NULL, 3);
 INSERT INTO series VALUES (155, 'Wild!', 1, 2003, 0, 25, '');
 INSERT INTO issues VALUES (1554, 155, '4', '', '', '', NULL, 4), (1555, 155, '5', '', '2003-06-00', '', NULL, 5);
 INSERT INTO issues VALUES (801, 80, '1', '', '1999-11-00', '', NULL, 1),
@@ -326,6 +329,7 @@ func TestFindOriginals(t *testing.T) {
 		// Text recognition lost the end of a line, but not the month.
 		"Batman Beyond 2\nDezember 1999\nSaturn\nBatman Bey\nJanuar 2000": "Batman Beyond #2, Batman Beyond #3",
 		"Batman Beyond 2\nDezember 1999\nBatman\nJanuar 2000":             "Batman Beyond #2",
+		"Green Lantern Corps 2\nMai 2009\nGreen Lantern 9\nJuni 2009":     "Green Lantern Corps #2",
 		"Gog (Villains)\nFebruar 1998":                                    "Gog (Villains) #1", // A one-shot.
 		// Only the cover is from the other issue.
 		"Batman Beyond 3\nJanuar 2000\nCover von Bruce Timm, Batman Beyond 2.": "Batman Beyond #3",

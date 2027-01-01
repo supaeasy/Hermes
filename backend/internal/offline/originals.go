@@ -232,9 +232,8 @@ func (p *Provider) FindOriginals(
 	seen := make(map[string]bool)
 	// The issues whose own month is on the page.
 	listed := make(map[string]bool)
-	// The months printed next to an issue, for each series and all.
+	// The months printed next to an issue.
 	explained := make(map[int]bool)
-	months := make(map[string]map[int]bool)
 
 	key := func(comic database.ComicReference) string {
 		return comic.Series + "\x00" + comic.Number + "\x00" + strconv.Itoa(*comic.StartYear)
@@ -321,18 +320,13 @@ func (p *Provider) FindOriginals(
 				}
 
 				if dated {
-					if months[comic.Series] == nil {
-						months[comic.Series] = make(map[int]bool)
-					}
-
-					maps.Copy(months[comic.Series], nextTo)
 					maps.Copy(explained, nextTo)
 				}
 			}
 		}
 	}
 
-	lost, err := p.lostNumbers(ctx, titles, lines, result, months, explained)
+	lost, err := p.lostNumbers(ctx, titles, lines, result, explained)
 	if err != nil {
 		return nil, nil, false, err
 	}
@@ -404,13 +398,12 @@ func (p *Provider) FindOriginals(
 // recognition often loses the end of a line, as in "Superman/Batma",
 // and one-shots have no number. Apart from one-shots, only series that
 // the page names elsewhere count, and only months that are not next to
-// one of their issues. It adds the months of the issues to explained.
+// another issue. It adds the months of the issues to explained.
 func (p *Provider) lostNumbers(
 	ctx context.Context,
 	titles map[string][]originalSeries,
 	lines []string,
 	named []database.CollectedIssue,
-	months map[string]map[int]bool,
 	explained map[int]bool,
 ) ([]database.ComicReference, error) {
 	var result []database.ComicReference
@@ -423,9 +416,16 @@ func (p *Provider) lostNumbers(
 		title := TitleTokens(lines[i-1])
 		exact := titles[strings.Join(title, " ")]
 
+		// "Green Lantern 44" is no cut "Green Lantern Corps".
+		for len(title) > 1 && nonLetters.ReplaceAllString(title[len(title)-1], "") == "" {
+			title = title[:len(title)-1]
+		}
+
+		whole := strings.Join(title, " ")
+
 		for month := range printedDates(line) {
 			for _, series := range exact {
-				if series.issues != 1 || series.collected || len(title) < 2 {
+				if series.issues != 1 || series.collected || !strings.Contains(whole, " ") {
 					continue
 				}
 
@@ -443,13 +443,12 @@ func (p *Provider) lostNumbers(
 			for _, issue := range named {
 				name := strings.Join(TitleTokens(issue.Comic.Series), " ")
 
-				if months[issue.Comic.Series][month] || !cutTitle(lines[i-1], name) {
+				if explained[month] || titles[whole] != nil && whole != name || !cutTitle(lines[i-1], name) {
 					continue
 				}
 
 				for _, series := range titles[name] {
-					if series.startYear != *issue.Comic.StartYear || series.collected ||
-						exact != nil && strings.Join(title, " ") != name {
+					if series.startYear != *issue.Comic.StartYear || series.collected {
 						continue
 					}
 
