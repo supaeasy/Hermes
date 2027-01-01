@@ -433,7 +433,7 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
     setPage(0);
 
     const cached = bookCache.current.get(
-      libraryCacheKey(libraryId, "", "", "", "", false, false, 0)
+      libraryCacheKey(libraryId, "", "", "", "", false, false, false, 0)
     );
 
     setBooks(cached?.books ?? []);
