@@ -26,7 +26,7 @@ import {
   type ThemeId,
 } from "../lib/themes";
 import { useLibraryScans } from "../lib/useLibraryScans";
-import { Book, getBooks, getLibraries, type Library } from "../lib/api";
+import { Book, getBooks, getImports, getLibraries, type Library } from "../lib/api";
 
 /**
  * Callbacks for opening books and changing progress, plus a refresh key.
@@ -132,6 +132,7 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
   const [openOriginals, setOpenOriginals] = useState(() => sessionStorage.getItem("hermes.library.originals") === "open");
   const [favourites, setFavourites] = useState(() => sessionStorage.getItem("hermes.library.favourites") === "only");
   const [openOriginalsCount, setOpenOriginalsCount] = useState(0);
+  const [importCount, setImportCount] = useState(0);
   const [view, setView] = useState<"home" | "library" | "reading" | "settings" | "series" | "missing" | "duplicates" | "universe">(() => {
     const saved = sessionStorage.getItem("hermes.library.view");
 
@@ -245,6 +246,23 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
 
     return () => controller.abort();
   }, [librariesRefreshKey, refreshKey]);
+
+  // New comics that are already in the library wait for a decision.
+  const atHome = view === "home";
+
+  useEffect(() => {
+    if (!isAdministrator()) return;
+
+    const controller = new AbortController();
+
+    getImports(controller.signal)
+      .then(comics => setImportCount(comics.length))
+      .catch(() => {
+        // The page for duplicates shows errors.
+      });
+
+    return () => controller.abort();
+  }, [atHome, refreshKey, librariesRefreshKey]);
 
   // Retain cached pages during refresh. Fresh responses
   // replace cached results without unmounting visible cards.
@@ -441,6 +459,7 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
   function goDuplicates() {
     setMobileNavOpen(false);
     setSelectedLibraryId("");
+    sessionStorage.setItem("hermes.duplicates.tab", "new");
     setView("duplicates");
     window.scrollTo(0, 0);
   }
@@ -716,7 +735,7 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
             aria-current={view === "duplicates" ? "page" : undefined}
             onClick={goDuplicates}
           >
-            Duplicates
+            Duplicates{importCount > 0 && <span className="sidebar-count">{importCount}</span>}
           </button>
         )}
 
@@ -825,6 +844,13 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
                 <p>Welcome to Hermes</p>
               </div>
             </div>
+
+            {importCount > 0 && (
+              <div className="library-message import-notice" role="status">
+                <span>New comics that you already have: {importCount}</span>
+                <button type="button" className="browse-library" onClick={goDuplicates}>Decide what happens</button>
+              </div>
+            )}
 
             <ContinueReading
               onOpen={onOpen}

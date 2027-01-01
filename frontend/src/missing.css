@@ -221,9 +221,58 @@
 }
 
 .duplicates-choice {
+  font-size: 14px;
   display: flex;
   align-items: center;
   gap: 8px;
   margin-top: 8px;
   cursor: pointer;
+}
+
+.import-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0 4px 18px;
+  padding: 0;
+  border: 0;
+}
+
+.import-choice legend {
+  margin-bottom: 8px;
+  color: var(--theme-muted);
+  font-size: 13px;
+}
+
+.import-choice label {
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.import-side {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--theme-accent);
+}
+
+.import-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.sidebar-count {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--theme-accent);
+  color: #111;
+  font-size: 12px;
+  font-weight: 600;
 }

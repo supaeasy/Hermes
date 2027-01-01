@@ -362,6 +362,28 @@ export function deleteBook(id: string, last = false, same = "") {
   );
 }
 
+/** A new comic whose issue is already in the library. */
+export type ImportedComic = {
+  book: Book;
+  /** same is true if the content was compared and is the same. */
+  existing: { book: Book; same: boolean }[];
+};
+
+/** What to do with a new comic; existing is the comic deleting or replacing refers to. */
+export type ImportDecision = { action: "delete" | "add" | "replace"; existing: string };
+
+export function getImports(signal?: AbortSignal) {
+  return libraryRequest<ImportedComic[]>("/api/imports", { signal, cache: "no-store" });
+}
+
+export function decideImport(id: string, decision: ImportDecision) {
+  return libraryRequest<{ ok: boolean }>(`/api/imports/${encodeURIComponent(id)}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(decision),
+  });
+}
+
 /** Comics that exist more than once; empty while files are pending. */
 export type Duplicates = {
   pending: number;

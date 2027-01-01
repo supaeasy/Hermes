@@ -1,8 +1,18 @@
 import { useEffect, useState } from "react";
 import FileDetails from "../components/FileDetails";
+import ImportDecisions from "../components/ImportDecisions";
 import { useArtworkUrl } from "../hooks/useArtworkRevision";
 import { translate } from "../i18n/language";
-import { deleteBook, formatSize, getBook, getDuplicates, type Book, type Duplicates } from "../lib/api";
+import {
+  deleteBook,
+  formatSize,
+  getBook,
+  getDuplicates,
+  getImports,
+  type Book,
+  type Duplicates,
+  type ImportedComic,
+} from "../lib/api";
 import "../missing.css";
 
 const TAB_KEY = "hermes.duplicates.tab";
@@ -35,7 +45,9 @@ export default function DuplicatesPage({ refreshKey, onOpen, onChanged }: {
   onChanged: () => void;
 }) {
   const [result, setResult] = useState<Duplicates | null>(null);
-  const [different, setDifferent] = useState(() => sessionStorage.getItem(TAB_KEY) === "different");
+  const [imports, setImports] = useState<ImportedComic[] | null>(null);
+  // Comics that wait for a decision come first.
+  const [tab, setTab] = useState(() => sessionStorage.getItem(TAB_KEY) || "new");
   const [leftOut, setLeftOut] = useState<ReadonlySet<string>>(new Set());
   const [chosen, setChosen] = useState<ReadonlySet<string>>(
     // Kept while a version is open in the reader.
@@ -47,6 +59,8 @@ export default function DuplicatesPage({ refreshKey, onOpen, onChanged }: {
   const [error, setError] = useState("");
 
   const busy = deleting !== null;
+  const asking = tab === "new" && Boolean(imports?.length);
+  const different = tab === "different";
 
   // The files are read on the server, so ask until that is done.
   useEffect(() => {
@@ -54,12 +68,16 @@ export default function DuplicatesPage({ refreshKey, onOpen, onChanged }: {
 
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
+    let first = true;
 
     async function load() {
       try {
-        const next = await getDuplicates(controller.signal);
+        // Once all files are compared, imports are known to be identical.
+        const [next, waiting] = await Promise.all([getDuplicates(controller.signal), getImports(controller.signal)]);
         if (controller.signal.aborted) return;
         setResult(next);
+        if (first || next.pending === 0) setImports(waiting);
+        first = false;
         if (next.pending > 0) timer = setTimeout(load, 2000);
       } catch (failure) {
         if (!controller.signal.aborted) setError(messageOf(failure));
@@ -75,9 +93,9 @@ export default function DuplicatesPage({ refreshKey, onOpen, onChanged }: {
   }, [refreshKey, busy]);
 
   useEffect(() => {
-    sessionStorage.setItem(TAB_KEY, different ? "different" : "");
+    sessionStorage.setItem(TAB_KEY, tab);
     sessionStorage.setItem(CHOSEN_KEY, JSON.stringify([...chosen]));
-  }, [different, chosen]);
+  }, [tab, chosen]);
 
   // Pages are counted when a file is opened for the first time, one after
   // another to spare the server.
@@ -149,15 +167,20 @@ export default function DuplicatesPage({ refreshKey, onOpen, onChanged }: {
 
       <div className="library-toolbar">
         <div className="format-filters">
-          <button type="button" className={different ? "" : "filter-active"} aria-pressed={!different} disabled={busy} onClick={() => setDifferent(false)}>
+          {Boolean(imports?.length) && (
+            <button type="button" className={asking ? "filter-active" : ""} aria-pressed={asking} disabled={busy} onClick={() => setTab("new")}>
+              New comics ({imports?.length})
+            </button>
+          )}
+          <button type="button" className={asking || different ? "" : "filter-active"} aria-pressed={!asking && !different} disabled={busy} onClick={() => setTab("identical")}>
             Identical files ({result?.identical.length ?? 0})
           </button>
-          <button type="button" className={different ? "filter-active" : ""} aria-pressed={different} disabled={busy} onClick={() => setDifferent(true)}>
+          <button type="button" className={different ? "filter-active" : ""} aria-pressed={different} disabled={busy} onClick={() => setTab("different")}>
             Different files ({result?.different.length ?? 0})
           </button>
         </div>
 
-        {(busy || removals.length > 0) && (
+        {!asking && (busy || removals.length > 0) && (
           <button type="button" className="duplicates-delete" disabled={busy} onClick={() => void remove()}>
             {deleting
               ? `Deleting ${deleting.done + 1} of ${deleting.total}`
@@ -169,7 +192,9 @@ export default function DuplicatesPage({ refreshKey, onOpen, onChanged }: {
       {error && <div className="library-message" role="alert">{error}</div>}
       {message && <div className="library-message" role="status">{message}</div>}
 
-      {!result ? !error && (
+      {asking && imports ? (
+        <ImportDecisions comics={imports} onDone={onChanged} />
+      ) : !result ? !error && (
         <div className="library-message" role="status">Looking for duplicates...</div>
       ) : result.pending > 0 ? (
         <div className="library-message" role="status">

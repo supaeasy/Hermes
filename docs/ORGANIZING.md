@@ -10,8 +10,11 @@ With `HERMES_ORGANIZE=1` and write access to the library folder, Hermes sorts ev
   Collections stand next to the series they collect.
 - The file itself moves, so no second copy remains. Hermes never deletes a comic by itself.
 - Reading progress, recognition and manual corrections move with the comic.
-- If a file of the same name is already there, the new one gets a number, such as `Flash #005 (2).cbr`.
-  The page **Duplicates** lists such files and deletes copies with exactly the same content together.
+- A new comic whose issue is already in `Library/` stays in the inbox until an administrator decides on the
+  page **Duplicates**: delete the new file, add it as another version, such as `Flash #005 (2).cbr`, or
+  replace the existing file. Reading progress and corrections of a deleted file go to the one that stays.
+- The same page lists all files you have more than once and deletes copies with exactly the same content
+  together.
 - Several files of one issue appear as a stack. Its dialog shows name, size and pages of each file; an
   administrator can delete the ones not needed. This removes the file from the disk for good and
   needs write access to the comics.
