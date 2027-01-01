@@ -358,9 +358,10 @@ func TestSeriesSpellings(t *testing.T) {
 			}
 
 			year := 2007
-			match := MatchComicCandidates(
-				ComicReference{Series: other, Number: "1", StartYear: &year},
-				[]ComicMatchCandidate{{BookID: "book", Series: same[0], Number: "1", StartYear: &year}},
+			match, _ := matchWithCollectedEditions(
+				ComicReference{Series: other, Number: "1", NumberKind: "unknown", StartYear: &year},
+				[]ComicMatchCandidate{{BookID: "book", Series: same[0], Number: "1", NumberKind: "issue", StartYear: &year}},
+				nil, true,
 			)
 
 			if match.Status != "matched" {
