@@ -19,7 +19,7 @@ import (
 func versionsServer(t *testing.T) (
 	db *sql.DB,
 	add func(id, number, content string) string,
-	request func(user, method, path string, status int, want string) string,
+	request func(user, method, path string, status int, want string, body ...string) string,
 ) {
 	t.Helper()
 
@@ -90,9 +90,11 @@ VALUES (?, ?, ?, ?, 'cbz', ?, ?, 1, 'default')`, []any{id, id, file, id + ".cbz"
 	}
 
 	mux := http.NewServeMux()
-	New(db).Register(mux)
+	handler := New(db)
+	handler.AskForImports()
+	handler.Register(mux)
 
-	request = func(user, method, path string, status int, want string) string {
+	request = func(user, method, path string, status int, want string, body ...string) string {
 		t.Helper()
 
 		token, csrf, err := auth.NewSession(db, user, time.Now())
@@ -100,7 +102,7 @@ VALUES (?, ?, ?, ?, 'cbz', ?, ?, 1, 'default')`, []any{id, id, file, id + ".cbz"
 			t.Fatal(err)
 		}
 
-		r := httptest.NewRequest(method, path, nil)
+		r := httptest.NewRequest(method, path, strings.NewReader(strings.Join(body, "")))
 		r.AddCookie(&http.Cookie{Name: "__Host-hermes", Value: token})
 		r.Header.Set("Origin", "https://hermes.test")
 		r.Header.Set("X-Hermes-CSRF", csrf)

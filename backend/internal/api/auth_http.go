@@ -335,7 +335,7 @@ func (h *authHTTP) protect(next *http.ServeMux) http.Handler {
 		readerWrite = readerWrite || pattern == "POST /api/books/{id}/issues/prepare"
 		readerWrite = readerWrite || pattern == "PUT /api/journeys/{id}/resume/{step}"
 		readerWrite = readerWrite || pattern == "PUT /api/books/{id}/favourite" || pattern == "DELETE /api/books/{id}/favourite"
-		if u.Role != "admin" && ((unsafe && !readerWrite) || strings.HasPrefix(r.URL.Path, "/api/covers/") || strings.HasPrefix(r.URL.Path, "/api/databases") || pattern == "GET /api/duplicates") {
+		if u.Role != "admin" && ((unsafe && !readerWrite) || strings.HasPrefix(r.URL.Path, "/api/covers/") || strings.HasPrefix(r.URL.Path, "/api/databases") || pattern == "GET /api/duplicates" || pattern == "GET /api/imports") {
 			writeError(w, 403, "Administrator required")
 			return
 		}

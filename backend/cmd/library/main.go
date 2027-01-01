@@ -410,6 +410,10 @@ func run(ctx context.Context, filename string) error {
 		}
 	}()
 
+	if os.Getenv("HERMES_ORGANIZE") == "1" {
+		handler.AskForImports()
+	}
+
 	// Optional sorting of identified comics, needs write access.
 	organizeDone := make(chan struct{})
 

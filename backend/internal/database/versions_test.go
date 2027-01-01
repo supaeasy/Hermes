@@ -227,7 +227,7 @@ INSERT INTO reading_timeline_entries (id, timeline_id, book_id, position, title)
 		t.Fatalf("favourites after deletion: %s", got)
 	}
 
-	// A comic that moves or turns out to be a copy keeps the mark.
+	// A comic that moves keeps the mark.
 	if err := MoveBook(context.Background(), db, "large", "moved", "/moved.cbz", "moved.cbz", "moved"); err != nil {
 		t.Fatal(err)
 	}
@@ -238,13 +238,6 @@ INSERT INTO reading_timeline_entries (id, timeline_id, book_id, position, title)
 	if err := MoveBook(context.Background(), db, "moved", "large", "/large.cbz", "large.cbz", "large"); err != nil {
 		t.Fatal(err)
 	}
-	if err := RetireBook(context.Background(), db, "six", "german"); err != nil {
-		t.Fatal(err)
-	}
-	if got := favourites("reader"); got != "[german large]" {
-		t.Fatalf("favourites after a copy: %s", got)
-	}
-	exec(`UPDATE books SET available = 1 WHERE id = 'six'`)
 
 	var kept string
 	if err := db.QueryRow(`

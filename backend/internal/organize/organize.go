@@ -1,5 +1,6 @@
 // Package organize moves identified comics from the inbox, the
-// library root, into the Library folder. No content is ever deleted.
+// library root, into the Library folder. Comics that are already there
+// wait in the inbox for a decision. Nothing is ever copied or deleted.
 package organize
 
 import (
@@ -12,6 +13,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -39,23 +41,34 @@ var (
 // Run sorts the comics of all comic libraries until cancellation.
 func Run(ctx context.Context, db *sql.DB) {
 	failed := make(map[string]bool)
+	waiting := make(map[string]int)
 
 	for ctx.Err() == nil {
 		wait := idleInterval
 
-		libraries, err := database.ListLibraries(db)
+		libraries, err := comicLibraries(db)
 		if err != nil {
 			log.Printf("Organizing: %v", err)
 		}
 
 		for _, library := range libraries {
-			if library.RootPath == "" || (library.Type != "comics" && library.Type != "mixed") {
+			ready, imports, err := plan(ctx, db, library)
+			if err != nil {
+				if ctx.Err() == nil {
+					log.Printf("Organizing: %v", err)
+				}
 				continue
+			}
+
+			if len(imports) != waiting[library.ID] {
+				waiting[library.ID] = len(imports)
+				log.Printf("Organizing: %d new comics are already in the library and wait for a decision", len(imports))
 			}
 
 			// Each comic is visited once per pass, not the whole list per comic.
 			for after := ""; ctx.Err() == nil; {
-				handled, err := next(ctx, db, library.ID, library.RootPath, after, failed)
+				handled, err := next(ctx, db, library, after,
+					func(c database.OrganizeCandidate) bool { return ready[c.ID] && !failed[c.ID] }, failed)
 
 				if errors.Is(err, errBusy) {
 					wait = busyInterval
@@ -83,9 +96,151 @@ func Run(ctx context.Context, db *sql.DB) {
 
 var errBusy = errors.New("background work in progress")
 
-// next sorts the first comic after the relative path after. It returns
-// the former relative path of the comic it handled.
-func next(ctx context.Context, db *sql.DB, libraryID, root, after string, failed map[string]bool) (string, error) {
+func comicLibraries(db *sql.DB) ([]database.Library, error) {
+	libraries, err := database.ListLibraries(db)
+
+	return slices.DeleteFunc(libraries, func(library database.Library) bool {
+		return library.RootPath == "" || (library.Type != "comics" && library.Type != "mixed")
+	}), err
+}
+
+// Import is an identified comic in the inbox whose issue the library
+// already holds, as the books with the ids Existing.
+type Import struct {
+	Book     database.OrganizeCandidate
+	Existing []string
+	library  database.Library
+}
+
+// Waiting lists the imports an administrator has to decide on.
+func Waiting(ctx context.Context, db *sql.DB) ([]Import, error) {
+	libraries, err := comicLibraries(db)
+	if err != nil {
+		return nil, err
+	}
+
+	var result []Import
+
+	for _, library := range libraries {
+		_, imports, err := plan(ctx, db, library)
+		if err != nil {
+			return nil, err
+		}
+
+		result = append(result, imports...)
+	}
+
+	return result, nil
+}
+
+// Accept moves an import into the Library folder, next to an existing comic
+// of the same name. The caller holds the scan lock.
+func Accept(ctx context.Context, db *sql.DB, i Import) error {
+	return organize(ctx, db, i.library.ID, i.library.RootPath, i.Book)
+}
+
+// plan tells the comics to move from the imports that have to wait. Of
+// several new files of one issue the first one moves.
+func plan(ctx context.Context, db *sql.DB, library database.Library) (map[string]bool, []Import, error) {
+	var found []database.OrganizeCandidate
+
+	_, err := database.NextOrganizeCandidate(ctx, db, library.ID, metadata.ParserVersion, "",
+		func(c database.OrganizeCandidate) bool {
+			if unsettled(c) {
+				found = append(found, c)
+			}
+			return false
+		})
+	if !errors.Is(err, sql.ErrNoRows) {
+		return nil, nil, err
+	}
+
+	ready := make(map[string]bool)
+	if len(found) == 0 {
+		return ready, nil, nil
+	}
+
+	issues, err := database.SameIssueFiles(ctx, db)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	filed, err := database.OrganizedBooks(ctx, db, library.ID)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	versions := make(map[string][]string)
+	for _, group := range issues {
+		for _, id := range group {
+			versions[id] = group
+		}
+	}
+
+	places := make(map[string]string)
+	for id, relative := range filed {
+		places[relative] = id
+	}
+
+	// A file deleted outside of Hermes is no longer there.
+	taken := func(id string) bool {
+		if ready[id] {
+			return true
+		}
+
+		relative, ok := filed[id]
+		if !ok {
+			return false
+		}
+
+		_, err := os.Stat(filepath.Join(library.RootPath, filepath.FromSlash(relative)))
+
+		return err == nil
+	}
+
+	var imports []Import
+
+	for _, c := range found {
+		var existing []string
+
+		if !inLibrary(c.RelativePath) {
+			for _, id := range versions[c.ID] {
+				if id != c.ID && taken(id) {
+					existing = append(existing, id)
+				}
+			}
+		}
+
+		// Comics without a number have no versions, only the same name.
+		target, _ := Target(c)
+		if id := places[target]; !inLibrary(c.RelativePath) && len(existing) == 0 && id != "" && taken(id) {
+			existing = append(existing, id)
+		}
+
+		if len(existing) > 0 {
+			imports = append(imports, Import{Book: c, Existing: existing, library: library})
+			continue
+		}
+
+		ready[c.ID] = true
+		if target != "" {
+			places[target] = c.ID
+		}
+	}
+
+	return ready, imports, nil
+}
+
+// next sorts the first comic after the relative path after that want
+// accepts. It returns the former relative path of the comic it handled.
+func next(
+	ctx context.Context,
+	db *sql.DB,
+	library database.Library,
+	after string,
+	want func(database.OrganizeCandidate) bool,
+	failed map[string]bool,
+) (string, error) {
 	if activity.Reader.Busy() || !activity.Background.TryBeginMetadata() {
 		return "", errBusy
 	}
@@ -95,15 +250,14 @@ func next(ctx context.Context, db *sql.DB, libraryID, root, after string, failed
 	var handled string
 
 	err := database.WithScanLock(func() error {
-		c, err := database.NextOrganizeCandidate(ctx, db, libraryID, metadata.ParserVersion, after,
-			func(c database.OrganizeCandidate) bool { return !failed[c.ID] && unsettled(c) })
+		c, err := database.NextOrganizeCandidate(ctx, db, library.ID, metadata.ParserVersion, after, want)
 		if err != nil {
 			return err
 		}
 
 		handled = c.RelativePath
 
-		if err := organize(ctx, db, libraryID, root, c); err != nil {
+		if err := organize(ctx, db, library.ID, library.RootPath, c); err != nil {
 			// A broken file must not block the others until restart.
 			failed[c.ID] = true
 			return fmt.Errorf("%s: %w", c.RelativePath, err)
@@ -160,56 +314,36 @@ func organize(ctx context.Context, db *sql.DB, libraryID, root string, c databas
 		return errors.New("no name")
 	}
 
-	relative, linked, err := place(root, source, relative, info)
+	relative, err = place(root, source, relative)
 	if err != nil {
 		return err
 	}
 
 	newID := scanner.BookID(libraryID, relative)
-	known, available, err := database.BookExists(ctx, db, newID)
+	title := strings.TrimSuffix(path.Base(relative), path.Ext(relative))
+	absolute := filepath.Join(root, filepath.FromSlash(relative))
+
+	// A comic whose file was deleted left its name behind. The new
+	// file takes over its progress and corrections.
+	known, err := database.BookExists(ctx, db, newID)
+	if known {
+		err = database.DeleteVersion(ctx, db, newID, c.ID)
+	}
+
+	if err == nil {
+		err = database.MoveBook(ctx, db, c.ID, newID, absolute, relative, title)
+	}
+
 	if err != nil {
+		_ = os.Rename(absolute, source)
 		return err
 	}
 
-	if linked && available {
-		if err := database.RetireBook(ctx, db, c.ID, newID); err != nil {
-			return err
-		}
-	} else {
-		title := strings.TrimSuffix(path.Base(relative), path.Ext(relative))
-		absolute := filepath.Join(root, filepath.FromSlash(relative))
-
-		// A comic whose file was deleted left its name behind. The new
-		// file takes over its progress and corrections.
-		if known {
-			err = database.DeleteVersion(ctx, db, newID, c.ID)
-		}
-
-		if err == nil {
-			err = database.MoveBook(ctx, db, c.ID, newID, absolute, relative, title)
-		}
-
-		if err != nil {
-			if !linked {
-				_ = os.Rename(absolute, source)
-			}
-
-			return err
-		}
-
-		// The cover belongs to the new identity now.
-		_ = os.Rename(
-			thumbnail.CoverPath(c.ID, c.Modified, c.Size),
-			thumbnail.CoverPath(newID, c.Modified, c.Size),
-		)
-	}
-
-	// Its data stays under the name in the Library folder.
-	if linked {
-		if err := os.Remove(source); err != nil {
-			return err
-		}
-	}
+	// The cover belongs to the new identity now.
+	_ = os.Rename(
+		thumbnail.CoverPath(c.ID, c.Modified, c.Size),
+		thumbnail.CoverPath(newID, c.Modified, c.Size),
+	)
 
 	removeEmptyFolders(root, filepath.Dir(source))
 	log.Printf("Moved %q to %q", c.RelativePath, relative)
@@ -294,11 +428,8 @@ func clean(name string) string {
 }
 
 // place moves the file into the Library folder. Another file of the same
-// name stays, and this one gets a number, even if the content is the same:
-// deleting a copy is up to an administrator. linked is true if the file
-// there is the same one under a second name, as former versions left behind
-// when they were interrupted; then nothing is moved.
-func place(root, source, relative string, info os.FileInfo) (placed string, linked bool, err error) {
+// name stays, and this one gets a number.
+func place(root, source, relative string) (string, error) {
 	base := strings.TrimSuffix(relative, path.Ext(relative))
 
 	for n := 1; n < 100; n++ {
@@ -308,26 +439,21 @@ func place(root, source, relative string, info os.FileInfo) (placed string, link
 		}
 
 		target := filepath.Join(root, filepath.FromSlash(candidate))
-		existing, err := os.Stat(target)
 
-		if errors.Is(err, os.ErrNotExist) {
-			if err := os.MkdirAll(filepath.Dir(target), 0o775); err != nil {
-				return "", false, err
-			}
-
-			return candidate, false, os.Rename(source, target)
+		if _, err := os.Lstat(target); err == nil {
+			continue
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return "", err
 		}
 
-		if err != nil {
-			return "", false, err
+		if err := os.MkdirAll(filepath.Dir(target), 0o775); err != nil {
+			return "", err
 		}
 
-		if os.SameFile(info, existing) {
-			return candidate, true, nil
-		}
+		return candidate, os.Rename(source, target)
 	}
 
-	return "", false, errors.New("too many files of the same name")
+	return "", errors.New("too many files of the same name")
 }
 
 // removeEmptyFolders removes folders the inbox no longer needs.

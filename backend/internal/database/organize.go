@@ -125,16 +125,39 @@ func WithScanLock(action func() error) error {
 	return action()
 }
 
-// BookExists reports whether a book with this ID is known, and whether
-// it is available. A deleted comic stays known.
-func BookExists(ctx context.Context, db *sql.DB, id string) (known, available bool, err error) {
-	err = db.QueryRowContext(ctx, `SELECT available FROM books WHERE id = ?`, id).Scan(&available)
+// BookExists reports whether a book with this ID is known. A deleted
+// comic stays known.
+func BookExists(ctx context.Context, db *sql.DB, id string) (known bool, err error) {
+	err = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM books WHERE id = ?`, id).Scan(&known)
 
-	if errors.Is(err, sql.ErrNoRows) {
-		return false, false, nil
+	return known, err
+}
+
+// OrganizedBooks returns the relative paths of the comics in the Library
+// folder by their ids.
+func OrganizedBooks(ctx context.Context, db *sql.DB, libraryID string) (map[string]string, error) {
+	rows, err := db.QueryContext(ctx, `
+SELECT id, relative_path FROM books
+WHERE available = 1 AND library_id = ? AND relative_path LIKE '`+OrganizedFolder+`/%'
+`, libraryID)
+	if err != nil {
+		return nil, err
 	}
 
-	return err == nil, available, err
+	defer rows.Close()
+
+	books := make(map[string]string)
+
+	for rows.Next() {
+		var id, relative string
+		if err := rows.Scan(&id, &relative); err != nil {
+			return nil, err
+		}
+
+		books[id] = relative
+	}
+
+	return books, rows.Err()
 }
 
 // MoveBook gives a book the identity of its new location. Everything
@@ -212,38 +235,6 @@ UPDATE metadata_jobs
 SET status = 'pending', started_at = NULL, completed_at = NULL, updated_at = unixepoch()
 WHERE book_id = ? AND status = 'completed'
 `, newID); err != nil {
-		return err
-	}
-
-	return tx.Commit()
-}
-
-// RetireBook hides a book whose file was a copy of the book kept. Its
-// reading progress moves to the kept book unless that has its own, and so
-// does the mark as a favourite.
-func RetireBook(ctx context.Context, db *sql.DB, id, kept string) error {
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-
-	defer tx.Rollback()
-
-	if _, err := tx.ExecContext(ctx, `
-INSERT OR IGNORE INTO user_reading_progress (user_id, book_id, current_page, completed, updated_at)
-SELECT user_id, ?, current_page, completed, updated_at
-FROM user_reading_progress WHERE book_id = ?
-`, kept, id); err != nil {
-		return err
-	}
-
-	if _, err := tx.ExecContext(ctx,
-		`UPDATE OR IGNORE user_favourites SET book_id = ? WHERE book_id = ?`, kept, id); err != nil {
-		return err
-	}
-
-	if _, err := tx.ExecContext(ctx,
-		`UPDATE books SET available = 0, updated_at = unixepoch() WHERE id = ?`, id); err != nil {
 		return err
 	}
 

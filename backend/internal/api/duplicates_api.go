@@ -173,27 +173,27 @@ func (a *API) findDuplicates(r *http.Request) (duplicatesResult, error) {
 		return result, err
 	}
 
+	// Imports have their own list.
+	imports, err := a.waitingImports(ctx)
+	if err != nil {
+		return result, err
+	}
+
+	left := make(map[string]bool)
+	for _, i := range imports {
+		left[i.Book.ID] = true
+	}
+
+	identical = without(identical, left)
+
 	// One file stands for all with the same content.
-	surplus := make(map[string]bool)
 	for _, group := range identical {
 		for _, id := range group[1:] {
-			surplus[id] = true
+			left[id] = true
 		}
 	}
 
-	var different [][]string
-	for _, group := range issues {
-		var files []string
-		for _, id := range group {
-			if !surplus[id] {
-				files = append(files, id)
-			}
-		}
-
-		if len(files) > 1 {
-			different = append(different, files)
-		}
-	}
+	different := without(issues, left)
 
 	if result.Identical, err = a.bookGroups(r, identical); err != nil {
 		return result, err
@@ -202,6 +202,20 @@ func (a *API) findDuplicates(r *http.Request) (duplicatesResult, error) {
 	result.Different, err = a.bookGroups(r, different)
 
 	return result, err
+}
+
+// without drops ids from the groups and then groups of a single book.
+func without(groups [][]string, left map[string]bool) [][]string {
+	var result [][]string
+
+	for _, group := range groups {
+		group = slices.DeleteFunc(slices.Clone(group), func(id string) bool { return left[id] })
+		if len(group) > 1 {
+			result = append(result, group)
+		}
+	}
+
+	return result
 }
 
 func (a *API) bookGroups(r *http.Request, groups [][]string) ([][]database.BookRecord, error) {

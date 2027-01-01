@@ -144,60 +144,17 @@ WHERE b.id = ?`, newID).Scan(&page, &path, &status); err != nil || page != 7 || 
 		t.Fatalf("empty inbox folder kept: %v", err)
 	}
 
-	// The same file under a second name.
-	second := add("Flash.05/Flash 05.cbr")
-
-	if err := os.Remove(second.Path); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Link(filepath.Join(root, filepath.FromSlash(target)), second.Path); err != nil {
-		t.Fatal(err)
-	}
-
-	second.Modified = first.Modified
-	if _, err := db.Exec(`UPDATE books SET modified = ? WHERE id = ?`, second.Modified, second.ID); err != nil {
-		t.Fatal(err)
-	}
-
-	// Progress read in the copy moves to the kept comic, unless that has its own.
-	if _, err := db.Exec(`
-INSERT INTO users (id, username, password_hash, role) VALUES ('v', 'v', 'x', 'reader');
-INSERT INTO user_reading_progress (user_id, book_id, current_page, completed) VALUES ('v', ?, 3, 0), ('u', ?, 1, 0);
-`, second.ID, second.ID); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := organize(ctx, db, "default", root, second); err != nil {
-		t.Fatal(err)
-	}
-
-	for user, want := range map[string]int{"u": 7, "v": 3} {
-		if err := db.QueryRow(`SELECT current_page FROM user_reading_progress WHERE user_id = ? AND book_id = ?`,
-			user, newID).Scan(&page); err != nil || page != want {
-			t.Fatalf("progress of %s: %d, %v", user, page, err)
-		}
-	}
-
-	var available int
-	if err := db.QueryRow(`SELECT available FROM books WHERE id = ?`, second.ID).Scan(&available); err != nil || available != 0 {
-		t.Fatalf("copy still listed: %d, %v", available, err)
-	}
-
-	if _, err := os.Stat(second.Path); !os.IsNotExist(err) {
-		t.Fatalf("second name kept: %v", err)
-	}
-
 	books, err := scanner.Scan(root)
 	if err != nil || len(books) != 1 || books[0].RelativePath != target {
 		t.Fatalf("scan sees %+v, %v", books, err)
 	}
 
-	// A copy is listed, so that an administrator can decide.
-	double := add("Flash 05 copy.cbr")
-	if err := organize(ctx, db, "default", root, double); err != nil {
+	// An accepted copy is listed as well.
+	if err := organize(ctx, db, "default", root, add("Flash 05 copy.cbr")); err != nil {
 		t.Fatal(err)
 	}
 
+	var available int
 	if err := db.QueryRow(`SELECT available FROM books WHERE relative_path = 'Library/Panini/Flash/Flash #005 (2).cbr'`).Scan(&available); err != nil || available != 1 {
 		t.Fatalf("copy not listed: %d, %v", available, err)
 	}
