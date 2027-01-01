@@ -35,7 +35,7 @@ WHERE b.available = 1 AND (b.library_id, b.size) IN (
 // hashed yet, and the number of all comics of equal size.
 func FilesToCompare(ctx context.Context, db *sql.DB) (books []BookRecord, total int, err error) {
 	rows, err := db.QueryContext(ctx, `
-SELECT b.id, b.relative_path, b.modified, b.size, h.hash IS NULL`+equalSizes+`
+SELECT b.id, b.path, b.relative_path, b.modified, b.size, h.hash IS NULL`+equalSizes+`
 ORDER BY b.size, b.relative_path
 `)
 	if err != nil {
@@ -48,7 +48,7 @@ ORDER BY b.size, b.relative_path
 		var book BookRecord
 		var open bool
 
-		if err := rows.Scan(&book.ID, &book.RelativePath, &book.Modified, &book.Size, &open); err != nil {
+		if err := rows.Scan(&book.ID, &book.Path, &book.RelativePath, &book.Modified, &book.Size, &open); err != nil {
 			return nil, 0, err
 		}
 
