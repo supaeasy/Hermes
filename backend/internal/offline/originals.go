@@ -42,8 +42,6 @@ var (
 	contentsDateLine   = regexp.MustCompile(`^\P{L}*\p{L}+\.?\s*(?:19|20)\d\d\P{L}*$`)
 	contentsPhrase     = regexp.MustCompile(`(?i)originally published|magazine form|originalausgabe|us-ausgabe|us-heft`)
 
-	nonLetters = regexp.MustCompile(`[^a-z]+`)
-
 	contentsMonths = map[string]int{
 		"januar": 1, "january": 1, "februar": 2, "february": 2,
 		"märz": 3, "marz": 3, "march": 3, "april": 4, "mai": 5, "may": 5,
@@ -413,19 +411,18 @@ func (p *Provider) lostNumbers(
 			continue
 		}
 
-		title := TitleTokens(lines[i-1])
-		exact := titles[strings.Join(title, " ")]
+		title := strings.Join(TitleTokens(lines[i-1]), " ")
 
-		// "Green Lantern 44" is no cut "Green Lantern Corps".
-		for len(title) > 1 && nonLetters.ReplaceAllString(title[len(title)-1], "") == "" {
-			title = title[:len(title)-1]
+		// A number that fits no issue is the one of the translation, as in
+		// "SPAWN N°36". "Green Lantern" is no cut "Green Lantern Corps".
+		cut := func(name string) bool {
+			return !strings.ContainsAny(title, "0123456789") &&
+				(titles[title] == nil || title == name) && cutTitle(title, name)
 		}
 
-		whole := strings.Join(title, " ")
-
 		for month := range printedDates(line) {
-			for _, series := range exact {
-				if series.issues != 1 || series.collected || !strings.Contains(whole, " ") {
+			for _, series := range titles[title] {
+				if series.issues != 1 || series.collected || !strings.Contains(title, " ") {
 					continue
 				}
 
@@ -443,7 +440,7 @@ func (p *Provider) lostNumbers(
 			for _, issue := range named {
 				name := strings.Join(TitleTokens(issue.Comic.Series), " ")
 
-				if explained[month] || titles[whole] != nil && whole != name || !cutTitle(lines[i-1], name) {
+				if explained[month] || !cut(name) {
 					continue
 				}
 
@@ -469,14 +466,10 @@ func (p *Provider) lostNumbers(
 	return result, nil
 }
 
-// cutTitle reports whether a line is the beginning or the end of a
-// title, apart from a misread number.
+// cutTitle reports whether a text is the beginning or the end of a
+// title, apart from the spaces and a misread number.
 func cutTitle(line, title string) bool {
-	letters := func(text string) string {
-		return nonLetters.ReplaceAllString(strings.Join(TitleTokens(text), ""), "")
-	}
-
-	line, title = letters(line), letters(title)
+	line, title = strings.ReplaceAll(line, " ", ""), strings.ReplaceAll(title, " ", "")
 
 	common := 0
 	for common < min(len(line), len(title)) && line[common] == title[common] {

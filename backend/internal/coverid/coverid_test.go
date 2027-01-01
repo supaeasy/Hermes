@@ -329,7 +329,8 @@ func TestFindOriginals(t *testing.T) {
 		// Text recognition lost the end of a line, but not the month.
 		"Batman Beyond 2\nDezember 1999\nSaturn\nBatman Bey\nJanuar 2000": "Batman Beyond #2, Batman Beyond #3",
 		"Batman Beyond 2\nDezember 1999\nBatman\nJanuar 2000":             "Batman Beyond #2",
-		"Green Lantern Corps 2\nMai 2009\nGreen Lantern 9\nJuni 2009":     "Green Lantern Corps #2",
+		"Green Lantern Corps 2\nMai 2009\nGreen Lantern\nJuni 2009":       "Green Lantern Corps #2",
+		"Batman Beyond 2\nDezember 1999\nBatman Beyond N°7\nJanuar 2000":  "Batman Beyond #2",  // The number of the translation.
 		"Gog (Villains)\nFebruar 1998":                                    "Gog (Villains) #1", // A one-shot.
 		// Only the cover is from the other issue.
 		"Batman Beyond 3\nJanuar 2000\nCover von Bruce Timm, Batman Beyond 2.": "Batman Beyond #3",
