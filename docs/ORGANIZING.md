@@ -8,18 +8,16 @@ With `HERMES_ORGANIZE=1` and write access to the library folder, Hermes sorts ev
   `<series> #<number> (<year>).<ext>`, for example
   `Library/Panini Deutschland/Flash (2012)/Flash #005 (2013).cbr`.
   Collections stand next to the series they collect.
-- The original file moves to `processed/`, in its old subfolder. Hermes never deletes files by itself and
-  ignores `processed/` when scanning. Delete it yourself once you are sure everything is in `Library/`.
-- Where possible the `Library/` file is a hard link to the original, so it takes no space until
-  `processed/` is deleted. Otherwise Hermes copies it.
+- The file itself moves, so no second copy remains. Hermes never deletes a comic by itself.
 - Reading progress, recognition and manual corrections move with the comic.
-- A file whose content is already in `Library/` is not placed twice; only its original moves to
-  `processed/`. Another comic with the same name gets a number, such as `Flash #005 (2).cbr`.
+- If a file of the same name is already there, the new one gets a number, such as `Flash #005 (2).cbr`.
+  The page **Duplicates** lists such files and deletes copies with exactly the same content together.
 - Several files of one issue appear as a stack. Its dialog shows name, size and pages of each file; an
-  administrator can delete the ones not needed. This removes the file from the disk for good, but not an
-  original in `processed/`, and needs write access to the comics.
-- "Delete comic" in the menu of a comic does the same for a single file. The original in `processed/` stays and
-  keeps using disk space until you delete it as well.
+  administrator can delete the ones not needed. This removes the file from the disk for good and
+  needs write access to the comics.
+- "Delete comic" in the menu of a comic does the same for a single file.
+- Versions before 0.35 kept the original files in `processed/`. Hermes still ignores that folder. Delete it
+  yourself once you are sure everything is in `Library/`.
 - Comics recognized only by their file name stay in the inbox. Correct their series by hand to sort them.
 - Empty inbox folders are removed.
 

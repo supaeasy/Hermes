@@ -1,15 +1,12 @@
-// Package organize sorts identified comics from the inbox, the
-// library root, into the Library folder and keeps the original
-// files in the processed folder. Nothing is ever deleted.
+// Package organize moves identified comics from the inbox, the
+// library root, into the Library folder. No content is ever deleted.
 package organize
 
 import (
 	"context"
-	"crypto/sha256"
 	"database/sql"
 	"errors"
 	"fmt"
-	"io"
 	"log"
 	"os"
 	"path"
@@ -141,9 +138,7 @@ func inLibrary(relative string) bool {
 	return strings.HasPrefix(relative, database.OrganizedFolder+"/")
 }
 
-// organize places one comic in the Library folder and keeps the
-// original in the processed folder. A comic already in the Library
-// folder moves to its new place there.
+// organize moves one comic to its place in the Library folder.
 func organize(ctx context.Context, db *sql.DB, libraryID, root string, c database.OrganizeCandidate) error {
 	source := filepath.Join(root, filepath.FromSlash(c.RelativePath))
 	if filepath.Clean(c.Path) != filepath.Clean(source) {
@@ -165,9 +160,7 @@ func organize(ctx context.Context, db *sql.DB, libraryID, root string, c databas
 		return errors.New("no name")
 	}
 
-	moving := inLibrary(c.RelativePath)
-
-	relative, duplicate, err := place(root, source, relative, info, moving)
+	relative, linked, err := place(root, source, relative, info)
 	if err != nil {
 		return err
 	}
@@ -178,8 +171,7 @@ func organize(ctx context.Context, db *sql.DB, libraryID, root string, c databas
 		return err
 	}
 
-	if duplicate && available {
-		// The same comic is already in the library.
+	if linked && available {
 		if err := database.RetireBook(ctx, db, c.ID, newID); err != nil {
 			return err
 		}
@@ -198,10 +190,7 @@ func organize(ctx context.Context, db *sql.DB, libraryID, root string, c databas
 		}
 
 		if err != nil {
-			// The next attempt must not take the link for a copy.
-			if !duplicate && !moving {
-				os.Remove(absolute)
-			} else if !duplicate {
+			if !linked {
 				_ = os.Rename(absolute, source)
 			}
 
@@ -215,25 +204,15 @@ func organize(ctx context.Context, db *sql.DB, libraryID, root string, c databas
 		)
 	}
 
-	processed := ""
-
-	// A file moved within the Library folder has no original to keep.
-	if !moving || duplicate {
-		if processed, err = keep(root, source, c.RelativePath); err != nil {
-			return fmt.Errorf("keep original: %w", err)
+	// Its data stays under the name in the Library folder.
+	if linked {
+		if err := os.Remove(source); err != nil {
+			return err
 		}
 	}
 
 	removeEmptyFolders(root, filepath.Dir(source))
-
-	switch {
-	case moving && !duplicate:
-		log.Printf("Moved %q to %q", c.RelativePath, relative)
-	case duplicate:
-		log.Printf("Organized copy of %q as %q, original in %q", c.RelativePath, relative, processed)
-	default:
-		log.Printf("Organized %q as %q, original in %q", c.RelativePath, relative, processed)
-	}
+	log.Printf("Moved %q to %q", c.RelativePath, relative)
 
 	return nil
 }
@@ -314,10 +293,12 @@ func clean(name string) string {
 	return strings.Trim(name, ". -")
 }
 
-// place links the file into the Library folder, or copies it where
-// links are not possible. A file with the same content already there
-// counts as placed. Another file of the same name gets a number.
-func place(root, source, relative string, info os.FileInfo, move bool) (string, bool, error) {
+// place moves the file into the Library folder. Another file of the same
+// name stays, and this one gets a number, even if the content is the same:
+// deleting a copy is up to an administrator. linked is true if the file
+// there is the same one under a second name, as former versions left behind
+// when they were interrupted; then nothing is moved.
+func place(root, source, relative string, info os.FileInfo) (placed string, linked bool, err error) {
 	base := strings.TrimSuffix(relative, path.Ext(relative))
 
 	for n := 1; n < 100; n++ {
@@ -334,149 +315,19 @@ func place(root, source, relative string, info os.FileInfo, move bool) (string, 
 				return "", false, err
 			}
 
-			if move {
-				return candidate, false, os.Rename(source, target)
-			}
-
-			return candidate, false, link(source, target, info)
+			return candidate, false, os.Rename(source, target)
 		}
 
 		if err != nil {
 			return "", false, err
 		}
 
-		same, err := sameContent(source, target, info, existing)
-		if err != nil {
-			return "", false, err
-		}
-
-		if same {
+		if os.SameFile(info, existing) {
 			return candidate, true, nil
 		}
 	}
 
 	return "", false, errors.New("too many files of the same name")
-}
-
-// link shares the file data without using space. A copy must keep
-// size and time, which identify the file in the database.
-func link(source, target string, info os.FileInfo) error {
-	if err := os.Link(source, target); err == nil {
-		return nil
-	}
-
-	partial := target + ".part"
-
-	if err := copyFile(source, partial); err != nil {
-		os.Remove(partial)
-		return err
-	}
-
-	if err := os.Chtimes(partial, info.ModTime(), info.ModTime()); err != nil {
-		os.Remove(partial)
-		return err
-	}
-
-	copied, err := os.Stat(partial)
-	if err != nil || copied.Size() != info.Size() || !copied.ModTime().Equal(info.ModTime()) {
-		os.Remove(partial)
-		return errors.New("copy differs from the original")
-	}
-
-	return os.Rename(partial, target)
-}
-
-func copyFile(source, target string) error {
-	in, err := os.Open(source)
-	if err != nil {
-		return err
-	}
-
-	defer in.Close()
-
-	out, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o664)
-	if err != nil {
-		return err
-	}
-
-	if _, err := io.Copy(out, in); err != nil {
-		out.Close()
-		return err
-	}
-
-	if err := out.Sync(); err != nil {
-		out.Close()
-		return err
-	}
-
-	return out.Close()
-}
-
-func sameContent(source, target string, a, b os.FileInfo) (bool, error) {
-	if os.SameFile(a, b) {
-		return true, nil
-	}
-
-	if a.Size() != b.Size() {
-		return false, nil
-	}
-
-	first, err := fileHash(source)
-	if err != nil {
-		return false, err
-	}
-
-	second, err := fileHash(target)
-
-	return first == second, err
-}
-
-func fileHash(name string) ([sha256.Size]byte, error) {
-	var sum [sha256.Size]byte
-
-	file, err := os.Open(name)
-	if err != nil {
-		return sum, err
-	}
-
-	defer file.Close()
-
-	hash := sha256.New()
-	if _, err := io.Copy(hash, file); err != nil {
-		return sum, err
-	}
-
-	copy(sum[:], hash.Sum(nil))
-
-	return sum, nil
-}
-
-// keep moves the original into the processed folder, in the same
-// subfolder as before.
-func keep(root, source, relative string) (string, error) {
-	base := path.Join(database.ProcessedFolder, relative)
-	stem := strings.TrimSuffix(base, path.Ext(base))
-
-	for n := 1; n < 100; n++ {
-		candidate := base
-		if n > 1 {
-			candidate = fmt.Sprintf("%s (%d)%s", stem, n, path.Ext(base))
-		}
-
-		target := filepath.Join(root, filepath.FromSlash(candidate))
-
-		if _, err := os.Lstat(target); !errors.Is(err, os.ErrNotExist) {
-			continue
-		}
-
-		if err := os.MkdirAll(filepath.Dir(target), 0o775); err != nil {
-			return "", err
-		}
-
-		return candidate, os.Rename(source, target)
-	}
-
-	return "", errors.New("too many files of the same name")
 }
 
 // removeEmptyFolders removes folders the inbox no longer needs.

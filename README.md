@@ -139,7 +139,7 @@ The screenshots were taken with v0.6.0 and show a development library. Comic art
 - Metadata from embedded `ComicInfo.xml` or the catalog, manual editing and custom timelines.
 - [Cover recognition](docs/COVER-RECOGNITION.md) with covers from the Grand Comics Database (German and English editions). Administrators can choose the issue themselves with **Assign an issue** in the menu of a comic, or put comics outside the catalog, such as fan editions, into an own series.
 - Original issues of translated comics and collections, found automatically or entered under **Edit metadata → Originals**, such as `Spawn (1992) #1-2`. Comics without any are labelled, and Hermes suggests likely issues.
-- [Organizing](docs/ORGANIZING.md): identified comics are sorted into `Library/`, originals kept in `processed/`.
+- [Organizing](docs/ORGANIZING.md): identified comics are moved into `Library/`, sorted by publisher and series.
 - Optional [Metron](https://metron.cloud/) integration for teams, story arcs and summaries. Needs the comic catalog and cover recognition.
 - Experimental, resumable omnibus recognition using native image analysis and optional OCR.
 

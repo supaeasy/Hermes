@@ -418,7 +418,7 @@ func run(ctx context.Context, filename string) error {
 		if os.Getenv("HERMES_ORGANIZE") == "1" && waitForBackgroundStartup(
 			workerContext, 60*time.Second,
 		) {
-			log.Println("Organizing identified comics into Library, originals into processed")
+			log.Println("Organizing identified comics into Library")
 			organize.Run(workerContext, db)
 		}
 	}()

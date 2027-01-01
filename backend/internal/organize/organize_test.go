@@ -50,8 +50,8 @@ func TestTarget(t *testing.T) {
 	}
 }
 
-// A sorted comic keeps everything known about it, its original is
-// kept, and a second copy of it does not appear twice.
+// A sorted comic keeps everything known about it, and no other file is
+// ever replaced.
 func TestOrganize(t *testing.T) {
 	ctx := context.Background()
 	root := t.TempDir()
@@ -132,18 +132,32 @@ WHERE b.id = ?`, newID).Scan(&page, &path, &status); err != nil || page != 7 || 
 		t.Fatalf("book not moved: %d %q %q %v", page, path, status, err)
 	}
 
-	for _, name := range []string{target, "processed/Flash 05 (Panini)/Flash 05.cbr"} {
-		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(name))); err != nil {
-			t.Fatalf("missing %s: %v", name, err)
-		}
+	if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(target))); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := os.Stat(filepath.Join(root, scanner.ProcessedFolder)); !os.IsNotExist(err) {
+		t.Fatalf("original kept: %v", err)
 	}
 
 	if _, err := os.Stat(filepath.Join(root, "Flash 05 (Panini)")); !os.IsNotExist(err) {
 		t.Fatalf("empty inbox folder kept: %v", err)
 	}
 
-	// The same comic a second time.
+	// The same file under a second name.
 	second := add("Flash.05/Flash 05.cbr")
+
+	if err := os.Remove(second.Path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Link(filepath.Join(root, filepath.FromSlash(target)), second.Path); err != nil {
+		t.Fatal(err)
+	}
+
+	second.Modified = first.Modified
+	if _, err := db.Exec(`UPDATE books SET modified = ? WHERE id = ?`, second.Modified, second.ID); err != nil {
+		t.Fatal(err)
+	}
 
 	// Progress read in the copy moves to the kept comic, unless that has its own.
 	if _, err := db.Exec(`
@@ -169,8 +183,8 @@ INSERT INTO user_reading_progress (user_id, book_id, current_page, completed) VA
 		t.Fatalf("copy still listed: %d, %v", available, err)
 	}
 
-	if _, err := os.Stat(filepath.Join(root, "processed", "Flash.05", "Flash 05.cbr")); err != nil {
-		t.Fatal(err)
+	if _, err := os.Stat(second.Path); !os.IsNotExist(err) {
+		t.Fatalf("second name kept: %v", err)
 	}
 
 	books, err := scanner.Scan(root)
@@ -178,7 +192,17 @@ INSERT INTO user_reading_progress (user_id, book_id, current_page, completed) VA
 		t.Fatalf("scan sees %+v, %v", books, err)
 	}
 
-	// A different comic of the same name gets a number.
+	// A copy is listed, so that an administrator can decide.
+	double := add("Flash 05 copy.cbr")
+	if err := organize(ctx, db, "default", root, double); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := db.QueryRow(`SELECT available FROM books WHERE relative_path = 'Library/Panini/Flash/Flash #005 (2).cbr'`).Scan(&available); err != nil || available != 1 {
+		t.Fatalf("copy not listed: %d, %v", available, err)
+	}
+
+	// A different comic of the same name gets a number as well.
 	third := add("Flash 05 other.cbr")
 	if err := os.WriteFile(third.Path, []byte("other comic"), 0o644); err != nil {
 		t.Fatal(err)
@@ -195,7 +219,7 @@ INSERT INTO user_reading_progress (user_id, book_id, current_page, completed) VA
 		t.Fatal(err)
 	}
 
-	if _, err := os.Stat(filepath.Join(root, "Library", "Panini", "Flash", "Flash #005 (2).cbr")); err != nil {
+	if _, err := os.Stat(filepath.Join(root, "Library", "Panini", "Flash", "Flash #005 (3).cbr")); err != nil {
 		t.Fatal(err)
 	}
 

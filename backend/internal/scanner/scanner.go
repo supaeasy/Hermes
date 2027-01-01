@@ -22,8 +22,8 @@ type Book struct {
 }
 
 // Scan recursively discovers regular CBZ, CBR and PDF files without opening archive contents. Skips symlinks and hashes slash-normalized relative paths, so IDs are root-relative and change on rename. Returns an error rather than partial results if traversal fails.
-// ProcessedFolder in a library root keeps the original files of
-// organized comics. They are not part of the library.
+// ProcessedFolder in a library root holds original files that versions
+// before 0.35 kept when organizing. They are not part of the library.
 const ProcessedFolder = "processed"
 
 func Scan(root string) ([]Book, error) {
