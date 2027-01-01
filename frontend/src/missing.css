@@ -161,3 +161,69 @@
     flex-basis: 100%;
   }
 }
+
+/* Comics that exist more than once. */
+
+.duplicates-list {
+  padding: 0;
+  list-style: none;
+}
+
+.duplicates-list > li {
+  border-top: 1px solid var(--theme-border);
+}
+
+.duplicates-list h2 {
+  margin: 18px 4px 0;
+  font-size: 15px;
+}
+
+.duplicates-note {
+  margin: 0 0 16px;
+  color: var(--theme-muted);
+}
+
+.library-shell .duplicates-delete {
+  color: #f87171;
+}
+
+.duplicates-group {
+  display: flex;
+  gap: 12px;
+  padding: 14px 4px;
+  cursor: pointer;
+}
+
+.duplicates-group > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.duplicates-group small {
+  display: block;
+  margin-top: 3px;
+  color: var(--theme-muted);
+  font-size: 12px;
+}
+
+.duplicates-files {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+}
+
+.duplicates-files .version-row {
+  padding: 14px 4px;
+  border-top: 0;
+}
+
+.duplicates-files .version-row[data-chosen] img {
+  opacity: 0.35;
+}
+
+.duplicates-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  cursor: pointer;
+}

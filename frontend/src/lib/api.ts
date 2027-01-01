@@ -349,12 +349,31 @@ export function getBookVersions(id: string, signal?: AbortSignal) {
   return request<Book[]>(`/api/books/${encodeURIComponent(id)}/versions`, signal);
 }
 
-/** Deletes the file of a book for good; the only file of an issue needs last. */
-export function deleteBook(id: string, last = false) {
+/**
+ * Deletes the file of a book for good; the only file of an issue needs last.
+ * With same it goes only if that book has the same content.
+ */
+export function deleteBook(id: string, last = false, same = "") {
+  const query = last ? "?last=true" : same ? `?same=${encodeURIComponent(same)}` : "";
+
   return libraryRequest<{ ok: boolean }>(
-    `/api/books/${encodeURIComponent(id)}${last ? "?last=true" : ""}`,
+    `/api/books/${encodeURIComponent(id)}${query}`,
     { method: "DELETE" },
   );
+}
+
+/** Comics that exist more than once; empty while files are pending. */
+export type Duplicates = {
+  pending: number;
+  total: number;
+  /** Files with the same content, the one to keep first. */
+  identical: Book[][];
+  /** Files of the same issue with different content. */
+  different: Book[][];
+};
+
+export function getDuplicates(signal?: AbortSignal) {
+  return libraryRequest<Duplicates>("/api/duplicates", { signal, cache: "no-store" });
 }
 
 /** Marks a comic as a favourite of the account or removes the mark. */

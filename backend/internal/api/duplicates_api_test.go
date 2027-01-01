@@ -100,6 +100,10 @@ VALUES ('reader', 'inbox-1', 1, 1, 1)`); err != nil {
 	}
 	request("owner", "DELETE", "/api/books/inbox-1?same=Library%2Fflash-1", 409, "only version")
 
+	if !sameFile(inbox, filed) || sameFile(inbox, first) {
+		t.Fatal("paths to one file are not recognised")
+	}
+
 	if err := os.Remove(filed); err != nil {
 		t.Fatal(err)
 	}

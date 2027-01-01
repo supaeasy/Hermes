@@ -10,7 +10,7 @@ A fast, self-hosted comic and manga library built for your own hardware.
 *Fork of [Olivierleone/Hermes](https://github.com/Olivierleone/Hermes) that identifies German and English comics
 and places them in their reading orders. Docker image: [supaeasy/hermes-docker](https://github.com/supaeasy/hermes-docker).*
 
-![Version](https://img.shields.io/badge/HERMES-v0.34.1-F5C344?style=for-the-badge&labelColor=17171B)
+![Version](https://img.shields.io/badge/HERMES-v0.35.0-F5C344?style=for-the-badge&labelColor=17171B)
 ![Go](https://img.shields.io/badge/Go-Backend-00ADD8?style=for-the-badge&logo=go&logoColor=white&labelColor=17171B)
 ![React](https://img.shields.io/badge/React-Frontend-61DAFB?style=for-the-badge&logo=react&labelColor=17171B)
 ![SQLite](https://img.shields.io/badge/SQLite-Database-003B57?style=for-the-badge&logo=sqlite&logoColor=white&labelColor=17171B)
@@ -107,7 +107,7 @@ The screenshots were taken with v0.6.0 and show a development library. Comic art
 - Smooth page transitions, nearby-page prefetching and saved progress.
 - Continue Reading, with buttons to mark comics in progress as read or unread.
 - Finishing a translation or a collection also marks the original issues in your library as read.
-- Several files of the same issue form a stack: choose the version to read. Administrators can delete the ones not needed.
+- Several files of the same issue form a stack: choose the version to read. Administrators can delete the ones not needed, and the page **Duplicates** lists all of them: files with exactly the same content are deleted together, of the others you choose.
 - Administrators can delete a comic from its menu.
 - The series list can be limited to the series you have started, the last read one first.
 - Series pages list the issues that are still missing.
