@@ -47,6 +47,7 @@ export type LibraryResult = {
   languages?: string[];
   /** Books of the library without their original issues. */
   openOriginals?: number;
+  withoutSeries?: number;
   books: Book[];
   total: number;
   limit: number;
@@ -85,6 +86,7 @@ async function request<T>(
  * @param language - Optional language, "de" or "en".
  * @param originals - "open" for books without their original issues.
  * @param favourites - Only books the account marked as favourites.
+ * @param withoutSeries - Only books that belong to no series.
  * @returns Library result promise.
  */
 export function getBooks(
@@ -97,7 +99,8 @@ export function getBooks(
   libraryId = "",
   language = "",
   originals = "",
-  favourites = false
+  favourites = false,
+  withoutSeries = false
 ) {
   const params = new URLSearchParams({
     search,
@@ -121,6 +124,10 @@ export function getBooks(
 
   if (favourites) {
     params.set("favourites", "1");
+  }
+
+  if (withoutSeries) {
+    params.set("series", "none");
   }
 
   return request<LibraryResult>(

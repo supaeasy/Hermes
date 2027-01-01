@@ -123,7 +123,7 @@ VALUES (?, ?, ?, ?, 'cbz', ?, ?, 1, 'default')`, []any{id, id, file, id + ".cbz"
 // Only an administrator can delete a file, only that one file goes, and
 // the last version of an issue stays unless its deletion is asked for.
 func TestDeleteVersion(t *testing.T) {
-	_, add, request := versionsServer(t)
+	db, add, request := versionsServer(t)
 
 	small := add("small", "5", "small")
 	large := add("large", "5", "larger file")
@@ -143,6 +143,14 @@ func TestDeleteVersion(t *testing.T) {
 	request("reader", "DELETE", "/api/books/small/favourite", 200, `"ok":true`)
 	request("reader", "GET", "/api/books?favourites=1", 200, `"total":0`)
 	request("reader", "PUT", "/api/books/missing/favourite", 404, "Book not found")
+
+	request("reader", "GET", "/api/books?series=none", 200, `"withoutSeries":0,"total":0`)
+	if _, err := db.Exec(`DELETE FROM series_books WHERE book_id = 'six'`); err != nil {
+		t.Fatal(err)
+	}
+	request("reader", "GET", "/api/books?series=none", 200, `"withoutSeries":1,"total":1`)
+	request("reader", "GET", "/api/books?series=none", 200, `"relativePath":"six.cbz"`)
+	request("reader", "GET", "/api/books", 200, `"withoutSeries":1,"total":2`)
 	request("reader", "DELETE", "/api/books/small", 403, "Administrator required")
 	request("reader", "GET", "/api/books/small/candidates", 403, "Administrator required")
 	request("reader", "PUT", "/api/books/small/match", 403, "Administrator required")

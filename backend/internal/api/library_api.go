@@ -161,7 +161,7 @@ func (a *API) health(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, 200, map[string]any{
 		"status":       "ok",
-		"version":      "0.35.0",
+		"version":      "0.36.0",
 		"openArchives": a.cache.Count(),
 	})
 }
@@ -184,6 +184,7 @@ func (a *API) listBooks(w http.ResponseWriter, r *http.Request) {
 		query.Get("language"),
 		query.Get("originals"),
 		query.Get("favourites"),
+		query.Get("series"),
 	)
 
 	if err != nil {

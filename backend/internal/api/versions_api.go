@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"path"
 	"syscall"
 
 	"hermes/internal/database"
@@ -120,7 +121,7 @@ func (a *API) deleteFile(w http.ResponseWriter, r *http.Request, book, kept data
 		log.Printf("Delete version: %v", err)
 
 		if errors.Is(err, fs.ErrPermission) || errors.Is(err, syscall.EROFS) {
-			writeError(w, 403, "Hermes has no write access to the comics folder")
+			writeError(w, 403, "Hermes has no write access to this folder: "+path.Dir(book.RelativePath))
 		} else {
 			writeError(w, 500, "Unable to delete the file")
 		}

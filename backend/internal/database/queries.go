@@ -37,12 +37,14 @@ type LibraryResult struct {
 	Books     []BookRecord `json:"books"`
 	// OpenOriginals counts the books of the library without originals.
 	OpenOriginals int `json:"openOriginals"`
+	// WithoutSeries counts the books of the library that belong to no series.
+	WithoutSeries int `json:"withoutSeries"`
 	Total         int `json:"total"`
 	Limit         int `json:"limit"`
 	Offset        int `json:"offset"`
 }
 
-// ListBooks returns available books ordered by case-insensitive title and ID. Search is a title substring, format is optional, and the optional values select the reading status (unread, reading or completed), the library, the language (de or en), if "open", books without their original issues and, if not empty, only favourites. Defaults to 100 rows, caps at 500 and clamps negative offsets.
+// ListBooks returns available books ordered by case-insensitive title and ID. Search is a title substring, format is optional, and the optional values select the reading status (unread, reading or completed), the library, the language (de or en), if "open", books without their original issues, if not empty, only favourites and, if "none", books without a series. Defaults to 100 rows, caps at 500 and clamps negative offsets.
 func ListBooksForUser(userID string,
 	db *sql.DB,
 	search string,
@@ -92,16 +94,22 @@ func ListBooksForUser(userID string,
 		libraryID = strings.TrimSpace(status[1])
 	}
 
-	conditions = append(conditions, "id IN (SELECT b.id"+openOriginals+")")
+	open := "id IN (SELECT b.id" + openOriginals + ")"
+	single := "id NOT IN (SELECT b.id " + currentSeriesMembership + ")"
 
 	if err := db.QueryRow(
-		"SELECT COUNT(*) FROM books WHERE "+strings.Join(conditions, " AND "), args...,
-	).Scan(&result.OpenOriginals); err != nil {
+		"SELECT COALESCE(SUM("+open+"), 0), COALESCE(SUM("+single+"), 0) FROM books WHERE "+
+			strings.Join(conditions, " AND "), args...,
+	).Scan(&result.OpenOriginals, &result.WithoutSeries); err != nil {
 		return result, err
 	}
 
-	if len(status) < 4 || status[3] != "open" {
-		conditions = conditions[:len(conditions)-1]
+	if len(status) > 3 && status[3] == "open" {
+		conditions = append(conditions, open)
+	}
+
+	if len(status) > 5 && status[5] == "none" {
+		conditions = append(conditions, single)
 	}
 
 	formats, formatErr := ListAvailableFormats(db, libraryID)
