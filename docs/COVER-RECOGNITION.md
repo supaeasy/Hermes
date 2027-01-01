@@ -7,7 +7,8 @@ How it works:
 
 1. The archive name supplies a title and number. The local catalog lists all issues that fit,
    ordered by publisher, year and language hints in the name. `LTB` in a name stands for
-   "Lustiges Taschenbuch".
+   "Lustiges Taschenbuch". Numbers may have leading zeros: `000` is #0 and `00232` is #23.2. A year is
+   taken as the year the issue appeared. Additions in round or square brackets are ignored.
 2. The first page is compared with the covers of up to eight candidates from the
    [Grand Comics Database](https://www.comics.org/) (GCD). Only an equal cover counts as a match.
 3. Metadata extraction then uses the matched issue. Embedded `ComicInfo.xml` data and manual

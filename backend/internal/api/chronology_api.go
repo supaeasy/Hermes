@@ -183,7 +183,9 @@ func (a *API) getStoryArc(w http.ResponseWriter, r *http.Request) {
 
 		id, err := a.offlineProvider.IssueByTitle(r.Context(), issue.Series, issue.StartYear, issue.Number)
 		if err != nil {
-			log.Printf("Catalog issue of %q: %v", arc.Name, err)
+			if r.Context().Err() == nil {
+				log.Printf("Catalog issue of %q: %v", arc.Name, err)
+			}
 			break
 		}
 

@@ -67,7 +67,7 @@ func choiceQuery(name string) query {
 func (q query) numbers() []string {
 	var numbers []string
 
-	for _, number := range []string{q.number, q.decimal} {
+	for _, number := range []string{q.number, q.other} {
 		if number != "" {
 			numbers = append(numbers, number)
 		}

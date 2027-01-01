@@ -258,8 +258,8 @@ func (w *Worker) identify(ctx context.Context, name string, local []hash) (datab
 		return match, err
 	}
 
-	if q.decimal != "" {
-		more, err := w.provider.FindCoverCandidates(ctx, q.tokens, q.decimal)
+	if q.other != "" {
+		more, err := w.provider.FindCoverCandidates(ctx, q.tokens, q.other)
 		if err != nil {
 			return match, err
 		}

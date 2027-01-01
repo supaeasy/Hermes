@@ -18,8 +18,9 @@ import (
 type query struct {
 	tokens []string
 	number string
-	// decimal is the other reading of a number such as 0231: 23.1.
-	decimal   string
+	// other is the second reading of a number such as 0231: 23.1.
+	other string
+	// year is usually when the issue appeared, not when the series began.
 	year      int
 	publisher string
 	language  string
@@ -33,14 +34,19 @@ var (
 	volumePattern     = regexp.MustCompile(`(?i)\bvol\.?\s*\d+`)
 	rangePattern      = regexp.MustCompile(`\d\s*-\s*#?\d`)
 	titlePattern      = regexp.MustCompile(`^(.*?\s#?(\d{1,4}))\s+-\s+(\d{1,4})(?:\D.*)?$`)
-	releasePattern    = regexp.MustCompile(`(?i)\s+comic\s+ebook\b.*$`)
+	bracketPattern    = regexp.MustCompile(`\[([^\[\]]*)\]?`)
+	releasePattern    = regexp.MustCompile(`(?i)\s+comic\s+ebook\b.*$|(?:\s+(?:digital|webrip|c2c|\S*-empire))+\s*$`)
+	lastHyphen        = regexp.MustCompile(`([^\d\s])-(\d{2,3})$`)
+	nextYearPattern   = regexp.MustCompile(`^\s+((?:19|20)\d\d)(?:\D|$)`)
 	hashNumberPattern = regexp.MustCompile(`#\s*(\d{1,4}(?:\.\d)?)`)
 	houseNamePattern  = regexp.MustCompile(`(?i)^(?:dc|marvel|image) comics\s+-\s+`)
-	numberPattern     = regexp.MustCompile(`(?i)(?:\sn[or]\.?)?\s(\d{1,3}(?:\.\d)?|0\d{3})(?:[\s,:-]|v\d|$)`)
-	decimalPattern    = regexp.MustCompile(`^0(\d[1-9]|[1-9]\d)[1-9]$`)
+	numberPattern     = regexp.MustCompile(`(?i)(?:\sn[or]\.?)?\s(\d{1,3}(?:\.\d)?|00?\d{3})(?:[\s,:-]|v\.?\d|$)`)
+	decimalPattern    = regexp.MustCompile(`^(00?(?:\d[1-9]|[1-9]\d))([1-9])$`)
 	issueRangePattern = regexp.MustCompile(`\d+\s*-\s*#?\d+`)
 	volumeToken       = regexp.MustCompile(`^v0*(\d{1,3})$`)
 	yearToken         = regexp.MustCompile(`^(?:19[3-9]|20[0-4])\d$`)
+	pointAfter        = regexp.MustCompile(`(\D)\.`)
+	pointBefore       = regexp.MustCompile(`\.(\D)`)
 	ltbPattern        = regexp.MustCompile(`(?i)\bltb(\d|\b)`)
 	englishPattern    = regexp.MustCompile(`(?i)digital|empire|dcp|novus|webrip|bettyboop|minutemen`)
 
@@ -78,11 +84,16 @@ func cleanName(relativePath string) string {
 	stem := path.Base(strings.ReplaceAll(relativePath, "\\", "/"))
 	stem = strings.TrimSuffix(stem, path.Ext(stem))
 
-	if strings.Count(stem, ".") > 3 && !strings.Contains(stem, " ") {
-		stem = strings.ReplaceAll(stem, ".", " ")
+	if !strings.Contains(stem, " ") {
+		if strings.Count(stem, ".") > 3 {
+			stem = strings.ReplaceAll(stem, ".", " ")
+		} else {
+			// Keeps the point of 23.1.
+			stem = pointBefore.ReplaceAllString(pointAfter.ReplaceAllString(stem, "$1 "), " $1")
+		}
 	}
 
-	stem = strings.ReplaceAll(stem, "_", " ")
+	stem = bracketPattern.ReplaceAllString(strings.ReplaceAll(stem, "_", " "), "($1)")
 
 	return ltbPattern.ReplaceAllString(stem, "Lustiges Taschenbuch $1")
 }
@@ -127,6 +138,7 @@ func parseName(relativePath string) (query, string) {
 	body = releasePattern.ReplaceAllString(body, "")
 	body = orderPattern.ReplaceAllString(strings.TrimSpace(body), "")
 	body = houseNamePattern.ReplaceAllString(body, "")
+	body = lastHyphen.ReplaceAllString(strings.TrimSpace(body), "$1 $2")
 
 	// "131 - 60 Jahre Mickey" is a title after the number, not a range.
 	if match := titlePattern.FindStringSubmatch(body); match != nil {
@@ -140,23 +152,28 @@ func parseName(relativePath string) (query, string) {
 		return query{}, reasonRange
 	}
 
-	match := hashNumberPattern.FindStringSubmatchIndex(body)
-	if match == nil {
-		match = numberPattern.FindStringSubmatchIndex(body)
-	}
-
+	match := findNumber(body)
 	title := body
 
 	if match != nil {
 		title = body[:match[0]]
 		number := body[match[2]:match[3]]
-		if decimalPattern.MatchString(number) {
-			q.decimal = strings.TrimLeft(number[:3], "0") + "." + number[3:]
-		}
-
 		q.number = strings.TrimLeft(number, "0")
 		if q.number == "" || q.number[0] == '.' {
 			q.number = "0" + q.number
+		}
+
+		if parts := decimalPattern.FindStringSubmatch(number); parts != nil {
+			q.other = strings.TrimLeft(parts[1], "0") + "." + parts[2]
+
+			// Nobody counts to 10,000, so 00232 is 23.2.
+			if len(number) == 5 {
+				q.number, q.other = q.other, q.number
+			}
+		}
+
+		if year := nextYearPattern.FindStringSubmatch(body[match[3]:]); year != nil && q.year == 0 {
+			q.year, _ = strconv.Atoi(year[1])
 		}
 	}
 
@@ -176,6 +193,38 @@ func parseName(relativePath string) (query, string) {
 	return q, ""
 }
 
+// findNumber locates the issue number. The title may contain another one:
+// in "Earth 2 003" and "Team 7 Annual 01" the number with leading zeros
+// counts, in "Earth 2 10" the last of both.
+func findNumber(body string) []int {
+	if match := hashNumberPattern.FindStringSubmatchIndex(body); match != nil {
+		return match
+	}
+
+	var found []int
+
+	for start := 0; ; {
+		match := numberPattern.FindStringSubmatchIndex(body[start:])
+		if match == nil {
+			return found
+		}
+
+		for i := range match {
+			match[i] += start
+		}
+
+		if body[match[2]] == '0' && match[3]-match[2] > 1 {
+			return match
+		}
+
+		if found == nil || strings.TrimSpace(body[found[3]:match[2]]) == "" {
+			found = match
+		}
+
+		start = match[3]
+	}
+}
+
 type scored struct {
 	offline.CoverCandidate
 	score int
@@ -191,6 +240,29 @@ func issueYear(date string) int {
 	year, _ := strconv.Atoi(date[:4])
 
 	return year
+}
+
+// yearScore compares the year in the name with the one an issue appeared
+// in. Only a few names have the start year of the series instead.
+func (q query) yearScore(year int, startYear *int) int {
+	started := startYear != nil && *startYear == q.year
+
+	switch difference := q.year - year; {
+	case year == 0 && startYear != nil && q.year < *startYear-1:
+		return -10
+	case year == 0 && started:
+		return 3
+	case year == 0:
+		return 0
+	case difference == 0:
+		return 6
+	case difference == 1 || difference == -1:
+		return 3
+	case started:
+		return 0
+	default:
+		return -10
+	}
 }
 
 // rank orders candidates by how well they fit the name. Series
@@ -216,20 +288,12 @@ func (q query) rank(
 			}
 		}
 
-		year := issueYear(c.Date)
-		if year == 0 && c.StartYear != nil {
-			year = *c.StartYear
+		if q.year != 0 {
+			score += q.yearScore(issueYear(c.Date), c.StartYear)
 		}
 
-		if q.year != 0 && year != 0 {
-			switch difference := q.year - year; {
-			case difference == 0:
-				score += 4
-			case difference == 1 || difference == -1:
-				score++
-			default:
-				score -= 4
-			}
+		if c.Number != q.number && c.Number == q.other {
+			score -= 2
 		}
 
 		if q.language != "" {

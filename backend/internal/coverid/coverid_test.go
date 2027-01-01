@@ -41,7 +41,7 @@ func TestParseName(t *testing.T) {
 		"Lobo - Lobo vs. Superman.cbz":                                                           "lobo vs superman||0||",
 		"JLA Earth-2 (2000) (Digital).cbz":                                                       "jla earth 2||2000||en",
 		"The.Flash.-.Road.To.Rebirth.Omnibus.(2026).Comic.eBook-BettyBoop.cbr":                   "flash road to rebirth omnibus||2026||en",
-		"DC Comics - JLA No 59 2001 HYBRID COMIC eBook-21A1.pdf":                                 "jla|59|0||",
+		"DC Comics - JLA No 59 2001 HYBRID COMIC eBook-21A1.pdf":                                 "jla|59|2001||",
 		"Spawn Nr. 12.pdf":                                                                       "spawn|12|0||",
 		"Action Comics 0231 (2013) (digital-Empire).cbr":                                         "action comics|231|2013||en",
 		"Batman.und.Superman.Identity.Crisis.1v7.(Deutsch).pdf":                                  "batman superman identity crisis|1|0||de",
@@ -49,6 +49,20 @@ func TestParseName(t *testing.T) {
 		"ltb045.cbz":              "lustiges taschenbuch|45|0||",
 		"LTB Enten-Edition 5.cbz": "lustiges taschenbuch enten edition|5|0||",
 		"(Panini) 2012.cbr":       "2012||0|panini|de",
+
+		"Green Arrow 000 (2012) (Digital) (Zone-Empire).cbr": "green arrow|0|2012||en",
+		"Green Arrow 00232 (2013) (Digital).cbr":             "green arrow|23.2|2013||en",
+		"Earth 2 003 (2012) (Digital) (Kingpin-Empire).cbr":  "earth 2|3|2012||en",
+		"Earth 2 08 (2012) (Two Covers).cbr":                 "earth 2|8|2012||",
+		"Earth 2 10 (2013).cbr":                              "earth 2|10|2013||",
+		"Earth 2 - World's End 005 (2014).cbr":               "earth 2 worlds end|5|2014||",
+		"Team 7 000 (2012) (2 Covers) (Digital) (1920).cbr":  "team 7|0|2012||en",
+		"Convergence 01v.05 (Panini 2016)(GurkJok).cbr":      "convergence|1|2016|panini|de",
+		"Worlds-Finest-03.cbr":                               "worlds finest|3|0||",
+		"Aquaman.Rebirth.01.cbz":                             "aquaman rebirth|1|0||",
+		"[Zone-Empire] Batman 012 2012 [Digital].cbr":        "batman|12|2012||en",
+		"Batman - Noel [Digital] [Zone]-Empire.cbr":          "batman noel||0||en",
+		"Batman - Noel Digital Zone-Empire.cbr":              "batman noel||0||en",
 	} {
 		q, got := parseName(name)
 		if got == "" {
@@ -57,6 +71,27 @@ func TestParseName(t *testing.T) {
 
 		if got != want {
 			t.Errorf("%s: got %q, want %q", name, got, want)
+		}
+	}
+}
+
+// The year in a name says when the issue appeared.
+func TestYearRank(t *testing.T) {
+	year := func(y int) *int { return &y }
+
+	candidates := []offline.CoverCandidate{
+		{IssueID: 1, Number: "12", StartYear: year(2012), Date: "2015-01-00"},
+		{IssueID: 2, Number: "12", StartYear: year(1988), Date: "1989-01-00"},
+		{IssueID: 3, Number: "12", StartYear: year(2011), Date: "2012-10-00"},
+		{IssueID: 4, Number: "1.2", StartYear: year(2011), Date: "2012-10-00"},
+	}
+
+	q := query{number: "12", other: "1.2", year: 2012}
+	ranked := q.rank(candidates, map[int64]bool{})
+
+	for i, want := range []int64{3, 4, 1, 2} {
+		if ranked[i].IssueID != want {
+			t.Fatalf("place %d: issue %d, want %d", i+1, ranked[i].IssueID, want)
 		}
 	}
 }

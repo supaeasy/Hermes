@@ -82,7 +82,10 @@ func (a *API) addCatalogIssues(r *http.Request, nodes []database.ChronologyNode)
 			r.Context(), node.SeriesName, *node.SeriesStartYear, node.IssueNumber,
 		)
 		if err != nil {
-			log.Printf("Catalog issue of %q: %v", node.Title, err)
+			// The reader has moved on otherwise.
+			if r.Context().Err() == nil {
+				log.Printf("Catalog issue of %q: %v", node.Title, err)
+			}
 			return
 		}
 
