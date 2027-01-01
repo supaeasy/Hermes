@@ -35,7 +35,7 @@ type originalTitles struct {
 
 var (
 	contentsNumber     = regexp.MustCompile(`(?:^|[\s#(]|\p{Lu})(\d{1,4}(?:\.\d)?)(?:$|[\s:,.;()°\-–])`)
-	contentsDate       = regexp.MustCompile(`(\p{L}+)\.?\s*((?:19|20)\d\d)\b`)
+	contentsDate       = regexp.MustCompile(`(\p{L}+)[^\p{L}\p{N}\n]{0,3}((?:19|20)\d\d)\b`)
 	contentsRange      = regexp.MustCompile(`#\s*(\d{1,4})\s*[-–]\s*#?\s*(\d{1,4})`)
 	contentsLastNumber = regexp.MustCompile(`\d\s*$`)
 	contentsProse      = regexp.MustCompile(`(?:^|\s)\p{Ll}{4,}\b`)
@@ -311,6 +311,13 @@ func (p *Provider) FindOriginals(
 
 			for _, comic := range comics {
 				dated := among(near, comic)
+
+				// Without a date in the catalog, the story "Running Wild"
+				// would be an issue of Wild!.
+				if comic.PublicationYear == nil && (!dated || len(TitleTokens(comic.Series)) < whole) {
+					continue
+				}
+
 				add(comic, dated)
 
 				if dated || among(exact, comic) || len(TitleTokens(comic.Series)) >= whole {
@@ -334,13 +341,16 @@ func (p *Provider) FindOriginals(
 		listed[key(comic)] = true
 	}
 
-	// "Green Arrow 2" may be the end of "Convergence Green Arrow 2".
+	// "Green Arrow 2" may be the end of "Convergence Green Arrow 2". One
+	// without a date in the catalog may be any other part of it.
 	result = slices.DeleteFunc(slices.Clone(result), func(issue database.CollectedIssue) bool {
-		return slices.ContainsFunc(result, func(longer database.CollectedIssue) bool {
-			return longer.Comic.Number == issue.Comic.Number && strings.HasSuffix(
-				strings.Join(TitleTokens(longer.Comic.Series), " "),
-				" "+strings.Join(TitleTokens(issue.Comic.Series), " "),
-			)
+		title := strings.Join(TitleTokens(issue.Comic.Series), " ")
+
+		return slices.ContainsFunc(result, func(other database.CollectedIssue) bool {
+			longer := strings.Join(TitleTokens(other.Comic.Series), " ")
+
+			return other.Comic.Number == issue.Comic.Number && (strings.HasSuffix(longer, " "+title) ||
+				issue.Comic.PublicationYear == nil && other.Comic.PublicationYear != nil && strings.Contains(longer, title))
 		})
 	})
 
@@ -490,7 +500,7 @@ func (p *Provider) issueOfMonth(ctx context.Context, seriesID int64, month int) 
 	err := p.db.QueryRowContext(ctx, `
 SELECT COALESCE(MIN(number), ''), COUNT(*) FROM issues
 WHERE series_id = ? AND variant_of_id IS NULL AND key_date LIKE ? || '%'`,
-		seriesID, fmt.Sprintf("%04d-%02d", (month-1)/12, (month-1)%12+1),
+		seriesID, catalogMonth(month),
 	).Scan(&number, &count)
 
 	if err != nil || count != 1 {
@@ -565,7 +575,16 @@ func (p *Provider) datedOriginals(
 				continue
 			}
 
-			if month > 0 && dates[*comic.PublicationYear*12+month] {
+			if comic.PublicationYear == nil {
+				found, err = p.fitsBetween(ctx, series.id, number, series.startYear, dates)
+				if err != nil {
+					return nil, err
+				}
+			} else {
+				found = month > 0 && dates[*comic.PublicationYear*12+month]
+			}
+
+			if found {
 				result = append(result, comic)
 			}
 		}
@@ -576,6 +595,50 @@ func (p *Provider) datedOriginals(
 	}
 
 	return nil, nil
+}
+
+// fitsBetween checks an issue without a date in the catalog by the
+// dates of the issues before and after it.
+func (p *Provider) fitsBetween(
+	ctx context.Context,
+	seriesID int64,
+	number string,
+	startYear int,
+	dates map[int]bool,
+) (bool, error) {
+	n, err := strconv.Atoi(number)
+	if err != nil {
+		return false, nil
+	}
+
+	var before, after string
+
+	err = p.db.QueryRowContext(ctx, `
+SELECT COALESCE(MAX(CASE WHEN n < ?2 THEN month END), ''), COALESCE(MIN(CASE WHEN n > ?2 THEN month END), '')
+FROM (
+    SELECT CAST(number AS INTEGER) AS n, substr(key_date, 1, 7) AS month
+    FROM issues WHERE series_id = ?1 AND variant_of_id IS NULL AND key_date != ''
+) WHERE n BETWEEN ?2 - 12 AND ?2 + 12`, seriesID, n).Scan(&before, &after)
+
+	if err != nil || before == "" && after == "" {
+		return false, err
+	}
+
+	for date := range dates {
+		year, month := (date-1)/12, catalogMonth(date)
+
+		if year >= startYear && month >= before && (after == "" || month <= after) {
+			return true, nil
+		}
+	}
+
+	return false, nil
+}
+
+// catalogMonth writes a month counted since year zero as the catalog
+// does.
+func catalogMonth(month int) string {
+	return fmt.Sprintf("%04d-%02d", (month-1)/12, (month-1)%12+1)
 }
 
 // IssueRange returns consecutive issues of the series named at

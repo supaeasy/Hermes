@@ -334,7 +334,11 @@ func TestFindOriginals(t *testing.T) {
 		"Gog (Villains)\nFebruar 1998":                                    "Gog (Villains) #1", // A one-shot.
 		// Only the cover is from the other issue.
 		"Batman Beyond 3\nJanuar 2000\nCover von Bruce Timm, Batman Beyond 2.": "Batman Beyond #3",
-		"Running Wild\n4\nMai 2003": "", // The catalog has no date for Wild! 4.
+		"Running Wild\n4\nMai 2003": "", // A story, see Wild! 4.
+		// The catalog has no date for it, but for the next issue.
+		"Wild! 4 - Mai\"2003":  "Wild! #4",
+		"Wild! 4\nAugust 2003": "",
+		"Wild! 4\nMai 2002":    "",
 		// The title starts in the line before.
 		"Convergence\nJustice League of America 1\nJuni 2015\n\nConvergence\nJustice League of America 2\nJuli 2015": "Convergence Justice League of America #1, Convergence Justice League of America #2",
 	} {
