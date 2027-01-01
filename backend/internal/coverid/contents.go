@@ -30,7 +30,7 @@ import (
 
 const (
 	// Raise contentsAlgorithm to read all contents again.
-	contentsAlgorithm = "5"
+	contentsAlgorithm = "6"
 
 	// printedSource marks originals read from the pages of a comic.
 	printedSource = "Printed contents page"
@@ -41,6 +41,10 @@ const (
 	// also advertise other issues.
 	contentsPages     = 8
 	contentsLastPages = 4
+
+	// An issue has at least this many pages. A comic with fewer for
+	// each issue that its notice names prints only parts of some.
+	issuePages = 24
 
 	maxPageBytes  = 64 << 20
 	maxPagePixels = 60_000_000
@@ -253,7 +257,8 @@ func (w *Worker) originalIssues(
 
 // namedIssues reads names such as "JLA 11-15 (1997) (TPB)", where
 // the year is the start of the series. Organizing moves the year from
-// the name to the folder.
+// the name to the folder. The name may list other issues before and
+// after the range.
 func (w *Worker) namedIssues(ctx context.Context, relativePath string) ([]database.CollectedIssue, error) {
 	name := cleanName(relativePath)
 
@@ -272,9 +277,24 @@ func (w *Worker) namedIssues(ctx context.Context, relativePath string) ([]databa
 		start, _ = strconv.Atoi(year[1])
 	}
 
-	title := volumePattern.ReplaceAllString(name[:match[0]], " ")
+	plain := func(text string) string {
+		return volumePattern.ReplaceAllString(annotationPattern.ReplaceAllString(text, " "), " ")
+	}
 
-	return w.provider.IssueRange(ctx, title, start, first, last)
+	issues, err := w.provider.IssueRange(ctx, volumePattern.ReplaceAllString(name[:match[0]], " "), start, first, last)
+	if err != nil || len(issues) == 0 {
+		return nil, err
+	}
+
+	// The last name before the range is its title.
+	before, err := w.provider.ListedIssues(ctx, plain(name[:max(0, strings.LastIndexAny(name[:match[0]], ",+"))]), issues)
+	if err != nil {
+		return nil, err
+	}
+
+	after, err := w.provider.ListedIssues(ctx, plain(name[match[1]:]), issues)
+
+	return addMissing(addMissing(before, issues), after), err
 }
 
 // openArchive opens a comic for reading its pages.
@@ -315,7 +335,7 @@ func (w *Worker) printedIssues(ctx context.Context, book database.BookRecord) ([
 
 	read := 0
 
-	return printedOriginals(ctx, w.provider, order, func(i int) (string, error) {
+	return printedOriginals(ctx, w.provider, pages, order, func(i int) (string, error) {
 		read++
 		w.control.set(StateReading, book.RelativePath, fmt.Sprintf("Reading page %d of at most %d", read, len(order)), 0)
 
@@ -348,10 +368,12 @@ func addMissing(issues, more []database.CollectedIssue) []database.CollectedIssu
 // order. The copyright notice lists all originals, so it decides,
 // wherever it is printed. Contents are read only on the first pages,
 // since the last pages advertise other issues. A table of contents with
-// the date of each issue saves reading the remaining pages.
+// the date of each issue saves reading the remaining pages. It also tells
+// whole issues from previews, which the notice names as well.
 func printedOriginals(
 	ctx context.Context,
 	provider *offline.Provider,
+	count int,
 	pages []int,
 	read func(page int) (string, error),
 ) ([]database.CollectedIssue, error) {
@@ -371,22 +393,32 @@ func printedOriginals(
 		}
 
 		issues, complete, err := provider.FindPublishedIn(ctx, text)
-		if err != nil || complete {
+		previews := count < issuePages*len(issues)
+
+		if err != nil || complete && !previews {
 			return issues, err
 		}
 
 		if i <= contentsPages && (len(issues) > 0 || len(contents) == 0) {
-			all, dated, err := provider.FindOriginals(ctx, text)
+			all, dated, table, err := provider.FindOriginals(ctx, text)
 			if err != nil {
 				return nil, err
 			}
 
-			// The contents fill the gaps of a misread notice.
-			if len(issues) > 0 {
-				return addMissing(issues, dated), nil
+			if previews && table && len(dated) < len(issues) {
+				return dated, nil
 			}
 
-			if len(all) > 0 && len(all) == len(dated) {
+			// The contents fill the gaps of a misread notice.
+			if len(issues) > 0 && !complete {
+				issues = addMissing(issues, dated)
+			}
+
+			if len(issues) > 0 {
+				return issues, nil
+			}
+
+			if table {
 				return all, nil
 			}
 

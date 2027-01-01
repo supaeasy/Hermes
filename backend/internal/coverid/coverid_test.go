@@ -218,6 +218,8 @@ INSERT INTO issues VALUES (1401, 140, '1', '', '2014-06-00', '', NULL, 1), (1411
     (1461, 146, '1', '', '1999-02-00', '', NULL, 1), (1471, 147, '1', '', '1998-02-00', '', NULL, 1),
     (1481, 148, '1', '', '1998-02-00', '', NULL, 1), (1491, 149, '7.4', '', '2013-11-00', '', NULL, 1),
     (1501, 150, '22', '', '2013-09-00', '', NULL, 1), (1511, 151, '1', '', '2017-04-00', '', NULL, 1);
+INSERT INTO series VALUES (155, 'Wild!', 1, 2003, 0, 25, '');
+INSERT INTO issues VALUES (1554, 155, '4', '', '', '', NULL, 4), (1555, 155, '5', '', '2003-06-00', '', NULL, 5);
 INSERT INTO issues VALUES (801, 80, '1', '', '1999-11-00', '', NULL, 1),
     (802, 80, '2', '', '1999-12-00', '', NULL, 2), (803, 80, '3', '', '2000-01-00', '', NULL, 3);
 INSERT INTO series VALUES (160, 'Batman / Superman: World''s Finest', 1, 2022, 0, 25, ''),
@@ -321,10 +323,17 @@ func TestFindOriginals(t *testing.T) {
 		"Batman Beyond #1-9 originally published":                                    "",                  // Incomplete range.
 		"Secret Origins 1 (I)\nJuni 2014\nDivergence\nJuni 2015":                     "Secret Origins #1", // Not the collection of 2015.
 		"In DC Comics Presents #26 (Oktober\n1980) präsentierten Autor":              "",                  // An article.
+		// Text recognition lost the end of a line, but not the month.
+		"Batman Beyond 2\nDezember 1999\nSaturn\nBatman Bey\nJanuar 2000": "Batman Beyond #2, Batman Beyond #3",
+		"Batman Beyond 2\nDezember 1999\nBatman\nJanuar 2000":             "Batman Beyond #2",
+		"Gog (Villains)\nFebruar 1998":                                    "Gog (Villains) #1", // A one-shot.
+		// Only the cover is from the other issue.
+		"Batman Beyond 3\nJanuar 2000\nCover von Bruce Timm, Batman Beyond 2.": "Batman Beyond #3",
+		"Running Wild\n4\nMai 2003": "", // The catalog has no date for Wild! 4.
 		// The title starts in the line before.
 		"Convergence\nJustice League of America 1\nJuni 2015\n\nConvergence\nJustice League of America 2\nJuli 2015": "Convergence Justice League of America #1, Convergence Justice League of America #2",
 	} {
-		issues, _, err := provider.FindOriginals(context.Background(), text)
+		issues, _, _, err := provider.FindOriginals(context.Background(), text)
 		if got := describeIssues(issues); err != nil || got != want {
 			t.Errorf("%q: got %q, want %q, %v", text, got, want, err)
 		}
@@ -340,6 +349,11 @@ func TestNamedIssues(t *testing.T) {
 		"New Years Evil - X (1998), Batman Beyond 1-2 (1999).cbz": "Batman Beyond #1, Batman Beyond #2",
 		"Batman Beyond 1-2 (2010) (TPB).cbz":                      "", // Other series.
 		"Library/DC/Hitman (1996)/Hitman Vol. 2 #1-2.cbz":         "Hitman #1, Hitman #2",
+		"Batman Beyond Vol 1 #1-2,,3 (1999).cbz":                  "Batman Beyond #1, Batman Beyond #2, Batman Beyond #3",
+		// The title may be the end of a longer one, and the years of the
+		// range tell which Flash is meant.
+		"Kingdom #1-2 (1999) + Offspring #1, The Flash Vol 2 #151-152, JLA 13.cbz": "The Kingdom #1, The Kingdom #2, The Kingdom: Offspring #1, The Flash #151, The Flash #152",
+		"New Years Evil - Gog, JLA #13-13 (1997), Superboy Risk Double-Shot.cbz":   "Gog (Villains) #1, JLA #13, Superboy / Risk Double-Shot #1",
 	} {
 		issues, err := worker.namedIssues(context.Background(), name)
 		if got := describeIssues(issues); err != nil || got != want {
@@ -1010,6 +1024,16 @@ AMERICA #1. Copyright © 2015, 2016 DC Comics.`)
 		t.Fatalf("named year: %v, %v, %v", describeIssues(issues), complete, err)
 	}
 
+	// The FSC label stands within the notice, and the catalog has a longer
+	// title for the one-shot.
+	issues, complete, err = catalog.FindPublishedIn(context.Background(), `Originally published by DC Comics in the U.S_as BATMAN:
+MIX
+BEYOND #2, SUPERBOY RISK #1. Copyright © Paper from
+1998, 1999 DC Comics. responsible sources`)
+	if err != nil || !complete || describeIssues(issues) != "Batman Beyond #2, Superboy / Risk Double-Shot #1" {
+		t.Fatalf("FSC label: %v, %v, %v", describeIssues(issues), complete, err)
+	}
+
 	// Text recognition may lose a comma.
 	issues, complete, err = catalog.FindPublishedIn(context.Background(), `Originally published by DC Comics in the U.S. as JUSTICE LEAGUE OF
 AMERICA #7.4 TEEN TITANS #22. Copyright © 2013, 2014 DC Comics.`)
@@ -1041,7 +1065,7 @@ func TestPrintedOriginals(t *testing.T) {
 	catalog := testCatalog(t)
 
 	// The advertisement alone would name JLA #37.
-	if issues, dated, err := catalog.FindOriginals(context.Background(), dinoChecklist); err != nil || len(dated) != 0 || describeIssues(issues) != "JLA #37" {
+	if issues, dated, _, err := catalog.FindOriginals(context.Background(), dinoChecklist); err != nil || len(dated) != 0 || describeIssues(issues) != "JLA #37" {
 		t.Fatalf("checklist: %v, %v", describeIssues(issues), err)
 	}
 
@@ -1060,7 +1084,7 @@ func TestPrintedOriginals(t *testing.T) {
 		"imprint after a front page": {map[int]string{1: dinoChecklist, 51: dinoImprint}, "The Flash #151, The Flash #152"},
 		"contents on a front page":   {map[int]string{3: dinoChecklist}, "JLA #37"},
 	} {
-		issues, err := printedOriginals(context.Background(), catalog, pages, read(tc.texts))
+		issues, err := printedOriginals(context.Background(), catalog, 52, pages, read(tc.texts))
 		if err != nil || describeIssues(issues) != tc.want {
 			t.Errorf("%s: got %q, want %q, %v", name, describeIssues(issues), tc.want, err)
 		}
@@ -1104,15 +1128,18 @@ func TestPrintedOriginalsPages(t *testing.T) {
 		err   error
 	}{
 		"contents":       {map[int]string{1: "Lobo 1\nDezember 1993"}, "Lobo #1", 1, nil},
-		"date elsewhere": {map[int]string{1: "Lobo 1\nTitel\nDezember 1993"}, "Lobo #1", 4, nil},
+		"date elsewhere": {map[int]string{1: "Dezember 1993\nLobo 1"}, "Lobo #1", 4, nil},
 		"incomplete notice": {map[int]string{1: "Teen Titans 22\nSeptember 2013\nLobo 1\nOriginally published in the U.S. as " +
 			"JUSTICE LEAGUE OF AMERICA #7.4, TEFN TITAMS #22. Copyright © 2013"}, "Justice League of America #7.4, Teen Titans #22", 1, nil},
+		// Three issues do not fit into 51 pages.
+		"previews": {map[int]string{1: "Batman Beyond 2\nDezember 1999\nOriginally published in the U.S. as " +
+			"BATMAN BEYOND #2, HITMAN #1-2. Copyright © 1996, 1999"}, "Batman Beyond #2", 1, nil},
 		"unreadable, imprint": {map[int]string{1: "unreadable", 3: dinoImprint}, "The Flash #151, The Flash #152", 3, nil},
 		"unreadable":          {map[int]string{1: "unreadable"}, "", 4, unreadable},
 	} {
 		read := 0
 
-		issues, err := printedOriginals(context.Background(), catalog, []int{1, 2, 3, 50}, func(page int) (string, error) {
+		issues, err := printedOriginals(context.Background(), catalog, 51, []int{1, 2, 3, 50}, func(page int) (string, error) {
 			read++
 			if tc.texts[page] == "unreadable" {
 				return "", unreadable

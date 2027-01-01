@@ -2,6 +2,8 @@ package offline
 
 import (
 	"context"
+	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -32,12 +34,15 @@ type originalTitles struct {
 }
 
 var (
-	contentsNumber     = regexp.MustCompile(`(?:^|[\s#(]|\p{Lu})(\d{1,4}(?:\.\d)?)(?:$|[\s:,.;()\-–])`)
-	contentsDate       = regexp.MustCompile(`(\p{L}+)\.?\s+((?:19|20)\d\d)\b`)
+	contentsNumber     = regexp.MustCompile(`(?:^|[\s#(]|\p{Lu})(\d{1,4}(?:\.\d)?)(?:$|[\s:,.;()°\-–])`)
+	contentsDate       = regexp.MustCompile(`(\p{L}+)\.?\s*((?:19|20)\d\d)\b`)
 	contentsRange      = regexp.MustCompile(`#\s*(\d{1,4})\s*[-–]\s*#?\s*(\d{1,4})`)
 	contentsLastNumber = regexp.MustCompile(`\d\s*$`)
 	contentsProse      = regexp.MustCompile(`(?:^|\s)\p{Ll}{4,}\b`)
+	contentsDateLine   = regexp.MustCompile(`^\P{L}*\p{L}+\.?\s*(?:19|20)\d\d\P{L}*$`)
 	contentsPhrase     = regexp.MustCompile(`(?i)originally published|magazine form|originalausgabe|us-ausgabe|us-heft`)
+
+	nonLetters = regexp.MustCompile(`[^a-z]+`)
 
 	contentsMonths = map[string]int{
 		"januar": 1, "january": 1, "februar": 2, "february": 2,
@@ -209,20 +214,27 @@ ORDER BY i.id LIMIT 1`, seriesID, number)
 // catalog, so misread text does not produce wrong issues.
 //
 // Dated lists those with their own date next to them, as in a table of
-// contents but not in an advertisement.
+// contents but not in an advertisement. Complete reports that they are
+// all, and that no date stands without an issue.
 func (p *Provider) FindOriginals(
 	ctx context.Context,
 	text string,
-) (result, dated []database.CollectedIssue, err error) {
+) (result, dated []database.CollectedIssue, complete bool, err error) {
 	titles, err := p.titles(ctx)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, false, err
 	}
 
 	dates := printedDates(text)
+	around := monthsAround(dates)
 
 	// The value tells whether the date is next to the issue.
 	seen := make(map[string]bool)
+	// The issues whose own month is on the page.
+	listed := make(map[string]bool)
+	// The months printed next to an issue, for each series and all.
+	explained := make(map[int]bool)
+	months := make(map[string]map[int]bool)
 
 	key := func(comic database.ComicReference) string {
 		return comic.Series + "\x00" + comic.Number + "\x00" + strconv.Itoa(*comic.StartYear)
@@ -249,8 +261,11 @@ func (p *Provider) FindOriginals(
 		if i > 0 {
 			previous = lines[i-1] + " "
 		}
-		if i+1 < len(lines) {
-			next = lines[i+1]
+		// Scraps of pictures may stand between an issue and its date.
+		for _, line := range lines[min(i+1, len(lines)):min(i+5, len(lines))] {
+			if next = line; contentsDate.MatchString(line) {
+				break
+			}
 		}
 
 		for _, match := range contentsNumber.FindAllStringSubmatchIndex(line, -1) {
@@ -265,29 +280,83 @@ func (p *Provider) FindOriginals(
 
 			keys := titleKeys(afterSentence(previous + line[:match[2]]))
 
-			comics, err := p.datedOriginals(ctx, titles, keys, number, dates)
+			comics, err := p.datedOriginals(ctx, titles, keys, number, around)
 			if err != nil {
-				return nil, nil, err
+				return nil, nil, false, err
 			}
 
 			if len(comics) == 0 {
 				continue
 			}
 
-			near, err := p.datedOriginals(
-				ctx, titles, keys, number, printedDates(line[match[3]:]+"\n"+next),
-			)
+			nextTo := printedDates(line[match[3]:] + "\n" + next)
 
+			near, err := p.datedOriginals(ctx, titles, keys, number, monthsAround(nextTo))
 			if err != nil {
-				return nil, nil, err
+				return nil, nil, false, err
+			}
+
+			exact, err := p.datedOriginals(ctx, titles, keys, number, dates)
+			if err != nil {
+				return nil, nil, false, err
+			}
+
+			among := func(comics []database.ComicReference, comic database.ComicReference) bool {
+				return slices.ContainsFunc(comics, func(c database.ComicReference) bool {
+					return c.Series == comic.Series && *c.StartYear == *comic.StartYear
+				})
+			}
+
+			whole := len(titleKeys(afterSentence(line[:match[2]])))
+			if whole == 0 {
+				whole = len(titleKeys(afterSentence(previous)))
 			}
 
 			for _, comic := range comics {
-				add(comic, slices.ContainsFunc(near, func(c database.ComicReference) bool {
-					return c.Series == comic.Series && *c.StartYear == *comic.StartYear
-				}))
+				dated := among(near, comic)
+				add(comic, dated)
+
+				if dated || among(exact, comic) || len(TitleTokens(comic.Series)) >= whole {
+					listed[key(comic)] = true
+				}
+
+				if dated {
+					if months[comic.Series] == nil {
+						months[comic.Series] = make(map[int]bool)
+					}
+
+					maps.Copy(months[comic.Series], nextTo)
+					maps.Copy(explained, nextTo)
+				}
 			}
 		}
+	}
+
+	lost, err := p.lostNumbers(ctx, titles, lines, result, months, explained)
+	if err != nil {
+		return nil, nil, false, err
+	}
+
+	for _, comic := range lost {
+		add(comic, true)
+		listed[key(comic)] = true
+	}
+
+	// "Green Arrow 2" may be the end of "Convergence Green Arrow 2".
+	result = slices.DeleteFunc(slices.Clone(result), func(issue database.CollectedIssue) bool {
+		return slices.ContainsFunc(result, func(longer database.CollectedIssue) bool {
+			return longer.Comic.Number == issue.Comic.Number && strings.HasSuffix(
+				strings.Join(TitleTokens(longer.Comic.Series), " "),
+				" "+strings.Join(TitleTokens(issue.Comic.Series), " "),
+			)
+		})
+	})
+
+	// Next to issues with a date, one without may only be mentioned, such
+	// as the one whose cover was used. Its month or its title alone must
+	// be printed.
+	if slices.ContainsFunc(result, func(issue database.CollectedIssue) bool { return seen[key(issue.Comic)] }) {
+		result = slices.DeleteFunc(result, func(issue database.CollectedIssue) bool { return !listed[key(issue.Comic)] })
 	}
 
 	if len(result) > 0 || !contentsPhrase.MatchString(text) {
@@ -297,7 +366,19 @@ func (p *Provider) FindOriginals(
 			}
 		}
 
-		return result, dated, nil
+		complete = len(dated) > 0 && len(dated) == len(result)
+
+		for _, line := range lines {
+			if !contentsDateLine.MatchString(line) {
+				continue
+			}
+
+			for month := range printedDates(line) {
+				complete = complete && explained[month]
+			}
+		}
+
+		return result, dated, complete, nil
 	}
 
 	// Without dates only an imprint such as "originally published
@@ -308,7 +389,7 @@ func (p *Provider) FindOriginals(
 
 		issues, err := p.IssueRange(ctx, text[max(0, match[0]-200):match[0]], 0, first, last)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, false, err
 		}
 
 		for _, issue := range issues {
@@ -316,7 +397,117 @@ func (p *Provider) FindOriginals(
 		}
 	}
 
-	return result, nil, nil
+	return result, nil, false, nil
+}
+
+// lostNumbers finds issues by the month below their title. Text
+// recognition often loses the end of a line, as in "Superman/Batma",
+// and one-shots have no number. Apart from one-shots, only series that
+// the page names elsewhere count, and only months that are not next to
+// one of their issues. It adds the months of the issues to explained.
+func (p *Provider) lostNumbers(
+	ctx context.Context,
+	titles map[string][]originalSeries,
+	lines []string,
+	named []database.CollectedIssue,
+	months map[string]map[int]bool,
+	explained map[int]bool,
+) ([]database.ComicReference, error) {
+	var result []database.ComicReference
+
+	for i, line := range lines {
+		if i == 0 || !contentsDateLine.MatchString(line) {
+			continue
+		}
+
+		title := TitleTokens(lines[i-1])
+		exact := titles[strings.Join(title, " ")]
+
+		for month := range printedDates(line) {
+			for _, series := range exact {
+				if series.issues != 1 || series.collected || len(title) < 2 {
+					continue
+				}
+
+				comic, found, err := p.issueOfMonth(ctx, series.id, month)
+				if err != nil {
+					return nil, err
+				}
+
+				if found {
+					explained[month] = true
+					result = append(result, comic)
+				}
+			}
+
+			for _, issue := range named {
+				name := strings.Join(TitleTokens(issue.Comic.Series), " ")
+
+				if months[issue.Comic.Series][month] || !cutTitle(lines[i-1], name) {
+					continue
+				}
+
+				for _, series := range titles[name] {
+					if series.startYear != *issue.Comic.StartYear || series.collected ||
+						exact != nil && strings.Join(title, " ") != name {
+						continue
+					}
+
+					comic, found, err := p.issueOfMonth(ctx, series.id, month)
+					if err != nil {
+						return nil, err
+					}
+
+					if found {
+						explained[month] = true
+						result = append(result, comic)
+					}
+				}
+			}
+		}
+	}
+
+	return result, nil
+}
+
+// cutTitle reports whether a line is the beginning or the end of a
+// title, apart from a misread number.
+func cutTitle(line, title string) bool {
+	letters := func(text string) string {
+		return nonLetters.ReplaceAllString(strings.Join(TitleTokens(text), ""), "")
+	}
+
+	line, title = letters(line), letters(title)
+
+	common := 0
+	for common < min(len(line), len(title)) && line[common] == title[common] {
+		common++
+	}
+
+	return len(line) >= 8 && strings.HasSuffix(title, line) ||
+		len(line) <= len(title)+3 && common > 0 &&
+			(common == len(title) || common >= 8 && 3*common >= 2*len(title))
+}
+
+// issueOfMonth returns the only issue of a series that appeared in a
+// month, counted since year zero.
+func (p *Provider) issueOfMonth(ctx context.Context, seriesID int64, month int) (database.ComicReference, bool, error) {
+	var number string
+	var count int
+
+	err := p.db.QueryRowContext(ctx, `
+SELECT COALESCE(MIN(number), ''), COUNT(*) FROM issues
+WHERE series_id = ? AND variant_of_id IS NULL AND key_date LIKE ? || '%'`,
+		seriesID, fmt.Sprintf("%04d-%02d", (month-1)/12, (month-1)%12+1),
+	).Scan(&number, &count)
+
+	if err != nil || count != 1 {
+		return database.ComicReference{}, false, err
+	}
+
+	comic, _, found, err := p.original(ctx, seriesID, number)
+
+	return comic, found, err
 }
 
 // printedDates returns the months named in text, counted since year
@@ -325,13 +516,35 @@ func printedDates(text string) map[int]bool {
 	dates := make(map[int]bool)
 
 	for _, match := range contentsDate.FindAllStringSubmatch(text, -1) {
-		if month := contentsMonths[strings.ToLower(match[1])]; month > 0 {
+		name := strings.ToLower(match[1])
+		month := contentsMonths[name]
+
+		if month == 0 && len(name) > 4 {
+			for known, number := range contentsMonths {
+				if oneLetterApart(known, name) {
+					month = number
+				}
+			}
+		}
+
+		if month > 0 {
 			year, _ := strconv.Atoi(match[2])
 			dates[year*12+month] = true
 		}
 	}
 
 	return dates
+}
+
+// monthsAround adds the months before and after, since cover dates and
+// on-sale dates differ by a month.
+func monthsAround(dates map[int]bool) map[int]bool {
+	result := make(map[int]bool, 3*len(dates))
+	for date := range dates {
+		result[date-1], result[date], result[date+1] = true, true, true
+	}
+
+	return result
 }
 
 // datedOriginals returns the issues with the longest matching
@@ -360,18 +573,7 @@ func (p *Provider) datedOriginals(
 				continue
 			}
 
-			if comic.PublicationYear == nil {
-				found, err = p.appearedAround(ctx, series.id, number, dates)
-				if err != nil {
-					return nil, err
-				}
-			} else {
-				// Cover dates and on-sale dates differ by a month.
-				date := *comic.PublicationYear*12 + month
-				found = month > 0 && (dates[date] || dates[date-1] || dates[date+1])
-			}
-
-			if found {
+			if month > 0 && dates[*comic.PublicationYear*12+month] {
 				result = append(result, comic)
 			}
 		}
@@ -382,48 +584,6 @@ func (p *Provider) datedOriginals(
 	}
 
 	return nil, nil
-}
-
-// appearedAround checks an issue without a date in the catalog by
-// the years of its neighbours in the series.
-func (p *Provider) appearedAround(
-	ctx context.Context,
-	seriesID int64,
-	number string,
-	dates map[int]bool,
-) (bool, error) {
-	n, err := strconv.Atoi(number)
-	if err != nil {
-		return false, nil
-	}
-
-	rows, err := p.db.QueryContext(ctx, `
-SELECT DISTINCT CAST(substr(key_date, 1, 4) AS INTEGER)
-FROM issues
-WHERE series_id = ? AND key_date != ''
-  AND CAST(number AS INTEGER) BETWEEN ? AND ?`, seriesID, n-12, n+12)
-
-	if err != nil {
-		return false, err
-	}
-
-	defer rows.Close()
-
-	for rows.Next() {
-		var year int
-
-		if err := rows.Scan(&year); err != nil {
-			return false, err
-		}
-
-		for date := range dates {
-			if printed := (date - 1) / 12; printed >= year-1 && printed <= year+1 {
-				return true, nil
-			}
-		}
-	}
-
-	return false, rows.Err()
 }
 
 // IssueRange returns consecutive issues of the series named at

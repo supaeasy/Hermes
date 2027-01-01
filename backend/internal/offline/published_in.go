@@ -17,13 +17,13 @@ var (
 	// #6." in Panini comics, and "Reprints US-Flash #151 „Territorealis“ & #152 (all 1999)."
 	// in the imprint of Dino comics.
 	publishedIn = regexp.MustCompile(
-		`(?i)(?:originally\s+published\s+(?:by\s+.{1,40}?\s+)?(?:in\s+the\s*u\.?\s?s\.?\s+)?(?:in\s+)?(?:single\s+magazine\s+form\s+)?(?:in|as)|\breprints?(?:\s+(?:of|from))?)\s+(.{1,600}?)(?:\.\s|\.$|\s+copyright|$)`)
+		`(?i)(?:originally\s+published\s+(?:by\s+.{1,40}?\s+)?(?:in\s+the\s*u\.?\s?s[._]?\s*)?(?:in\s+)?(?:single\s+magazine\s+form\s+)?(?:in|as)|\breprints?(?:\s+(?:of|from))?)\s+(.{1,600}?)(?:\.\s|\.$|\s+copyright|$)`)
 	copyrightYears = regexp.MustCompile(`(?i)(?:copyright|©)\s*©?\s*((?:(?:19|20)\d\d\s*[,–-]?\s*)+)`)
 	yearPattern    = regexp.MustCompile(`(?:19|20)\d\d`)
 	// A story title may follow the number.
 	publishedItem = regexp.MustCompile(`^(.*?)\s*#\s*(\d{1,4}(?:\.\d{1,2})?)(?:\s*[-–]\s*#?\s*(\d{1,4}))?(?:\s.*)?$`)
-	// The FSC label may stand within the notice.
-	paperLabel = regexp.MustCompile(`\s*\bMIX\b`)
+	// The lines of the FSC label may stand within the notice.
+	paperLabel = regexp.MustCompile(`\s*\b(?:MIX\b|(?i:paper\s+fr[ao]m|responsib\w*\s+sources)\b|FSC\S*\s+C\d{6}\b|(?i:www\.fsc\.org)\b)`)
 	// Text recognition may lose the comma in "#39, NEW SUICIDE SQUAD #5".
 	lostComma = regexp.MustCompile(`(#\d[\d.–-]*) ([A-Z][^#,&]*#)`)
 	// "The Kingdom: Offspring „Flexibility“" and "Superboy/Risk
@@ -33,6 +33,8 @@ var (
 	misreadJ         = strings.NewReplacer("/", "J", "]", "J")
 	quotationMark    = regexp.MustCompile(`[„“”"»«]`)
 	publishedList    = regexp.MustCompile(`(?i)\s*(?:,|;|\band\b|&)\s*`)
+	// "Annual #1", "7" or "Suicide Squad 4-9" in the name of a collection.
+	listedItem = regexp.MustCompile(`^(.*?)\s*#?\s*(\d{1,4})(?:\s*[-–]\s*#?\s*(\d{1,4}))?$`)
 )
 
 // FindPublishedIn reads the copyright notice of a comic. A series
@@ -137,6 +139,65 @@ func (p *Provider) FindPublishedIn(
 	return result, complete, nil
 }
 
+// ListedIssues returns the issues that the name of a collection lists
+// besides the known ones, such as "28-30 + Annual #1, JLA Heaven's
+// Ladder". Other series count only if exactly one fits the years of the
+// known issues. The title may be the end of a longer one: "Corps #21"
+// after Green Lantern.
+func (p *Provider) ListedIssues(
+	ctx context.Context,
+	names string,
+	known []database.CollectedIssue,
+) ([]database.CollectedIssue, error) {
+	titles, err := p.titles(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	years := make(map[int]bool)
+	for _, issue := range known {
+		if year := issue.Comic.PublicationYear; year != nil {
+			addYears(years, strconv.Itoa(*year))
+
+			if !years[*year-1] {
+				years[*year-1] = false
+			}
+		}
+	}
+
+	var result []database.CollectedIssue
+	series, title := known[0].Comic.Series, known[0].Comic.Series
+
+	for _, item := range strings.FieldsFunc(names, func(r rune) bool { return r == ',' || r == '+' }) {
+		item = strings.TrimSpace(item)
+
+		var issues []database.CollectedIssue
+
+		if match := listedItem.FindStringSubmatch(item); match == nil {
+			issues, err = p.publishedOneShot(ctx, titles, item, years)
+		} else if numbers := issueNumbers(match[2], match[3]); numbers != nil {
+			if match[1] != "" {
+				title = match[1]
+			}
+
+			if title == series {
+				first, _ := strconv.Atoi(numbers[0])
+				issues, err = p.IssueRange(ctx, series, *known[0].Comic.StartYear, first, first+len(numbers)-1)
+			} else if issues, err = p.publishedRun(ctx, titles[publishedTitle(series+" "+title)], numbers, years); err == nil && issues == nil {
+				issues, err = p.publishedRun(ctx, titles[publishedTitle(title)], numbers, years)
+			}
+		}
+
+		if err != nil {
+			return nil, err
+		}
+
+		result = append(result, issues...)
+	}
+
+	return result, nil
+}
+
 // issueNumbers lists the numbers from first to last. Issues such as
 // #23.2 stand alone.
 func issueNumbers(first, last string) []string {
@@ -209,7 +270,8 @@ func (p *Provider) publishedOneShot(
 }
 
 // misspelt returns the series whose title differs from an unknown one
-// by a single letter.
+// by a single letter, and one-shots whose title goes on: the catalog has
+// "Divergence FCBD Special Edition".
 func misspelt(titles map[string][]originalSeries, title string) []originalSeries {
 	if len(title) < 6 || titles[title] != nil {
 		return nil
@@ -217,7 +279,8 @@ func misspelt(titles map[string][]originalSeries, title string) []originalSeries
 
 	var result []originalSeries
 	for key, series := range titles {
-		if oneLetterApart(key, title) {
+		if oneLetterApart(key, title) || strings.Contains(title, " ") &&
+			strings.HasPrefix(key, title+" ") && len(series) == 1 && series[0].issues == 1 {
 			result = append(result, series...)
 		}
 	}
