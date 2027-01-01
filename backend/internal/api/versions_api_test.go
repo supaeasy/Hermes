@@ -1,6 +1,7 @@
 package api
 
 import (
+	"database/sql"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -13,9 +14,15 @@ import (
 	"hermes/internal/database"
 )
 
-// Only an administrator can delete a file, only that one file goes, and
-// the last version of an issue stays unless its deletion is asked for.
-func TestDeleteVersion(t *testing.T) {
+// versionsServer serves an empty library with an administrator "owner" and a
+// "reader". add creates an issue of one series, its content being the text.
+func versionsServer(t *testing.T) (
+	db *sql.DB,
+	add func(id, number, content string) string,
+	request func(user, method, path string, status int, want string) string,
+) {
+	t.Helper()
+
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -25,11 +32,11 @@ func TestDeleteVersion(t *testing.T) {
 	t.Setenv("HERMES_PUBLIC_ORIGIN", "https://hermes.test")
 	t.Setenv("HERMES_DEV_HTTP", "")
 
-	db, err := database.Open(filepath.Join(t.TempDir(), "hermes.db"))
+	db, err = database.Open(filepath.Join(t.TempDir(), "hermes.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	t.Cleanup(func() { db.Close() })
 
 	if err := database.CreateFirstAdministrator(db, "owner", "owner", "fixture"); err != nil {
 		t.Fatal(err)
@@ -43,10 +50,13 @@ UPDATE libraries SET root_path = '` + root + `' WHERE id = 'default';
 		t.Fatal(err)
 	}
 
-	add := func(id, number, content string) string {
+	add = func(id, number, content string) string {
 		t.Helper()
 
 		file := filepath.Join(root, id+".cbz")
+		if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+			t.Fatal(err)
+		}
 		if err := os.WriteFile(file, []byte(content), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -79,14 +89,10 @@ VALUES (?, ?, ?, ?, 'cbz', ?, ?, 1, 'default')`, []any{id, id, file, id + ".cbz"
 		return file
 	}
 
-	small := add("small", "5", "small")
-	large := add("large", "5", "larger file")
-	six := add("six", "6", "another issue")
-
 	mux := http.NewServeMux()
 	New(db).Register(mux)
 
-	request := func(user, method, path string, status int, want string) {
+	request = func(user, method, path string, status int, want string) string {
 		t.Helper()
 
 		token, csrf, err := auth.NewSession(db, user, time.Now())
@@ -105,7 +111,21 @@ VALUES (?, ?, ?, ?, 'cbz', ?, ?, 1, 'default')`, []any{id, id, file, id + ".cbz"
 		if w.Code != status || !strings.Contains(w.Body.String(), want) {
 			t.Fatalf("%s %s %s: %d %s", user, method, path, w.Code, w.Body.String())
 		}
+
+		return w.Body.String()
 	}
+
+	return db, add, request
+}
+
+// Only an administrator can delete a file, only that one file goes, and
+// the last version of an issue stays unless its deletion is asked for.
+func TestDeleteVersion(t *testing.T) {
+	_, add, request := versionsServer(t)
+
+	small := add("small", "5", "small")
+	large := add("large", "5", "larger file")
+	six := add("six", "6", "another issue")
 
 	request("reader", http.MethodGet, "/api/story-arcs?name=Nothing", 404, "Unknown story arc")
 

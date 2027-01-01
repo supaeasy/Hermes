@@ -217,6 +217,11 @@ func Open(filename string) (*sql.DB, error) {
 		return nil, fmt.Errorf("book details migration: %w", err)
 	}
 
+	if err := migrateFileHashes(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("file hash migration: %w", err)
+	}
+
 	if err := migrateCoverMatches(db); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("cover match migration: %w", err)

@@ -32,7 +32,8 @@ func (a *API) bookVersions(w http.ResponseWriter, r *http.Request) {
 
 // deleteVersion deletes the file of a book for good. The only file of an
 // issue goes only with last=true, so choosing between versions never removes
-// the comic itself. Only administrators get here, see auth_http.go.
+// the comic itself. With same=id the file goes only if that comic has the
+// same content. Only administrators get here, see auth_http.go.
 func (a *API) deleteVersion(w http.ResponseWriter, r *http.Request) {
 	// A scan must not see the file and the database apart, and two
 	// requests must not delete both versions.
@@ -49,6 +50,29 @@ func (a *API) deleteVersion(w http.ResponseWriter, r *http.Request) {
 			return nil
 		}
 
+		same := r.URL.Query().Get("same")
+
+		if same != "" {
+			twin, ok := a.findBook(w, r, same)
+			if !ok {
+				return nil
+			}
+
+			equal, err := database.SameContent(r.Context(), a.db, book, twin)
+			if err != nil {
+				log.Printf("Compare files: %v", err)
+				writeError(w, 500, "Unable to compare the files")
+				return nil
+			}
+
+			if !equal {
+				writeError(w, 409, "These files are not known to be identical")
+				return nil
+			}
+
+			versions = []database.BookRecord{twin}
+		}
+
 		var kept database.BookRecord
 
 		for _, version := range versions {
@@ -57,13 +81,14 @@ func (a *API) deleteVersion(w http.ResponseWriter, r *http.Request) {
 			}
 
 			// The version that stays must really be there.
-			if librarysecurity.ValidateArchiveSource(version.Path, version.Modified, version.Size) == nil {
+			if librarysecurity.ValidateArchiveSource(version.Path, version.Modified, version.Size) == nil &&
+				!sameFile(version.Path, book.Path) {
 				kept = version
 				break
 			}
 		}
 
-		if kept.ID == "" && r.URL.Query().Get("last") != "true" {
+		if kept.ID == "" && (same != "" || r.URL.Query().Get("last") != "true") {
 			writeError(w, 409, "The only version of a comic cannot be deleted")
 			return nil
 		}

@@ -40,6 +40,7 @@ type API struct {
 	coverDispatcher  *coverqueue.Dispatcher
 	coverRecognition *coverid.Worker
 	downloads        *downloads.Manager
+	comparison       fileComparison
 	ocr              omnibus.OCRProvider
 }
 
@@ -103,6 +104,7 @@ func (a *API) registerPrivate(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/books/{id}", a.getBook)
 	mux.HandleFunc("DELETE /api/books/{id}", a.deleteVersion)
 	mux.HandleFunc("GET /api/books/{id}/versions", a.bookVersions)
+	mux.HandleFunc("GET /api/duplicates", a.duplicates)
 	mux.HandleFunc("GET /api/books/{id}/next", a.nextReads)
 	mux.HandleFunc("GET /api/books/{id}/candidates", a.matchCandidates)
 	mux.HandleFunc("GET /api/books/{id}/candidates/{issue}/similarity", a.matchSimilarity)
