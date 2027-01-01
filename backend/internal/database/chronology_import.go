@@ -209,7 +209,7 @@ func chronologyPlacementID(
 func chronologyCandidateKey(
 	series, number string,
 ) string {
-	return normalizeComicMatchText(series) +
+	return normalizeComicSeries(series) +
 		"\x00" + normalizeComicMatchNumber(number)
 }
 

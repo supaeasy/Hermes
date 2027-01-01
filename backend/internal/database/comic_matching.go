@@ -66,14 +66,61 @@ func normalizeComicMatchText(value string) string {
 	return strings.ToLower(value)
 }
 
-// migrateSlashedSeries brings stored match keys in line with
-// normalizeComicMatchText, which joins names at a slash.
-func migrateSlashedSeries(db *sql.DB) error {
+// seriesSeparator is what sources put between the parts of a series name.
+var seriesSeparator = regexp.MustCompile(`(?:[:,]| [-:,])+ `)
+
+// normalizeComicSeries compares series names the way all sources write
+// them, such as "Spawn: Godslayer" and "Spawn Godslayer".
+func normalizeComicSeries(value string) string {
+	value = seriesSeparator.ReplaceAllString(normalizeComicMatchText(value), " ")
+
+	// The timeline names these differently than the catalog.
+	switch value {
+	case "sinestro corps special":
+		return "green lantern sinestro corps special"
+	case "tales of the sinestro corps superman-prime":
+		return "tales of the sinestro corps superman prime"
+	default:
+		return value
+	}
+}
+
+// migrateMatchKeys brings stored match keys in line with
+// normalizeComicSeries.
+func migrateMatchKeys(db *sql.DB) error {
 	for _, table := range []string{"catalog_comics", "collected_edition_issues"} {
-		if _, err := db.Exec(`
-UPDATE ` + table + `
-SET match_key = replace(replace(match_key, ' /', '/'), '/ ', '/')
-WHERE match_key LIKE '% /%' OR match_key LIKE '%/ %'`); err != nil {
+		changed := make(map[string]string)
+
+		if err := eachRow(db, `SELECT DISTINCT match_key FROM `+table,
+			func(scan func(...any) error) error {
+				var key string
+				if err := scan(&key); err != nil {
+					return err
+				}
+
+				series, number, _ := strings.Cut(key, "\x00")
+				if current := normalizeComicSeries(series) + "\x00" + number; current != key {
+					changed[key] = current
+				}
+
+				return nil
+			}); err != nil {
+			return err
+		}
+
+		tx, err := db.Begin()
+		if err != nil {
+			return err
+		}
+
+		for key, current := range changed {
+			if _, err := tx.Exec(`UPDATE `+table+` SET match_key = ? WHERE match_key = ?`, current, key); err != nil {
+				tx.Rollback()
+				return err
+			}
+		}
+
+		if err := tx.Commit(); err != nil {
 			return err
 		}
 	}
@@ -150,7 +197,7 @@ func MatchComicCandidates(
 		Candidates: make([]ComicMatchCandidate, 0),
 	}
 
-	series := normalizeComicMatchText(reference.Series)
+	series := normalizeComicSeries(reference.Series)
 	number := normalizeComicMatchNumber(reference.Number)
 	publisher := normalizeComicMatchPublisher(reference.Publisher)
 
@@ -166,7 +213,7 @@ func MatchComicCandidates(
 			continue
 		}
 
-		if normalizeComicMatchText(candidate.Series) != series ||
+		if normalizeComicSeries(candidate.Series) != series ||
 			normalizeComicMatchNumber(candidate.Number) != number {
 			continue
 		}

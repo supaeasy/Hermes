@@ -345,3 +345,78 @@ VALUES ('fan', 1, 'superman / batman' || char(0) || '1', '{"series":"Superman / 
 		t.Fatal("story arcs keep the spaces")
 	}
 }
+
+func TestSeriesSpellings(t *testing.T) {
+	for _, same := range [][]string{
+		{"Green Lantern: Sinestro Corps Special", "Green Lantern Sinestro Corps Special", "Sinestro Corps Special"},
+		{"Tales of the Sinestro Corps: Superman-Prime", "Tales of the Sinestro Corps: Superman Prime"},
+		{"Batman: Blackgate, Isle of Men", "Batman: Blackgate - Isle of Men"},
+	} {
+		for _, other := range same[1:] {
+			if arcKey(same[0], 2007, "1") != arcKey(other, 2007, "1") {
+				t.Errorf("%q and %q differ in story arcs", same[0], other)
+			}
+
+			year := 2007
+			match := MatchComicCandidates(
+				ComicReference{Series: other, Number: "1", StartYear: &year},
+				[]ComicMatchCandidate{{BookID: "book", Series: same[0], Number: "1", StartYear: &year}},
+			)
+
+			if match.Status != "matched" {
+				t.Errorf("%q does not match %q: %s", other, same[0], match.Status)
+			}
+		}
+	}
+
+	for _, pair := range [][2]string{
+		{"Spider-Man", "Spider Man"},
+		{"Green Lantern", "Green Lantern Corps"},
+		{"Green Lantern", "Sinestro Corps Special"},
+	} {
+		if normalizeComicSeries(pair[0]) == normalizeComicSeries(pair[1]) {
+			t.Errorf("%q and %q are the same", pair[0], pair[1])
+		}
+	}
+}
+
+func TestMigrateMatchKeys(t *testing.T) {
+	db, err := Open(t.TempDir() + "/hermes.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+
+	if _, err := db.Exec(`
+INSERT INTO books (id, title, path, relative_path, format, size, modified, library_id)
+VALUES ('german', 'German', '/german.cbz', 'german.cbz', 'cbz', 5, 7, 'default');
+INSERT INTO collected_editions (book_id, source, reference, source_modified, source_size)
+VALUES ('german', 'Entered by hand', 'file:german.cbz', 7, 5);
+INSERT INTO collected_edition_issues (book_id, position, match_key, reference_json) VALUES
+('german', 1, 'sinestro corps special' || char(0) || '1', '{"number":"1"}'),
+('german', 2, 'spawn: godslayer' || char(0) || '1, 2', '{"number":"2"}');
+`); err != nil {
+		t.Fatal(err)
+	}
+
+	// The second run must find nothing left to change.
+	for range 2 {
+		if err := migrateMatchKeys(db); err != nil {
+			t.Fatal(err)
+		}
+
+		for position, want := range map[int]string{
+			1: "green lantern sinestro corps special\x001",
+			2: "spawn godslayer\x001, 2",
+		} {
+			var key string
+			if err := db.QueryRow(`SELECT match_key FROM collected_edition_issues WHERE position = ?`, position).Scan(&key); err != nil {
+				t.Fatal(err)
+			}
+
+			if key != want {
+				t.Errorf("unexpected key %q", key)
+			}
+		}
+	}
+}

@@ -178,7 +178,7 @@ func Open(filename string) (*sql.DB, error) {
 		return nil, fmt.Errorf("collected edition migration: %w", err)
 	}
 
-	if err := migrateSlashedSeries(db); err != nil {
+	if err := migrateMatchKeys(db); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("series name migration: %w", err)
 	}
