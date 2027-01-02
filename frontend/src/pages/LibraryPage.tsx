@@ -25,6 +25,7 @@ import {
   saveTheme,
   type ThemeId,
 } from "../lib/themes";
+import { version } from "../../package.json";
 import { useLibraryScans } from "../lib/useLibraryScans";
 import { Book, getBooks, getImports, getLibraries, type Library } from "../lib/api";
 
@@ -814,7 +815,7 @@ export default function LibraryPage({ onOpen: openBook, refreshKey, onProgressCh
 
         <div className="sidebar-bottom">
           <SidebarAccount onOpen={() => { setAccountNavigation(value => value + 1); goSettings(); }} />
-          Hermes v0.36.1
+          {`Hermes v${version}`}
         </div>
       </aside>
 

@@ -25,6 +25,9 @@ import (
 	"hermes/internal/omnibus"
 )
 
+// version is checked against frontend/package.json by a test.
+const version = "0.36.1"
+
 // readerPageSlots bounds simultaneous page decompression
 // requests without interfering with cached cover delivery.
 var readerPageSlots = make(chan struct{}, 8)
@@ -161,7 +164,7 @@ func (a *API) health(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, 200, map[string]any{
 		"status":       "ok",
-		"version":      "0.36.1",
+		"version":      version,
 		"openArchives": a.cache.Count(),
 	})
 }
@@ -369,8 +372,6 @@ func (a *API) servePage(
 	finish := activity.Reader.Begin()
 	defer finish()
 
-	start := time.Now()
-
 	markStage("database_lookup")
 	book, ok := a.findBook(w, r, r.PathValue("id"))
 	if !ok {
@@ -451,15 +452,9 @@ func (a *API) servePage(
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 
 	markStage("http_streaming")
-	size, err := io.Copy(w, page)
-
-	if err != nil {
+	if _, err := io.Copy(w, page); err != nil {
 		log.Printf("Page streaming interrupted: %v", err)
-		return
 	}
-
-	log.Printf("Book %.8s | Page %d | %d bytes | %s",
-		book.ID, index, size, time.Since(start))
 }
 
 // SetCoverDispatcher attaches the background cover scheduler.

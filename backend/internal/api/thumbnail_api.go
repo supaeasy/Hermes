@@ -6,7 +6,6 @@ import (
 	"hermes/internal/database"
 	"log"
 	"net/http"
-	"time"
 
 	"hermes/internal/archive"
 	"hermes/internal/coverqueue"
@@ -24,8 +23,6 @@ func (a *API) serveThumbnail(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	start := time.Now()
-
 	// Prevent browsers from caching temporary error responses.
 	w.Header().Set("Cache-Control", "no-store")
 
@@ -85,7 +82,4 @@ func (a *API) serveThumbnail(
 	w.Header().Set("X-Hermes-Cache", "HIT")
 
 	http.ServeFile(w, r, destination)
-
-	log.Printf("Cover %.8s | HIT | %s",
-		book.ID, time.Since(start))
 }

@@ -3,6 +3,7 @@ import { Account, clearSession, startSession } from "../lib/authSession";
 import { forgetBackground, rememberedCovers, rememberBackground, backgroundNeedsRefresh, requestBackgroundRefresh } from "../lib/loginBackground";
 import { loadTheme, saveTheme, THEMES, ThemeId } from "../lib/themes";
 
+import { version } from "../../package.json";
 import { loadLanguage } from "../i18n/language";
 import HermesLogo from "./HermesLogo";
 import LoginMosaic from "./LoginMosaic";
@@ -117,7 +118,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
         </div>
         <p className="auth-privacy">This browser can remember comic thumbnails after sign-in. They remain visible after logout. Disable and forget here or in My Account.</p>
       </details>
-      <p className="auth-footer">Hermes v0.36.1 · Your collection. Your private escape.</p>
+      <p className="auth-footer">{`Hermes v${version} · Your collection. Your private escape.`}</p>
     </section>
   </main>;
 }
