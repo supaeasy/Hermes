@@ -241,11 +241,11 @@ func TestSortAgainAfterFailure(t *testing.T) {
 
 	if _, err := db.Exec(`
 INSERT INTO books (id, title, path, relative_path, format, size, modified, library_id)
-VALUES ('b', 'Flash 05', ?, 'Flash 05.cbr', 'cbr', ?, ?, 'default');
-INSERT INTO book_metadata (book_id, source_modified, source_size) VALUES ('b', ?, ?);
-INSERT INTO metadata_jobs (book_id, modified, size, parser_version, status) VALUES ('b', ?, ?, ?, 'completed');
+VALUES ('b', 'Flash 05', ?1, 'Flash 05.cbr', 'cbr', ?2, ?3, 'default');
+INSERT INTO book_metadata (book_id, source_modified, source_size) VALUES ('b', ?3, ?2);
+INSERT INTO metadata_jobs (book_id, modified, size, parser_version, status) VALUES ('b', ?3, ?2, ?4, 'completed');
 INSERT INTO book_metadata_overrides (book_id, series, number, publisher) VALUES ('b', 'Flash', '5', 'Panini');
-`, file, size, modified, modified, size, modified, size, metadata.ParserVersion); err != nil {
+`, file, size, modified, metadata.ParserVersion); err != nil {
 		t.Fatal(err)
 	}
 

@@ -56,7 +56,7 @@ The recognition pipeline uses native image features, bounded image decoding, per
 
 ### Standalone deployment
 
-The Linux x86-64 RC4 executable embeds the production React frontend. No separate Vite or Node.js server is required at runtime. SQLite remains embedded. See the [installation guide](INSTALL.md) for setup, the [main README](README.md) for build instructions and [authentication guide](docs/AUTHENTICATION.md) for administrator setup, exact origins and HTTPS configuration.
+The Linux x86-64 RC4 executable embeds the production React frontend. No separate Vite or Node.js server is required at runtime. SQLite remains embedded. See the [main README](README.md) for setup and build instructions and [authentication guide](docs/AUTHENTICATION.md) for administrator setup, exact origins and HTTPS configuration.
 
 ## Observed performance
 

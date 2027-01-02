@@ -1,24 +1,27 @@
-# Architecture — v0.5.0 baseline
+# Architecture
 
-Known from development sessions; verify all paths, symbols and behavior against the current checkout before making changes. Windows owner repo: `$HOME/Desktop/Hermes`. Go backend (`backend/`), pure-Go SQLite, React/TypeScript/Vite (`frontend/`). No mandatory cloud account. Server and frontend run separately in development.
+One Go server with an embedded React interface and one SQLite database. Comics stay where they are and are read on demand.
 
-## Backend map
-- `cmd/library`: HTTP library server. `internal/api`: library, reader, artwork, series, chronology, reality, catalog and synopsis APIs.
-- `internal/database`: migrations, metadata, progress, series/issue matching, collected editions, chronology and reading order relationships. Inspect connection constraints before changing SQL; background queries have deliberately released rows before nested reads.
-- `internal/archive`: signature-based ZIP/RAR detection, on-demand streaming, page ordering, limits, ComicInfo, persistent index and retry helpers.
-- `internal/cache/archive_cache.go`: bounded archive cache, per-archive single-flight open outside global mutex, refs and eviction. Preserve concurrent initialization semantics.
-- `internal/activity`, `internal/coverqueue`, `internal/metadataqueue`: reader priority, background cover and metadata jobs, incremental index preparation; reader activity defers new work.
-- `internal/catalog`, `internal/lore`, `internal/offline`, `internal/metadata`, `internal/readinglist`: offline metadata sources, reading lists, chronology and matching.
-- `third_party/rardecode`: local extension of rardecode/v2 v2.4.5, via go.mod replace. Keep LICENSE and HERMES.md. Metadata-only persistent index supports eligible single-volume non-solid unencrypted archives; unsupported input falls back to original decoder.
+## Backend (`backend/`)
 
-## RAR index invariants
-Opt-in HERMES_RAR_INDEX_DIR, private directory, fingerprint includes absolute path/size/mtime and Linux dev/inode/ctime. Bounded serialized metadata with digest, validation of offsets/decoder/checksums and source identity. Temporary file + close + atomic rename; intentionally no fsync on disposable cache publication. Retry records are fingerprint-bound; unsupported and temporary errors cool down, ZIP signature skips until source changes. Never use an index to bypass decoder CRC or source authorization. Do not delete caches automatically (audit-only tool exists). Warm direct listing may beat restoration; indexing primarily avoids cold header traversal. Existing page bytes must remain unchanged.
+- `cmd/library`: the server. `cmd/admin`: creates or recovers the administrator.
+- `internal/api`: HTTP endpoints. `auth_http.go` lists what readers may change; everything else needs an administrator.
+- `internal/database`: schema, migrations and all queries of the library database.
+- `internal/archive`, `internal/cache`, `internal/thumbnail`: pages of CBZ, CBR and PDF files, open archives and covers.
+- `internal/librarysecurity`, `internal/securefs`: keep file access inside the approved directories.
+- `internal/coverqueue`, `internal/metadataqueue`, `internal/coverid`, `internal/organize`: background work. It waits while somebody reads (`internal/activity`).
+- `internal/offline`: the comic catalog, a read-only SQLite file. `internal/catalog`, `internal/lore`, `internal/readinglist`: reading lists and timelines. `internal/downloads` fetches both.
+- `internal/omnibus`: [analysis of collections](docs/OMNIBUS-ANALYSIS.md) and the Metron client.
+- `third_party/`: changed copies of rardecode and imaging, see the notes inside.
 
-## Frontend map
-`src/pages/LibraryPage.tsx`, `ReaderPage.tsx`, `ReadingUniversePage.tsx`, `UniverseDashboard.tsx`, series pages; `src/components/ChronologyGraph.tsx`, `ChronologyViewer.tsx`, `RealityExplorer.tsx`, reading-order panels and editors; `src/lib` API and chronology/reader helpers; hooks for cover requests, issue locations, branches, archive preparation. Inspect exact component relationships. Reader prefetch is bounded (two workers); hover preparation is best effort for large CBRs. Preserve state on back navigation and all themes.
+## Frontend (`frontend/src/`)
 
-## Future virtual issue model
-Separate canonical issue identity from physical archive and from source-specific order placement. A physical archive can contain many issues; one issue can occur in several archives. Store verified page-range and cover provenance, confidence and user overrides separately from chronology. Do not infer exact page offsets from issue counts. Distinguish cover page from issue start. Cache thumbnails with archive identity + issue + verified offset + rendering revision. Keep fallback imagery labeled. Completion belongs to per-user issue identity, while resume position references selected archive/location. Keep archive-level progress compatible. Reading journeys are ordered references with source/version and explicit ambiguity; do not present invented canon. Handle missing/unknown locations without silent skipping.
+`pages/` holds the views, `components/` their parts, `lib/` the API clients and logic without React. Texts are English in the code; `i18n/german.ts` translates them.
 
-## Deployment boundary
-Development port 8100 was running v0.5.0 on the UGREEN NAS at last verification; production port 8099 was intentionally untouched. Latest development binary was launched from /tmp, not reboot-persistent. Do not assume PID or server state remains current. No live access by default. Use fixture databases and synthetic archives locally. Actual environment, routes and build commands must be verified against checkout. Current README and release notes contain user-facing setup and benchmarks.
+## Rules that are easy to break
+
+- **The library database has a single connection.** Close rows before the next query, and never query the database inside an open transaction. Settings such as foreign keys belong into the address in `database.Open`, since a canceled query opens a new connection.
+- **Files and database change together** only under `database.WithScanLock`.
+- **A book ID is a hash of its path.** Moving a file needs `database.MoveBook`, or progress and corrections stay behind.
+- **The RAR index** (`HERMES_RAR_INDEX_DIR`) is a disposable cache. It never replaces checksums or the check that the file is unchanged.
+- **Nothing entered by hand is overwritten** by recognition, and Hermes never deletes a comic on its own.

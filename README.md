@@ -256,7 +256,7 @@ Then download the comic catalog and the reading lists under **Settings → Datab
 
 ### Without Docker
 
-This fork publishes no ready-made executables; build the standalone server as shown below. It contains the web interface, so Node.js is needed only for the build. The [installation guide](INSTALL.md) of v0.6.0 covers configuration and backups.
+This fork publishes no ready-made executables; build the standalone server as shown below. It contains the web interface, so Node.js is needed only for the build.
 
 Before starting, follow [Authentication and accounts](docs/AUTHENTICATION.md) to back up an existing database, create the first administrator locally and configure the exact public origin. HTTPS is the default; explicit private-network HTTP is available for trusted LANs only.
 
@@ -272,7 +272,17 @@ cp -a frontend/dist/. backend/cmd/library/webdist/
 (cd backend && CGO_ENABLED=0 go build -trimpath -o hermes-admin ./cmd/admin)
 ```
 
-Use a clean generated `webdist` directory and verify no user artwork is present in the frontend build. See the authentication guide for setup and startup configuration.
+Use a clean generated `webdist` directory and verify no user artwork is present in the frontend build.
+
+[Create the administrator](docs/AUTHENTICATION.md#local-setup-and-recovery), then start the server with your own address and directories. See [Configuration](#configuration) for more variables.
+
+```sh
+export HERMES_ADDR=0.0.0.0:8100
+export HERMES_PUBLIC_ORIGIN=http://192.168.1.100:8100 HERMES_PRIVATE_HTTP=1
+export HERMES_ALLOWED_ROOTS=/media/comics
+export HERMES_CACHE_DIR="$PWD/cache" HERMES_RAR_INDEX_DIR="$PWD/rar-index"
+./backend/hermes-server "$PWD/data/hermes.db"
+```
 
 ### Separate development frontend
 

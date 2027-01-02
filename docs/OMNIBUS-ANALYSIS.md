@@ -75,6 +75,8 @@ These are engineering expectations from published deployment models, not Hermes 
 
 ### Independent holdout evaluation
 
+> The evaluation manifest and the commands `cmd/omnibus-*` and `cmd/metron-*` in this document were removed after v0.36.1. The tag `v0.36.1` still has them.
+
 `internal/omnibus/evaluation_manifest.go` defines a manifest that references local samples by a non-personal filename and requires an archive SHA-256, page count, split, complete holdout labels and non-overlapping expected/ambiguous pages. `EvaluateManifest` aggregates the existing proposal metrics only after validation. The manifest deliberately contains no archive bytes or production paths. The owner still needs to provide independently labelled representative CBZ/CBR samples (including negative and ambiguous layouts); the handoff's eleven collections remain calibration evidence and are not reused as a holdout.
 
 ### Benchmark harness
