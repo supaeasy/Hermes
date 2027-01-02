@@ -1,9 +1,6 @@
 package database
 
-import (
-	"database/sql"
-	"fmt"
-)
+import "fmt"
 
 // saveReadingMetadata persists embedded reading-order
 // information using the current metadata transaction.
@@ -69,55 +66,4 @@ ON CONFLICT(book_id) DO UPDATE SET
 	}
 
 	return nil
-}
-
-// BookReadingMetadata contains current embedded reading
-// order hints independently of confirmed timeline links.
-type BookReadingMetadata struct {
-	BookID          string `json:"bookId"`
-	AlternateSeries string `json:"alternateSeries"`
-	AlternateNumber string `json:"alternateNumber"`
-	AlternateCount  *int   `json:"alternateCount"`
-	StoryArcNumber  string `json:"storyArcNumber"`
-	SeriesGroup     string `json:"seriesGroup"`
-	WebReference    string `json:"webReference"`
-}
-
-// GetBookReadingMetadata retrieves reading-order hints
-// belonging to the current available archive identity.
-func GetBookReadingMetadata(
-	db *sql.DB,
-	bookID string,
-) (BookReadingMetadata, error) {
-	var metadata BookReadingMetadata
-
-	err := db.QueryRow(`
-SELECT
-    r.book_id,
-    r.alternate_series,
-    r.alternate_number,
-    r.alternate_count,
-    r.story_arc_number,
-    r.series_group,
-    r.web_reference
-FROM book_reading_metadata r
-
-JOIN books b
-    ON b.id = r.book_id
-
-WHERE r.book_id = ?
-  AND b.available = 1
-  AND b.modified = r.source_modified
-  AND b.size = r.source_size
-`, bookID).Scan(
-		&metadata.BookID,
-		&metadata.AlternateSeries,
-		&metadata.AlternateNumber,
-		&metadata.AlternateCount,
-		&metadata.StoryArcNumber,
-		&metadata.SeriesGroup,
-		&metadata.WebReference,
-	)
-
-	return metadata, err
 }

@@ -21,7 +21,6 @@ type CBR struct {
 
 	filename string
 	pages    []*rardecode.File
-	solid    bool
 }
 
 // OpenCBR lists RAR archive entries and builds a sorted page index.
@@ -55,10 +54,6 @@ func OpenCBRWithFilesystem(
 	for _, file := range files {
 		if file.IsDir {
 			continue
-		}
-
-		if file.Solid {
-			book.solid = true
 		}
 
 		name := strings.ReplaceAll(file.Name, "\\", "/")
@@ -98,12 +93,6 @@ func OpenCBRWithFilesystem(
 // PageCount returns the number of indexed comic pages.
 func (c *CBR) PageCount() int {
 	return len(c.pages)
-}
-
-// IsSolid reports whether a non-directory entry in the archive
-// was identified as using solid compression.
-func (c *CBR) IsSolid() bool {
-	return c.solid
 }
 
 // PageName returns the original RAR entry name for a page.

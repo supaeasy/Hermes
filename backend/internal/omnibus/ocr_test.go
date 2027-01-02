@@ -83,40 +83,6 @@ func TestV4CRegionProviderReceivesTwoUpperCrops(t *testing.T) {
 	}
 }
 
-func TestIndependentSelectionEvaluationReportsAmbiguity(t *testing.T) {
-	report := EvaluateSelection(Selection{Candidates: []Candidate{{Page: 3}, {Page: 4}, {Page: 8}}}, map[int]bool{3: true, 8: true}, map[int]bool{4: true})
-	if report.TruePositive != 2 || report.FalsePositive != 1 || report.Missed != 0 || report.Ambiguous != 1 || report.Precision != 2.0/3.0 || report.Recall != 1 {
-		t.Fatal("unexpected independent evaluation", report)
-	}
-}
-
-func TestEvaluationManifestRejectsIncompleteOrOverlappingHoldout(t *testing.T) {
-	manifest := EvaluationManifest{Version: "holdout-v1", Cases: []EvaluationCase{{
-		ID: "sample-1", Split: "holdout", Format: "cbz", SampleRef: "sample-1.cbz",
-		ArchiveSHA256: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-		PageCount:     10, ExpectedPages: []int{2}, AmbiguousPages: []int{2},
-	}}}
-	if err := manifest.Validate(); err == nil {
-		t.Fatal("overlapping labels were accepted")
-	}
-	manifest.Cases[0].AmbiguousPages = nil
-	if err := manifest.Validate(); err == nil {
-		t.Fatal("incomplete holdout was accepted")
-	}
-}
-
-func TestEvaluateManifestAggregatesValidatedCases(t *testing.T) {
-	manifest := EvaluationManifest{Version: "holdout-v1", Cases: []EvaluationCase{{
-		ID: "sample-1", Split: "holdout", Format: "cbz", SampleRef: "sample-1.cbz",
-		ArchiveSHA256: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-		PageCount:     10, ExpectedPages: []int{2}, GroundTruthComplete: true,
-	}}}
-	report, err := EvaluateManifest(manifest, map[string]Selection{"sample-1": {Candidates: []Candidate{{Page: 2}, {Page: 7}}}})
-	if err != nil || report.TruePositive != 1 || report.FalsePositive != 1 || report.Missed != 0 || report.Precision != .5 || report.Recall != 1 {
-		t.Fatal("unexpected manifest evaluation", report, err)
-	}
-}
-
 func TestPersistentOCRLifecycleAndIdleRestart(t *testing.T) {
 	if os.Getenv("HERMES_PERSISTENT_TEST_HELPER") == "1" {
 		persistentTestHelper()

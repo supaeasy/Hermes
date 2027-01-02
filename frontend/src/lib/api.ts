@@ -191,7 +191,6 @@ export function formatSize(bytes: number): string {
   return `${(bytes / 1048576).toFixed(1)} MB`;
 }
 
-
 /**
  * Saved one-based page, completion state, book ID and update timestamp.
  */
@@ -272,7 +271,6 @@ export function getContinueReading(
   );
 }
 
-
 /**
  * Marks a book completed through POST.
  * @param id - Book identifier.
@@ -310,7 +308,6 @@ export async function markAsUnread(id: string): Promise<ReadingProgress> {
 
   return response.json();
 }
-
 
 /** An issue of a story arc and the comics that are or contain it. */
 export type StoryArcIssue = {
@@ -429,7 +426,6 @@ export function getRecentlyAdded(
   );
 }
 
-
 /**
  * Supported library collection categories.
  */
@@ -524,25 +520,6 @@ export function getLibraries(
     signal,
     cache: "no-store",
   });
-}
-
-/**
- * Retrieves a registered library by its stable identifier.
- * @param id - Library identifier.
- * @param signal - Optional cancellation signal.
- * @returns Library metadata.
- */
-export function getLibrary(
-  id: string,
-  signal?: AbortSignal
-): Promise<Library> {
-  return libraryRequest<Library>(
-    `/api/libraries/${encodeURIComponent(id)}`,
-    {
-      signal,
-      cache: "no-store",
-    }
-  );
 }
 
 /**
@@ -718,7 +695,6 @@ export function retryCoverGeneration() {
     { method: "POST" }
   );
 }
-
 
 /** Live state and result counts of cover recognition. */
 export type CoverRecognitionStatus = {
@@ -1038,7 +1014,6 @@ export function getSeriesDetail(
   );
 }
 
-
 /** Editable descriptive metadata fields. */
 export type MetadataFields = {
   title: string;
@@ -1201,16 +1176,6 @@ export function resetBookOriginals(id: string): Promise<BookOriginals> {
   );
 }
 
-/** Removes manual corrections and restores automatic metadata. */
-export function resetBookMetadata(
-  id: string
-): Promise<MetadataResponse> {
-  return libraryRequest<MetadataResponse>(
-    `/api/books/${encodeURIComponent(id)}/metadata`,
-    { method: "DELETE" }
-  );
-}
-
 /** Available manual artwork cropping presets. */
 export type ArtworkMode =
   | "original"
@@ -1295,7 +1260,6 @@ export function resetBookArtwork(
   );
 }
 
-
 /** Maximum accepted original artwork upload size. */
 export const MAX_ARTWORK_UPLOAD_BYTES = 64 * 1024 * 1024;
 
@@ -1326,7 +1290,6 @@ export async function uploadBookArtwork(
     }
   );
 }
-
 
 // Requests best-effort archive preparation.
 // A successful response does not guarantee the archive was indexed.

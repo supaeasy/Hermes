@@ -131,16 +131,6 @@ func OpenAuthorized(
 	}, nil
 }
 
-// IsSolid preserves solid archive detection through
-// the secure archive wrapper.
-func (b *securedArchive) IsSolid() bool {
-	if solid, ok := b.Book.(interface{ IsSolid() bool }); ok {
-		return solid.IsSolid()
-	}
-
-	return false
-}
-
 // ValidateCachedIdentity verifies the current authorized
 // source without rebuilding its archive index.
 // The caller must retain an active cache reference.

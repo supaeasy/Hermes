@@ -378,23 +378,6 @@ export type ChronologyBranch = {
   incoming: boolean;
 };
 
-/** Retrieves the exact chronology page containing a branch target. */
-export function getAnchoredChronology(
-  continuityId: string,
-  anchorId: string,
-  signal?: AbortSignal,
-) {
-  const query = new URLSearchParams({
-    limit: "24",
-    anchor: anchorId,
-  });
-
-  return universeRequest<ChronologyResult>(
-    `/api/continuities/${encodeURIComponent(continuityId)}/chronology?${query}`,
-    signal,
-  );
-}
-
 /** Documented reality identity and catalog coverage. */
 export type RealityLore = {
   franchise: string;

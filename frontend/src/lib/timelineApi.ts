@@ -135,18 +135,6 @@ export type LocalReadingOrder = {
   conflicting: boolean;
 };
 
-/** Local discovery results returned by the timeline API. */
-export type TimelineDiscovery = {
-  storyArcs: StoryArcSuggestion[];
-  readingOrders: LocalReadingOrder[];
-};
-
-/** Original and replacement sequences for atomic reordering. */
-export type TimelineReorderInput = {
-  expectedEntryIds: string[];
-  entryIds: string[];
-};
-
 /** Identifier returned after creating a timeline entry or relationship. */
 type CreatedItem = {
   id: string;
@@ -322,48 +310,5 @@ export function removeTimelineEntry(
   return timelineEmpty(
     `${timelinePath(id)}/entries/${encodeURIComponent(entryId)}`,
     { method: "DELETE" }
-  );
-}
-
-/** Atomically changes reading order using the client's original sequence. */
-export function reorderTimelineEntries(
-  id: string,
-  input: TimelineReorderInput
-): Promise<void> {
-  return timelineEmpty(
-    `${timelinePath(id)}/order`,
-    jsonMutation("PUT", input)
-  );
-}
-
-/** Creates a manually attributed relationship. */
-export function addTimelineConnection(
-  id: string,
-  input: TimelineConnectionInput
-): Promise<CreatedItem> {
-  return timelineJSON<CreatedItem>(
-    `${timelinePath(id)}/connections`,
-    jsonMutation("POST", input)
-  );
-}
-
-/** Removes a relationship while preserving both connected entries. */
-export function removeTimelineConnection(
-  id: string,
-  connectionId: string
-): Promise<void> {
-  return timelineEmpty(
-    `${timelinePath(id)}/connections/${encodeURIComponent(connectionId)}`,
-    { method: "DELETE" }
-  );
-}
-
-/** Discovers local metadata suggestions only when requested. */
-export function discoverTimelines(
-  signal?: AbortSignal
-): Promise<TimelineDiscovery> {
-  return timelineJSON<TimelineDiscovery>(
-    `${TIMELINES_URL}/discover`,
-    { signal }
   );
 }

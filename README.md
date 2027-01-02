@@ -401,7 +401,7 @@ Keep the database on persistent storage. It contains reading progress, registere
 ```text
 backend/
   cmd/library/       HTTP library server
-  cmd/covers/        Standalone cover generation utility
+  cmd/admin/         Administrator setup and recovery
   internal/api/      HTTP endpoints
   internal/archive/  CBZ, CBR and PDF access
   internal/cache/    Archive cache

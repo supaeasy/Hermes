@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   getBooks,
   getLibraries,
-  getLibrary,
   createLibrary,
   configureLibrary,
   scanLibrary,
@@ -52,17 +51,6 @@ describe("Library API", () => {
       expect.objectContaining({
         cache: "no-store",
       })
-    );
-  });
-
-  it("retrieves a library by encoded ID", async () => {
-    const fetchMock = mockResponse({ id: "a/b" });
-
-    await getLibrary("a/b");
-
-    expect(fetchMock).toHaveBeenCalledWith(
-      "/api/libraries/a%2Fb",
-      expect.any(Object)
     );
   });
 
