@@ -79,8 +79,8 @@ func ListBooksForUser(userID string,
 
 	// shortcut: filters see only the version that stands for the others,
 	// relevant once versions of one issue differ in format.
-	conditions := []string{"available = 1", "id NOT IN " + hiddenVersions(progressSource(userID))}
-	args := make([]any, 0)
+	conditions := []string{"available = 1", "id NOT IN (SELECT value FROM json_each(?))"}
+	args := []any{badges.hidden}
 
 	// Restrict results to the selected library when provided.
 	// An empty library ID preserves the global library view.

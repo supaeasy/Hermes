@@ -310,7 +310,7 @@ func booksByID(ctx context.Context, userID string, db *sql.DB, ids []string) ([]
 		return nil, err
 	}
 
-	versions, err := versionCounts(db)
+	versions, hidden, err := loadVersions(db, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -323,8 +323,8 @@ FROM books b
 LEFT JOIN `+progressSource(userID)+` p ON p.book_id = b.id
 WHERE b.available = 1
   AND b.id IN (SELECT value FROM json_each(?))
-  AND b.id NOT IN `+hiddenVersions(progressSource(userID))+`
-ORDER BY display_title COLLATE NOCASE, b.id`, string(encoded))
+  AND b.id NOT IN (SELECT value FROM json_each(?))
+ORDER BY display_title COLLATE NOCASE, b.id`, string(encoded), hidden)
 	if err != nil {
 		return nil, err
 	}

@@ -3,6 +3,7 @@ package database
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 )
 
 // anyProgress is the reading state of a book over all accounts.
@@ -48,36 +49,45 @@ func sameVersions() string {
     SELECT version_key FROM ` + bookVersions(anyProgress) + ` WHERE book_id = ?))`
 }
 
-// versionCounts returns the number of versions of each book that has
-// more than one.
-func versionCounts(executor comicCandidateQuerier) (map[string]int, error) {
-	rows, err := executor.Query(
-		`SELECT book_id, versions FROM ` + bookVersions(anyProgress) + ` WHERE versions > 1`)
+// loadVersions returns the number of versions of each book that has more
+// than one, and a JSON list of the books that another version stands for.
+// Lists use it in several queries, since finding the versions takes longer
+// than the rest of the list.
+func loadVersions(executor comicCandidateQuerier, userID string) (counts map[string]int, hidden string, err error) {
+	counts = make(map[string]int)
+	others := make([]string, 0)
+
+	err = eachRow(executor,
+		`SELECT book_id, versions, version_rank FROM `+bookVersions(progressSource(userID))+` WHERE versions > 1`,
+		func(scan func(...any) error) error {
+			var id string
+			var count, rank int
+
+			if err := scan(&id, &count, &rank); err != nil {
+				return err
+			}
+
+			counts[id] = count
+			if rank > 1 {
+				others = append(others, id)
+			}
+
+			return nil
+		})
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 
-	defer rows.Close()
+	encoded, err := json.Marshal(others)
 
-	counts := make(map[string]int)
-
-	for rows.Next() {
-		var id string
-		var count int
-
-		if err := rows.Scan(&id, &count); err != nil {
-			return nil, err
-		}
-
-		counts[id] = count
-	}
-
-	return counts, rows.Err()
+	return counts, string(encoded), err
 }
 
 // bookBadges holds what lists show on a book besides its own record.
 type bookBadges struct {
-	versions   map[string]int
+	versions map[string]int
+	// hidden is a JSON list of the books that another version stands for.
+	hidden     string
 	originals  map[string]string
 	arcs       storyArcs
 	favourites map[string]bool
@@ -87,7 +97,7 @@ func loadBookBadges(executor comicCandidateQuerier, userID string) (bookBadges, 
 	badges := bookBadges{originals: make(map[string]string), favourites: make(map[string]bool)}
 
 	var err error
-	if badges.versions, err = versionCounts(executor); err != nil {
+	if badges.versions, badges.hidden, err = loadVersions(executor, userID); err != nil {
 		return badges, err
 	}
 

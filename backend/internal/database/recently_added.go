@@ -28,10 +28,10 @@ SELECT id, `+bookDisplayTitle("books")+` AS display_title, path, relative_path,
                  WHERE book_id = books.id), 0)
 FROM books
 WHERE available = 1
-  AND id NOT IN `+hiddenVersions(progressSource(userID))+`
+  AND id NOT IN (SELECT value FROM json_each(?))
 ORDER BY created_at DESC, id
 LIMIT ?
-`, limit)
+`, badges.hidden, limit)
 
 	if err != nil {
 		return nil, err

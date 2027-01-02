@@ -3,6 +3,8 @@ package offline
 import (
 	"context"
 	"encoding/json"
+	"slices"
+	"sync"
 )
 
 // GermanEdition is a German comic and the original issues it reprints.
@@ -17,6 +19,14 @@ type GermanEdition struct {
 	Originals []int64 `json:"originals"`
 }
 
+// germanEditions remembers the last answer. Finding it takes seconds, and the
+// catalog does not change while Hermes runs.
+type germanEditions struct {
+	mu     sync.Mutex
+	wanted string
+	result []GermanEdition
+}
+
 // GermanEditions returns the German comics that reprint any of the
 // issues, by the same rule as ReprintedIssues. The joins keep their
 // order, since only the reprints of an edition have an index.
@@ -26,9 +36,18 @@ func (p *Provider) GermanEditions(ctx context.Context, issueIDs []int64) ([]Germ
 		return editions, nil
 	}
 
-	wanted, err := json.Marshal(issueIDs)
+	// The same issues come in any order.
+	wanted, err := json.Marshal(slices.Compact(slices.Sorted(slices.Values(issueIDs))))
 	if err != nil {
 		return nil, err
+	}
+
+	last := &p.germanEditions
+	last.mu.Lock()
+	defer last.mu.Unlock()
+
+	if last.wanted == string(wanted) {
+		return slices.Clone(last.result), nil
 	}
 
 	rows, err := p.db.QueryContext(ctx, `
@@ -87,13 +106,19 @@ ORDER BY s.name COLLATE NOCASE, s.id, i.sort_code, c.edition, c.original`, strin
 			return nil, err
 		}
 
-		if last := len(editions) - 1; last < 0 || editions[last].ID != edition.ID {
+		if n := len(editions); n == 0 || editions[n-1].ID != edition.ID {
 			editions = append(editions, edition)
 		}
 
-		last := &editions[len(editions)-1]
-		last.Originals = append(last.Originals, original)
+		current := &editions[len(editions)-1]
+		current.Originals = append(current.Originals, original)
 	}
 
-	return editions, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	last.wanted, last.result = string(wanted), editions
+
+	return slices.Clone(editions), nil
 }

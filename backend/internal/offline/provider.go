@@ -21,6 +21,8 @@ type Provider struct {
 	Snapshot     string
 	// Version also changes when the catalog gains new content.
 	Version string
+
+	germanEditions germanEditions
 }
 
 // Edition describes a catalog edition independently

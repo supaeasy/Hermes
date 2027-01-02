@@ -156,6 +156,10 @@ SELECT ?1, 7, 5, 'v', ?2, ?3, ?4, '', '', 0 WHERE ?2 != 0`, []any{id, issue, ser
 		t.Fatalf("%d %s", w.Code, w.Body)
 	}
 
+	if again := get(); again.Body.String() != w.Body.String() {
+		t.Fatalf("second answer differs: %s", again.Body)
+	}
+
 	var got missingOverview
 	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
 		t.Fatal(err)
