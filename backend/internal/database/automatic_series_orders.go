@@ -250,7 +250,7 @@ SELECT
 WHERE b.available = 1 AND EXISTS (
     SELECT 1 FROM libraries l
     WHERE l.id = b.library_id
-      AND l.type = 'comics'
+      AND l.type IN ('comics', 'mixed')
 ) AND b.id NOT IN `+hiddenVersions(progressSource(userID)),
 		1,
 	) + `

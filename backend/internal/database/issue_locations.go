@@ -78,7 +78,7 @@ JOIN collected_editions ce ON ce.book_id = b.id
 JOIN libraries l ON l.id = b.library_id
 WHERE b.id = ?
   AND b.available = 1
-  AND l.type = 'comics'
+  AND l.type IN ('comics', 'mixed')
   AND lower(b.format) IN ('cbz', 'cbr', 'pdf')
   AND b.modified = ?
   AND b.size = ?
@@ -326,7 +326,7 @@ JOIN books b ON b.id = loc.book_id
 JOIN libraries l ON l.id = b.library_id
 WHERE loc.book_id = ?
   AND b.available = 1
-  AND l.type = 'comics'
+  AND l.type IN ('comics', 'mixed')
   AND lower(b.format) IN ('cbz', 'cbr', 'pdf')
   AND b.modified = loc.source_modified
   AND b.size = loc.source_size

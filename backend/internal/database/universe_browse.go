@@ -56,7 +56,7 @@ JOIN books b ON b.id = um.book_id
 LEFT JOIN comic_universe_manual_modes mode
     ON mode.book_id = b.id
 
-WHERE b.available = 1 AND EXISTS (SELECT 1 FROM libraries l WHERE l.id = b.library_id AND l.type = 'comics')
+WHERE b.available = 1 AND EXISTS (SELECT 1 FROM libraries l WHERE l.id = b.library_id AND l.type IN ('comics', 'mixed'))
   AND (
       um.source = 'manual'
       OR (
@@ -89,7 +89,7 @@ members AS (
 
     SELECT 'unclassified', b.id
     FROM books b
-    WHERE b.available = 1 AND EXISTS (SELECT 1 FROM libraries l WHERE l.id = b.library_id AND l.type = 'comics')
+    WHERE b.available = 1 AND EXISTS (SELECT 1 FROM libraries l WHERE l.id = b.library_id AND l.type IN ('comics', 'mixed'))
       AND NOT EXISTS (
           SELECT 1
           FROM effective e
@@ -342,7 +342,7 @@ LEFT JOIN effective e
 		evidence = "''"
 	}
 
-	filter := " WHERE b.available = 1 AND EXISTS (SELECT 1 FROM libraries l WHERE l.id = b.library_id AND l.type = 'comics') " +
+	filter := " WHERE b.available = 1 AND EXISTS (SELECT 1 FROM libraries l WHERE l.id = b.library_id AND l.type IN ('comics', 'mixed')) " +
 		" AND b.id NOT IN " + hiddenVersions(progressSource(userID))
 
 	if universeID == UnclassifiedUniverseID {

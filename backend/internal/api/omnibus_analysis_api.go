@@ -50,7 +50,7 @@ func (a *API) omnibusAnalysis(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var kind string
-	if a.db.QueryRowContext(r.Context(), `SELECT l.type FROM libraries l JOIN books b ON b.library_id=l.id WHERE b.id=?`, book.ID).Scan(&kind) != nil || kind != "comics" {
+	if a.db.QueryRowContext(r.Context(), `SELECT l.type FROM libraries l JOIN books b ON b.library_id=l.id WHERE b.id=?`, book.ID).Scan(&kind) != nil || (kind != "comics" && kind != "mixed") {
 		writeError(w, 400, "Analysis is available only for comic libraries")
 		return
 	}
@@ -137,7 +137,7 @@ func (a *API) runOmnibusSlice(ctx context.Context) {
 		return
 	}
 	var kind string
-	if a.db.QueryRowContext(ctx, `SELECT l.type FROM libraries l JOIN books b ON b.library_id=l.id WHERE b.id=?`, book.ID).Scan(&kind) != nil || kind != "comics" {
+	if a.db.QueryRowContext(ctx, `SELECT l.type FROM libraries l JOIN books b ON b.library_id=l.id WHERE b.id=?`, book.ID).Scan(&kind) != nil || (kind != "comics" && kind != "mixed") {
 		return
 	}
 	source, err := librarysecurity.AuthorizeArchive(a.db, book)

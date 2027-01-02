@@ -65,7 +65,7 @@ LEFT JOIN collected_editions ce
 WHERE b.available = 1 AND EXISTS (
     SELECT 1 FROM libraries l
     WHERE l.id = b.library_id
-      AND l.type = 'comics'
+      AND l.type IN ('comics', 'mixed')
 )
   AND b.modified = m.source_modified
   AND b.size = m.source_size

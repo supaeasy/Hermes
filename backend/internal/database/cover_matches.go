@@ -108,7 +108,7 @@ FROM cover_matches c
 JOIN books b ON b.id = c.book_id
     AND b.modified = c.modified AND b.size = c.size
 JOIN libraries l ON l.id = b.library_id
-WHERE b.available = 1 AND l.type = 'comics'
+WHERE b.available = 1 AND l.type IN ('comics', 'mixed')
   AND ((c.issue_id > 0 AND c.language NOT IN ('en', ''))
       OR (c.issue_id = 0 AND c.reason = 'range'))
   AND c.contents IS NOT '` + noOriginals + `'

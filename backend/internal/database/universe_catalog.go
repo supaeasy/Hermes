@@ -87,7 +87,7 @@ LEFT JOIN book_metadata_overrides o
     ON o.book_id = b.id
 WHERE b.id = ?
   AND b.available = 1
-  AND l.type = 'comics'
+  AND l.type IN ('comics', 'mixed')
   AND lower(b.format) IN ('cbz', 'cbr', 'pdf')
   AND b.modified = ?
   AND b.size = ?
@@ -198,7 +198,7 @@ LEFT JOIN book_metadata_overrides o
     ON o.book_id = b.id
 WHERE c.book_id = ?
   AND b.available = 1
-  AND l.type = 'comics'
+  AND l.type IN ('comics', 'mixed')
   AND lower(b.format) IN ('cbz', 'cbr', 'pdf')
   AND b.modified = c.source_modified
   AND b.size = c.source_size

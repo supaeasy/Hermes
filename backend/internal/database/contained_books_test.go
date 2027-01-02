@@ -14,6 +14,11 @@ func TestCollectionReadsItsOriginals(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Comics of a mixed library count as well.
+	if _, err := db.Exec(`UPDATE libraries SET type = 'mixed'`); err != nil {
+		t.Fatal(err)
+	}
+
 	for _, book := range []struct{ id, series, number string }{
 		{"one", "Dial H", "1"}, {"two", "Dial H", "2"}, {"three", "Dial H", "3"},
 		{"band1", "Bei Anruf Held", "1"}, {"band2", "Bei Anruf Held", "2"},

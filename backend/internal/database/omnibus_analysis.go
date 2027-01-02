@@ -45,7 +45,7 @@ func ScheduleOmnibusAnalysis(ctx context.Context, db *sql.DB, book, fingerprint,
 	}
 	defer tx.Rollback()
 	var eligible int
-	if err = tx.QueryRowContext(ctx, `SELECT count(*) FROM books b JOIN libraries l ON l.id=b.library_id WHERE b.id=? AND b.available=1 AND l.type='comics' AND lower(b.format) IN ('cbz','cbr','pdf')`, book).Scan(&eligible); err != nil {
+	if err = tx.QueryRowContext(ctx, `SELECT count(*) FROM books b JOIN libraries l ON l.id=b.library_id WHERE b.id=? AND b.available=1 AND l.type IN ('comics', 'mixed') AND lower(b.format) IN ('cbz','cbr','pdf')`, book).Scan(&eligible); err != nil {
 		return err
 	}
 	if eligible != 1 {
@@ -93,7 +93,7 @@ func ClaimOmnibusAnalysis(ctx context.Context, db *sql.DB) (OmnibusAnalysisJob, 
 		return job, err
 	}
 	var checkpoint string
-	err = tx.QueryRowContext(ctx, `SELECT j.book_id,j.fingerprint,j.version,j.checkpoint,j.attempts FROM omnibus_analysis_jobs j JOIN books b ON b.id=j.book_id JOIN libraries l ON l.id=b.library_id WHERE j.status='pending' AND j.retry_at<=unixepoch() AND b.available=1 AND l.type='comics' ORDER BY CASE WHEN j.checkpoint <> '{}' THEN 0 ELSE 1 END,j.updated_at,j.book_id LIMIT 1`).Scan(&job.BookID, &job.Fingerprint, &job.Version, &checkpoint, &job.Attempts)
+	err = tx.QueryRowContext(ctx, `SELECT j.book_id,j.fingerprint,j.version,j.checkpoint,j.attempts FROM omnibus_analysis_jobs j JOIN books b ON b.id=j.book_id JOIN libraries l ON l.id=b.library_id WHERE j.status='pending' AND j.retry_at<=unixepoch() AND b.available=1 AND l.type IN ('comics', 'mixed') ORDER BY CASE WHEN j.checkpoint <> '{}' THEN 0 ELSE 1 END,j.updated_at,j.book_id LIMIT 1`).Scan(&job.BookID, &job.Fingerprint, &job.Version, &checkpoint, &job.Attempts)
 	if err != nil {
 		return job, err
 	}

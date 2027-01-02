@@ -118,7 +118,7 @@ FROM books b
 JOIN libraries l ON l.id = b.library_id
 WHERE b.id = ?
   AND b.available = 1
-  AND l.type = 'comics'
+  AND l.type IN ('comics', 'mixed')
   AND lower(b.format) IN ('cbz', 'cbr', 'pdf')
 `, *bookID).Scan(
 		&result.SourceModified,

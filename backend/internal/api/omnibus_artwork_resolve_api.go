@@ -63,7 +63,7 @@ func (a *API) omnibusArtworkCatalog(
         FROM libraries l
         JOIN books b ON b.library_id=l.id
         WHERE b.id=?
-    `, book.ID).Scan(&kind) != nil || kind != "comics" {
+    `, book.ID).Scan(&kind) != nil || (kind != "comics" && kind != "mixed") {
 		writeError(w, 400, "Comic library required")
 		return
 	}

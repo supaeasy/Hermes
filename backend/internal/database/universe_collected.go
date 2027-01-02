@@ -122,7 +122,7 @@ FROM (
         ON l.id = b.library_id
     WHERE ci.book_id = ?
       AND b.available = 1
-      AND l.type = 'comics'
+      AND l.type IN ('comics', 'mixed')
       AND lower(b.format) IN ('cbz', 'cbr', 'pdf')
       AND ce.source_modified = b.modified
       AND ce.source_size = b.size
