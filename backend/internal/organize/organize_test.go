@@ -253,7 +253,11 @@ INSERT INTO book_metadata_overrides (book_id, series, number, publisher) VALUES 
 	problems := make(map[string]string)
 
 	if !sortReady(ctx, db, library, map[string]bool{"b": true}, problems) || len(problems) != 1 {
-		t.Fatalf("problems: %v", problems)
+		handled, err := next(ctx, db, library, "", func(c database.OrganizeCandidate) bool { t.Logf("%+v", c); return true })
+		var dump string
+		dumpErr := db.QueryRow(`SELECT json_array(b.id, b.available, b.library_id, b.size, b.modified, m.source_size, m.source_modified, j.status, j.parser_version, j.size, j.modified, o.series)
+FROM books b LEFT JOIN book_metadata m ON m.book_id = b.id LEFT JOIN metadata_jobs j ON j.book_id = b.id LEFT JOIN book_metadata_overrides o ON o.book_id = b.id`).Scan(&dump)
+		t.Fatalf("problems: %v %q %v %s %v", problems, handled, err, dump, dumpErr)
 	}
 
 	if err := os.Remove(blocked); err != nil {
