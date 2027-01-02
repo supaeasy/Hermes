@@ -277,7 +277,7 @@ func TestUnsettled(t *testing.T) {
 	}
 
 	for path, want := range map[string]bool{
-		"Flash 05.cbr":                                          true,
+		"Flash 05.cbr": true,
 		"Library/Panini/Flash (2012)/Flash #005 (2012).cbr":     false,
 		"Library/Panini/Flash (2012)/Flash #005 (2012) (2).cbr": false,
 		"Library/DC Comics/Flash/Flash #005 (2012).cbr":         true,
