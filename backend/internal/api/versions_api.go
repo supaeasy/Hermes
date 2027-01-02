@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"io/fs"
 	"log"
@@ -132,11 +133,14 @@ func (a *API) deleteFile(w http.ResponseWriter, r *http.Request, book, kept data
 	log.Printf("Deleted %s, kept %q", book.RelativePath, kept.RelativePath)
 	_ = os.Remove(thumbnail.CoverPath(book.ID, book.Modified, book.Size))
 
+	// The file is gone, even if nobody waits for the answer anymore.
+	ctx := context.WithoutCancel(r.Context())
+
 	var err error
 	if kept.ID == "" {
-		err = database.MarkBookMissing(r.Context(), a.db, book.ID)
+		err = database.MarkBookMissing(ctx, a.db, book.ID)
 	} else {
-		err = database.DeleteVersion(r.Context(), a.db, book.ID, kept.ID)
+		err = database.DeleteVersion(ctx, a.db, book.ID, kept.ID)
 	}
 
 	if err != nil {

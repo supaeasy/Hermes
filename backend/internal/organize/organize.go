@@ -40,7 +40,7 @@ var (
 
 // Run sorts the comics of all comic libraries until cancellation.
 func Run(ctx context.Context, db *sql.DB) {
-	failed := make(map[string]bool)
+	problems := make(map[string]string)
 	waiting := make(map[string]int)
 
 	for ctx.Err() == nil {
@@ -65,25 +65,8 @@ func Run(ctx context.Context, db *sql.DB) {
 				log.Printf("Organizing: %d new comics are already in the library and wait for a decision", len(imports))
 			}
 
-			// Each comic is visited once per pass, not the whole list per comic.
-			for after := ""; ctx.Err() == nil; {
-				handled, err := next(ctx, db, library, after,
-					func(c database.OrganizeCandidate) bool { return ready[c.ID] && !failed[c.ID] }, failed)
-
-				if errors.Is(err, errBusy) {
-					wait = busyInterval
-					break
-				}
-
-				if err != nil && !errors.Is(err, sql.ErrNoRows) {
-					log.Printf("Organizing: %v", err)
-				}
-
-				if handled == "" {
-					break
-				}
-
-				after = handled
+			if !sortReady(ctx, db, library, ready, problems) {
+				wait = busyInterval
 			}
 		}
 
@@ -92,6 +75,44 @@ func Run(ctx context.Context, db *sql.DB) {
 		case <-time.After(wait):
 		}
 	}
+}
+
+// sortReady sorts the ready comics of a library. It visits each one once, not
+// the whole list per comic. A comic that fails is tried again in the next
+// pass; problems keeps the log from repeating the reason. It returns false if
+// other work has to finish first.
+func sortReady(
+	ctx context.Context,
+	db *sql.DB,
+	library database.Library,
+	ready map[string]bool,
+	problems map[string]string,
+) bool {
+	for after := ""; ctx.Err() == nil; {
+		handled, err := next(ctx, db, library, after,
+			func(c database.OrganizeCandidate) bool { return ready[c.ID] })
+
+		if errors.Is(err, errBusy) {
+			return false
+		}
+
+		key := library.ID + "/" + handled
+
+		if err == nil || errors.Is(err, sql.ErrNoRows) {
+			delete(problems, key)
+		} else if problems[key] != err.Error() {
+			problems[key] = err.Error()
+			log.Printf("Organizing: %v", err)
+		}
+
+		if handled == "" {
+			break
+		}
+
+		after = handled
+	}
+
+	return true
 }
 
 var errBusy = errors.New("background work in progress")
@@ -239,7 +260,6 @@ func next(
 	library database.Library,
 	after string,
 	want func(database.OrganizeCandidate) bool,
-	failed map[string]bool,
 ) (string, error) {
 	if activity.Reader.Busy() || !activity.Background.TryBeginMetadata() {
 		return "", errBusy
@@ -258,8 +278,6 @@ func next(
 		handled = c.RelativePath
 
 		if err := organize(ctx, db, library.ID, library.RootPath, c); err != nil {
-			// A broken file must not block the others until restart.
-			failed[c.ID] = true
 			return fmt.Errorf("%s: %w", c.RelativePath, err)
 		}
 

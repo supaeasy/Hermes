@@ -48,9 +48,14 @@ func (h *authHTTP) account(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			data, _ := json.Marshal(value)
-			_, err := h.db.Exec(`INSERT INTO user_preferences(user_id,value) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET value=excluded.value,updated_at=unixepoch()`, u.ID, string(data))
+			// A device sends only what it changed and keeps the rest.
+			result, err := h.db.Exec(`INSERT INTO user_preferences(user_id,value) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET value=json_patch(value,excluded.value),updated_at=unixepoch() WHERE length(json_patch(value,excluded.value))<=65536`, u.ID, string(data))
 			if err != nil {
 				writeError(w, 500, "Unable to save preferences")
+				return
+			}
+			if saved, err := result.RowsAffected(); err != nil || saved == 0 {
+				writeError(w, 413, "Too many preferences")
 				return
 			}
 			writeJSON(w, 200, value)

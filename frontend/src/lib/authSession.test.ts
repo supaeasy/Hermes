@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { authFetch, clearSession, preferenceStorage, startSession } from "./authSession";
+import { authFetch, clearSession, flushPreferences, preferenceStorage, startSession } from "./authSession";
 const user = { id: "one", username: "one", role: "reader" as const };
 afterEach(() => { clearSession(); vi.unstubAllGlobals(); });
 describe("account isolation", () => {
@@ -34,6 +34,17 @@ describe("account isolation", () => {
     startSession(user, "first", {}); const pending = authFetch("/api/books");
     clearSession(); startSession({ ...user, id: "two" }, "second", {});
     resolve(new Response("{}")); await expect(pending).rejects.toThrow("Session changed");
+  });
+  it("sends only changed preferences, again after a failure", async () => {
+    startSession(user, "first", { "hermes.theme": "light", "hermes.hidden": "1" });
+    const mock = vi.fn().mockResolvedValueOnce(new Response("", { status: 500 })).mockResolvedValue(new Response("{}"));
+    vi.stubGlobal("fetch", mock);
+    preferenceStorage.setItem("hermes.hidden", "1");
+    preferenceStorage.setItem("hermes.theme", "dark");
+    await expect(flushPreferences()).rejects.toThrow("could not be saved");
+    await flushPreferences();
+    await flushPreferences();
+    expect(mock.mock.calls.map(call => call[1].body)).toEqual(['{"hermes.theme":"dark"}', '{"hermes.theme":"dark"}']);
   });
   it("isolates account preferences", () => {
     startSession(user, "first", { "hermes.theme": "light" });

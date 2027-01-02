@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"hermes/internal/database"
+	"hermes/internal/metadata"
 	"hermes/internal/scanner"
 )
 
@@ -208,6 +209,63 @@ WHERE b.id = ? AND b.available = 1`, newID).Scan(&page, &modified); err != nil |
 		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(target))); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+// Once the cause of a failure is gone, a comic is sorted without a restart.
+func TestSortAgainAfterFailure(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+
+	db, err := database.Open(filepath.Join(t.TempDir(), "hermes.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+
+	file := filepath.Join(root, "Flash 05.cbr")
+	blocked := filepath.Join(root, "Library")
+
+	for _, name := range []string{file, blocked} {
+		if err := os.WriteFile(name, []byte("comic"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	info, err := os.Stat(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	size, modified := info.Size(), info.ModTime().UnixNano()
+
+	if _, err := db.Exec(`
+INSERT INTO books (id, title, path, relative_path, format, size, modified, library_id)
+VALUES ('b', 'Flash 05', ?, 'Flash 05.cbr', 'cbr', ?, ?, 'default');
+INSERT INTO book_metadata (book_id, source_modified, source_size) VALUES ('b', ?, ?);
+INSERT INTO metadata_jobs (book_id, modified, size, parser_version, status) VALUES ('b', ?, ?, ?, 'completed');
+INSERT INTO book_metadata_overrides (book_id, series, number, publisher) VALUES ('b', 'Flash', '5', 'Panini');
+`, file, size, modified, modified, size, modified, size, metadata.ParserVersion); err != nil {
+		t.Fatal(err)
+	}
+
+	library := database.Library{ID: "default", RootPath: root, Type: "comics"}
+	problems := make(map[string]string)
+
+	if !sortReady(ctx, db, library, map[string]bool{"b": true}, problems) || len(problems) != 1 {
+		t.Fatalf("problems: %v", problems)
+	}
+
+	if err := os.Remove(blocked); err != nil {
+		t.Fatal(err)
+	}
+
+	if !sortReady(ctx, db, library, map[string]bool{"b": true}, problems) || len(problems) != 0 {
+		t.Fatalf("problems: %v", problems)
+	}
+
+	if _, err := os.Stat(filepath.Join(root, "Library", "Panini", "Flash", "Flash #005.cbr")); err != nil {
+		t.Fatal(err)
 	}
 }
 

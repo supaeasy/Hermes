@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -39,6 +40,9 @@ type SyncResult struct {
 	Skipped bool
 	Version string
 }
+
+// errInvalidList marks a document that is no reading list.
+var errInvalidList = errors.New("invalid reading list")
 
 // document identifies an observed catalog source file.
 type document struct {
@@ -331,7 +335,7 @@ func parseDocument(
 
 	if err != nil {
 		return result, fmt.Errorf(
-			"%s: %w", item.Relative, err,
+			"%w %s: %v", errInvalidList, item.Relative, err,
 		)
 	}
 
@@ -463,6 +467,8 @@ WHERE id = 'dieseltech-cbl'
 		s.db,
 		source,
 		func(yield func(database.CatalogReadingList) error) error {
+			valid := 0
+
 			for _, item := range documents {
 				if err := checkActivity(
 					ctx, readerBusy,
@@ -472,6 +478,12 @@ WHERE id = 'dieseltech-cbl'
 
 				list, err := parseDocument(item)
 
+				// One broken document must not keep the others out.
+				if errors.Is(err, errInvalidList) {
+					log.Printf("Catalog: %v", err)
+					continue
+				}
+
 				if err != nil {
 					return err
 				}
@@ -479,6 +491,12 @@ WHERE id = 'dieseltech-cbl'
 				if err := yield(list); err != nil {
 					return err
 				}
+
+				valid++
+			}
+
+			if valid == 0 {
+				return errInvalidList
 			}
 
 			// Detect source changes before committing.

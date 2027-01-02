@@ -3,6 +3,8 @@ let csrf = "";
 let account: Account | null = null;
 let epoch = 0;
 let preferences: Record<string, string> = {};
+// Not stored yet. Other devices may have changed the rest meanwhile.
+let changed: Record<string, string> = {};
 let pending: ReturnType<typeof setTimeout> | undefined;
 let controller = new AbortController();
 
@@ -12,12 +14,12 @@ export function isAdministrator() { return account?.role === "admin"; }
 
 export function startSession(user: Account, token: string, values: Record<string, string>) {
   controller.abort(); clearTimeout(pending);
-  account = user; csrf = token; preferences = values; epoch++;
+  account = user; csrf = token; preferences = values; changed = {}; epoch++;
   controller = new AbortController();
 }
 
 export function clearSession() {
-  controller.abort(); clearTimeout(pending); account = null; csrf = ""; preferences = {}; epoch++;
+  controller.abort(); clearTimeout(pending); account = null; csrf = ""; preferences = {}; changed = {}; epoch++;
   try { for (const key of Object.keys(sessionStorage)) if (key.startsWith("hermes.")) sessionStorage.removeItem(key); } catch { /* storage may be disabled */ }
 }
 
@@ -50,7 +52,8 @@ export const preferenceStorage = {
   getItem(key: string) { return account ? preferences[key] ?? null : localStorage.getItem(key); },
   setItem(key: string, value: string) {
     if (!account) { localStorage.setItem(key, value); return; }
-    preferences[key] = value;
+    if (preferences[key] === value) return;
+    preferences[key] = changed[key] = value;
     clearTimeout(pending);
     const generation = epoch;
     pending = setTimeout(() => {
@@ -62,8 +65,9 @@ export const preferenceStorage = {
 
 export async function flushPreferences() {
   clearTimeout(pending);
-  if (account) {
-    const response = await authFetch("/api/account/preferences", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(preferences) });
-    if (!response.ok) throw new Error("Preferences could not be saved. Please retry.");
-  }
+  const sent = { ...changed };
+  if (!account || Object.keys(sent).length === 0) return;
+  const response = await authFetch("/api/account/preferences", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sent) });
+  if (!response.ok) throw new Error("Preferences could not be saved. Please retry.");
+  for (const key of Object.keys(sent)) if (changed[key] === sent[key]) delete changed[key];
 }
