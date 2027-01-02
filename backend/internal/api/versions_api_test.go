@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"database/sql"
 	"net/http"
 	"net/http/httptest"
@@ -211,5 +212,37 @@ func TestDeleteVersion(t *testing.T) {
 
 	if exists(six) || !exists(large) {
 		t.Fatal("not exactly the chosen comic was deleted")
+	}
+}
+
+// Nobody waits for the answer anymore, but the file is gone. What belongs to
+// it must still move to the version that stays.
+func TestDeleteVersionWithoutVisitor(t *testing.T) {
+	db, add, _ := versionsServer(t)
+
+	small := add("small", "5", "small")
+	add("large", "5", "larger file")
+
+	if _, err := db.Exec(`
+INSERT INTO user_reading_progress (user_id, book_id, current_page, completed) VALUES ('reader', 'small', 1, 1)`); err != nil {
+		t.Fatal(err)
+	}
+
+	gone, leave := context.WithCancel(context.Background())
+	leave()
+
+	r := httptest.NewRequestWithContext(gone, "DELETE", "/api/books/small", nil)
+	r.SetPathValue("id", "small")
+	New(db).deleteVersion(httptest.NewRecorder(), r)
+
+	if _, err := os.Stat(small); err == nil {
+		t.Fatal("file not deleted")
+	}
+
+	var books, finished int
+	if err := db.QueryRow(`
+SELECT (SELECT COUNT(*) FROM books),
+    (SELECT COUNT(*) FROM user_reading_progress WHERE book_id = 'large' AND completed = 1)`).Scan(&books, &finished); err != nil || books != 1 || finished != 1 {
+		t.Fatalf("%d books, %d finished, %v", books, finished, err)
 	}
 }

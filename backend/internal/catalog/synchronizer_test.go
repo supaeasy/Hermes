@@ -78,6 +78,33 @@ func TestCatalogSynchronizerInstall(t *testing.T) {
 	}
 }
 
+// TestCatalogSynchronizerBrokenList verifies one broken
+// document does not keep the others out.
+func TestCatalogSynchronizerBrokenList(t *testing.T) {
+	db, root, _ := syncFixture(t)
+
+	if err := os.WriteFile(
+		filepath.Join(root, "broken.cbl"),
+		[]byte("<ReadingList><Name>Empty</Name></ReadingList>"), 0600,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	syncer, err := NewSynchronizer(db, root)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := syncer.Step(
+		context.Background(), time.Now(), nil,
+	)
+
+	if err != nil || result.Lists != 1 {
+		t.Fatalf("Unexpected result: %+v, %v", result, err)
+	}
+}
+
 // TestCatalogSynchronizerRestart verifies persisted
 // versions prevent unnecessary catalog replacement.
 func TestCatalogSynchronizerRestart(t *testing.T) {

@@ -80,6 +80,13 @@ func TestAuthenticatedBoundary(t *testing.T) {
 	if w := request("GET", "/api/account/preferences", nil, admin, "", ""); w.Code != 200 || bytes.Contains(w.Body.Bytes(), []byte("midnight")) {
 		t.Fatal("preferences crossed accounts")
 	}
+	// Another device that changes the language does not know the theme.
+	if w := request("PUT", "/api/account/preferences", map[string]string{"hermes.language": "de"}, reader, rc, "https://hermes.test"); w.Code != 200 {
+		t.Fatal("preferences not saved")
+	}
+	if w := request("GET", "/api/account/preferences", nil, reader, "", ""); !bytes.Contains(w.Body.Bytes(), []byte("midnight")) || !bytes.Contains(w.Body.Bytes(), []byte(`"hermes.language":"de"`)) {
+		t.Fatalf("one device replaced the preferences of another: %s", w.Body)
+	}
 	if w := request("PUT", "/api/books/fixture/progress", map[string]any{"currentPage": 5}, reader, "", "https://hermes.test"); w.Code != 403 {
 		t.Fatal("missing csrf accepted")
 	}
