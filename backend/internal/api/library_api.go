@@ -26,7 +26,7 @@ import (
 )
 
 // version is checked against frontend/package.json by a test.
-const version = "0.36.1"
+const version = "0.36.2"
 
 // readerPageSlots bounds simultaneous page decompression
 // requests without interfering with cached cover delivery.
